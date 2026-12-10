@@ -1115,7 +1115,9 @@
       ['collector_eugene@valor-lakefront', 'aroma_lady_alison@valor-lakefront'], ['gentleman_leonardo@valor-lakefront', 'socialite_rebecca@valor-lakefront'],
       ['pi_kendrick@valor-lakefront', 'beauty_gabriella@valor-lakefront'], ['rich_boy_roman@valor-lakefront', 'lady_kylie@valor-lakefront'],
       ['school_kid_esteban@valor-lakefront', 'pokefan_meredith@valor-lakefront'], ['scientist_emilio@valor-lakefront', 'pokemon_breeder_kaylee@valor-lakefront'],
-      ['veteran_emanuel@valor-lakefront', 'lass_blythe@valor-lakefront']],
+      ['veteran_emanuel@valor-lakefront', 'lass_blythe@valor-lakefront'],
+      // Added by Renegade Platinum: the Galactic raid on the Pokémon Mansion ends in a double battle against both
+      ['commander_saturn@route-212', 'gentleman_backlot@route-212']],
     // Trainers who stand facing each other spot you at the same time (from the map data)
     ptSight: [['bug_catcher_jack', 'lass_briana', 's'], ['bug_catcher_phillip', 'bug_catcher_donald', 's'], ['psychic_kody', 'psychic_rachael', 's'],
       ['psychic_lindsey', 'psychic_elijah', 's'], ['galactic_grunt_galactic_hq_3f_3', 'galactic_grunt_galactic_hq_3f_4', 's'],
