@@ -569,7 +569,7 @@
         (r.id < MON.length ? `<button type="button" class="icon-btn" data-go="#/dex/${r.id + 1}" aria-label="Next Pokémon">${ICON.chev}</button>` : '');
     } else if (r.page === 'loc') { const l = LOC[r.id]; t = l.name; sub = LOC_KIND[l.kind].one; }
     else if (r.page === 'boss') { const b = BOSS[r.id], bm = BOSS_MATE[r.id]; t = bm ? (bm.first ? `${bossName(b)} & ${bossName(bm.b)}` : `${bossName(bm.b)} & ${bossName(b)}`) : bossName(b); sub = (b.cat === 'master' ? b.full : b.tag) + ' · ' + b.place; }
-    else if (r.page === 'trainer') { const tr = TR[r.id]; t = tr.n; sub = trPlace(tr) + (tr.r ? ' · ' + tr.r : ''); }
+    else if (r.page === 'trainer') { const tr = TR[r.id]; t = pairName(pairOf(tr)); sub = trPlace(tr) + (tr.r ? ' · ' + tr.r : ''); }
     else if (r.page === 'edit') {
       const g = editTarget(r);
       t = g ? g.title : 'Edit'; sub = g ? g.sub : '';
@@ -974,7 +974,8 @@
       (mate ? `<span class="tr-pair"><img class="tr px" loading="lazy" src="${bossImg(b)}" alt=""><img class="tr px" loading="lazy" src="${bossImg(mate)}" alt=""></span>`
         : `<img class="tr px" loading="lazy" src="${bossImg(b)}" alt="">`) +
       `<div class="mid"><div class="nm"><span class="bn">${esc(name)}</span>${tag}</div><div class="sub">${esc(bossSub(b))}</div>` +
-      `<div class="minis">${miniImgs(shown, isHit)}${more > 0 ? `<span class="more">+${more}</span>` : ''}</div></div></a>`;
+      (mate ? `<div class="minis pair">${pairMinis([bossMons(b), bossMons(mate)], isHit)}</div>`
+        : `<div class="minis">${miniImgs(shown, isHit)}${more > 0 ? `<span class="more">+${more}</span>` : ''}</div>`) + '</div></a>';
   }
 
   // Starter and player character pickers (Bosses list, boss pages)
@@ -1209,7 +1210,28 @@
   const trLv = t => { const l = [].concat.apply([], pairOf(t).map(x => x.s.map(i => BSETS[i][1]))); return lvText([Math.min.apply(null, l), Math.max.apply(null, l)]); };
   const TR_SPRITE = { 'Lass': 'lass', 'Hiker': 'hiker', 'Bug Catcher': 'bug_catcher', 'Beauty': 'beauty', 'Bird Keeper': 'bird_keeper',
     'Black Belt': 'blackbelt', 'Gentleman': 'gentleman', 'Guitarist': 'guitarist', 'Scientist': 'scientist' };
-  const trSprite = t => { const k = Object.keys(TR_SPRITE).filter(c => t.n.indexOf(c + ' ') === 0)[0]; return k ? `img/trainer/${TR_SPRITE[k]}.png` : null; };
+  // Regular trainers: their class sprite from the game (trainer_sprites.js); bosses have their own
+  const TRS = window.TRSPR || null;
+  const trSprite = t => {
+    const i = TRS && TRS[GAME] ? TRS[GAME][t.id] : null;
+    if (i != null && TRS.cls[i]) return `img/trainer/c/${TRS.cls[i]}.png`;
+    const k = Object.keys(TR_SPRITE).filter(c => t.n.indexOf(c + ' ') === 0)[0];
+    return k ? `img/trainer/${TR_SPRITE[k]}.png` : null;
+  };
+  const trImg = (x, lazy) => { const i = trSprite(x); return i ? `<img class="tr px"${lazy ? ' loading="lazy"' : ''} src="${i}" alt="">` : `<span class="tr tr-ic">${ICON.person}</span>`; };
+  // Short names for the two sides of a double battle ("Jack", "Briana"; "Grunt 1", "Grunt 2")
+  function ownerNames(names) {
+    const n = names.map(x => String(x).split(' ').pop());
+    return n.length > 1 && n[0] === n[1] ? n.map((x, i) => `${x} ${i + 1}`) : n;
+  }
+  // The Pokémon of a double battle in a list row, trainer by trainer
+  const pairMinis = (groups, isHit) => groups.map(g => `<span class="mgrp">${miniImgs(g, isHit)}</span>`).join('<span class="msep">&amp;</span>');
+  // Top of a double battle page: both trainers, each with its own Pokémon
+  function pairHead(sides) {
+    return '<div class="pair-head">' + sides.map((x, i) => (i ? '<span class="ph-amp">&amp;</span>' : '') +
+      `<${x.href ? 'a' : 'div'} class="ph-side"${x.href ? ` href="${x.href}"` : ''}>${x.img}<div class="ph-name">${esc(x.name)}</div>` +
+      `<div class="ph-sub">${esc(x.sub)}</div><div class="minis ph-minis">${miniImgs(x.sets)}</div></${x.href ? 'a' : 'div'}>`).join('') + '</div>';
+  }
   function trTags(t) {
     let h = '';
     if (t.d) h += '<span class="tag tag-dbl">Double</span>';
@@ -1224,9 +1246,12 @@
     const order = mons.filter(isHit).concat(mons.filter(x => !isHit(x)));
     const more = g.list.length - 1;
     const sub = [withPlace ? trPlace(t) : t.a, trLv(t), more ? `${more} rematch${more === 1 ? '' : 'es'}` : ''].filter(Boolean).join(' · ');
-    return `<a class="row tr-row${ts.length > 1 ? ' dbl' : ''}" href="#/trainer/${encodeURIComponent(t.id)}"><div class="mid">` +
-      `<div class="nm"><span class="bn">${esc(pairName(ts))}</span>${ts.length > 1 ? '<span class="tag tag-dbl">Double battle</span>' : trTags(t)}</div><div class="sub">${esc(sub)}</div>` +
-      `<div class="minis">${miniImgs(order.slice(0, 6), isHit)}${order.length > 6 ? `<span class="more">+${order.length - 6}</span>` : ''}</div></div></a>`;
+    const pair = ts.length > 1;
+    return `<a class="row tr-row${pair ? ' dbl' : ''}" href="#/trainer/${encodeURIComponent(t.id)}">` +
+      (pair ? `<span class="tr-pair">${ts.map(x => trImg(x, true)).join('')}</span>` : trImg(t, true)) + '<div class="mid">' +
+      `<div class="nm"><span class="bn">${esc(pairName(ts))}</span>${pair ? '<span class="tag tag-dbl">Double battle</span>' : trTags(t)}</div><div class="sub">${esc(sub)}</div>` +
+      (pair ? `<div class="minis pair">${pairMinis(ts.map(trMons), isHit)}</div>`
+        : `<div class="minis">${miniImgs(order.slice(0, 6), isHit)}${order.length > 6 ? `<span class="more">+${order.length - 6}</span>` : ''}</div>`) + '</div></a>';
   }
   // Does a group show for this player (bosses: only the variant for their starter / character)?
   function groupText(g) {
@@ -1276,12 +1301,17 @@
     const img = trSprite(t);
     const sets = trMons(t);
     const all = [].concat.apply([], ts.map(x => x.s));
-    let h = '<div class="card boss-head"><div class="bh-top">' +
-      (ts.length > 1 ? `<span class="tr-pair">${ts.map(x => { const i = trSprite(x); return i ? `<img class="tr px" src="${i}" alt="">` : `<span class="tr-ic">${ICON.person}</span>`; }).join('')}</span>`
-        : img ? `<img class="tr px" src="${img}" alt="">` : `<span class="tr-ic">${ICON.person}</span>`) +
-      `<div class="bh-mid"><div class="bh-name">${esc(pairName(ts))}</div><div class="bh-full">${esc(trLv(t))} · ${all.length} Pokémon</div>` +
-      `<div class="bh-tags">${t.r ? `<span class="tag tag-ver">${esc(t.r)}</span>` : ''}${t.d || ts.length > 1 ? '<span class="tag tag-dbl">Double battle</span>' : ''}</div></div></div>` +
-      `<div class="bh-where">${ICON.map}<span>${l ? `<a href="#/loc/${l.id}">${esc(l.name)}</a>` : esc(t.loc)}${t.a ? ' · ' + esc(t.a) : ''}</span></div>`;
+    const owners = ownerNames(ts.map(x => x.n));
+    let h = '<div class="card boss-head' + (ts.length > 1 ? ' pair' : '') + '">';
+    if (ts.length > 1) {
+      h += pairHead(ts.map(x => ({ img: trImg(x), name: x.n, sub: `${trMons(x).length} Pokémon · ${lvText((l => [Math.min.apply(null, l), Math.max.apply(null, l)])(x.s.map(i => BSETS[i][1])))}`, sets: trMons(x) }))) +
+        `<div class="bh-tags">${t.r ? `<span class="tag tag-ver">${esc(t.r)}</span>` : ''}<span class="tag tag-dbl">Double battle</span></div>`;
+    } else {
+      h += '<div class="bh-top">' + (img ? `<img class="tr px" src="${img}" alt="">` : `<span class="tr-ic">${ICON.person}</span>`) +
+        `<div class="bh-mid"><div class="bh-name">${esc(pairName(ts))}</div><div class="bh-full">${esc(trLv(t))} · ${all.length} Pokémon</div>` +
+        `<div class="bh-tags">${t.r ? `<span class="tag tag-ver">${esc(t.r)}</span>` : ''}${t.d ? '<span class="tag tag-dbl">Double battle</span>' : ''}</div></div></div>`;
+    }
+    h += `<div class="bh-where">${ICON.map}<span>${l ? `<a href="#/loc/${l.id}">${esc(l.name)}</a>` : esc(t.loc)}${t.a ? ' · ' + esc(t.a) : ''}</span></div>`;
     const notes = [];
     if (t.note) notes.push(esc(t.note));
     if (t.bag && t.bag.length) {
@@ -1302,12 +1332,13 @@
       h += '<div class="chips battles">' + g.list.map(x => `<button type="button" class="chip${x === t ? ' on' : ''}" data-tr="${esc(x.id)}">${esc(x.r ? who(x) + x.r : 'First battle')}</button>`).join('') + '</div>';
     }
     h += teamOverview(all);
-    pageCalc = { label: pairName(ts) + ' · ' + trPlace(t) + (t.r ? ' · ' + t.r : ''), link: '#/trainer/' + encodeURIComponent(t.id), sets: all.slice() };
+    pageCalc = { label: pairName(ts) + ' · ' + trPlace(t) + (t.r ? ' · ' + t.r : ''), link: '#/trainer/' + encodeURIComponent(t.id), sets: all.slice(),
+      split: ts.length > 1 ? ts[0].s.length : 0, who: ts.length > 1 ? owners : null };
     let k0 = 0;
-    ts.forEach(x => {
+    ts.forEach((x, n) => {
       const xs = trMons(x);
-      h += `<div class="group-h">${ts.length > 1 ? esc(x.n) : 'Team'} <small>${xs.length} Pokémon</small></div><div class="sets">` +
-        xs.map((s, j) => setCard(s, ts.length === 1 && j === 0 && xs.length > 1, k0 + j)).join('') + '</div>';
+      h += `<div class="group-h${ts.length > 1 ? ' owner-h o' + n : ''}">${ts.length > 1 ? esc(x.n) : 'Team'} <small>${xs.length} Pokémon</small></div><div class="sets">` +
+        xs.map((s, j) => setCard(s, ts.length === 1 && j === 0 && xs.length > 1, k0 + j, ts.length > 1 ? { name: owners[n], n: n } : null)).join('') + '</div>';
       k0 += xs.length;
     });
     if (!PT && ts.some(x => trMons(x).some(s => !s.full))) h += '<div class="mini-note">Drayano’s documentation lists only the species and levels of most regular trainers. Held items, abilities and natures are unknown, so the stats show the range from the worst to the best nature.</div>';
@@ -1334,11 +1365,11 @@
       (o.pre ? `<span class="mvp">${esc(o.pre)}</span>` : '') + `<span class="mvn">${esc(m[0])}</span>` +
       (o.star ? '<span class="star" title="New for this Pokémon">★</span>' : '') + '</button>';
   }
-  function setCard(s, lead, k) {
+  function setCard(s, lead, k, owner) {
     const p = mon(s.p), lk = look(p, s.fi);
     const name = s.fi && lk.form ? lk.form.name : p.name;
-    let h = `<div class="card mset"><div class="ms-top"><a class="ms-img" href="#/dex/${p.id}"><img class="px" loading="lazy" src="${s.img}" alt=""></a>` +
-      `<div class="ms-mid"><div class="ms-name"><a href="#/dex/${p.id}">${esc(name)}</a>${lead ? '<span class="lead">Lead</span>' : ''}</div>` +
+    let h = `<div class="card mset${owner ? ' owned o' + owner.n : ''}"><div class="ms-top"><a class="ms-img" href="#/dex/${p.id}"><img class="px" loading="lazy" src="${s.img}" alt=""></a>` +
+      `<div class="ms-mid"><div class="ms-name"><a href="#/dex/${p.id}">${esc(name)}</a>${lead ? '<span class="lead">Lead</span>' : ''}${owner ? `<span class="owner o${owner.n}">${esc(owner.name)}</span>` : ''}</div>` +
       `<div class="types">${lk.types.map(t => typePill(t, true)).join('')}</div></div><div class="ms-lv"><small>Lv.</small>${s.lv}</div>` +
       (k != null ? `<button type="button" class="ms-calc" data-calc="${k}" aria-label="Open in the calculator">${ICON.calc}<span>Calc</span></button>` : '') + '</div>';
     if (!s.full) {
@@ -1426,10 +1457,16 @@
     const sel = bossVariants(b);
     const lvl = bossLv(b);
     const where = (b.loc && LOC[b.loc] ? `<a href="#/loc/${b.loc}">${esc(b.place)}</a>` : esc(b.place)) + (b.round ? ' · ' + esc(b.round) : '') + (lvl ? ' · ' + lvl : '');
-    let h = '<div class="card boss-head"><div class="bh-top">' +
-      `<img class="tr px" src="${bossImg(b)}" alt="">` +
+    const mate0 = BOSS_MATE[b.id] && BOSS_MATE[b.id].b;
+    const tv0 = sel.list[0], mv0 = mate0 ? bossVariants(mate0).list[0] : null;
+    let h = '<div class="card boss-head' + (mate0 && tv0 && mv0 ? ' pair' : '') + '">' +
+      (mate0 && tv0 && mv0 ? pairHead([
+        { img: `<img class="tr px" src="${bossImg(b)}" alt="">`, name: bossFull(b), sub: `${tv0.m.length} Pokémon`, sets: tv0.m.map(bset) },
+        { img: `<img class="tr px" src="${bossImg(mate0)}" alt="">`, name: bossFull(mate0), sub: `${mv0.m.length} Pokémon`, sets: mv0.m.map(bset) }]) +
+        `<div class="bh-tags">${bossTag(b)}<span class="tag tag-dbl">Double battle</span>${b.sec === 'post' ? '<span class="tag tag-post">Postgame</span>' : ''}</div>`
+      : '<div class="bh-top">' + `<img class="tr px" src="${bossImg(b)}" alt="">` +
       `<div class="bh-mid"><div class="bh-name">${esc(bossName(b))}</div><div class="bh-full">${esc(bossFull(b))}</div>` +
-      `<div class="bh-tags">${bossTag(b)}${BOSS_MATE[b.id] ? '<span class="tag tag-dbl">Double battle</span>' : ''}${b.sec === 'post' ? '<span class="tag tag-post">Postgame</span>' : ''}</div></div></div>` +
+      `<div class="bh-tags">${bossTag(b)}${BOSS_MATE[b.id] ? '<span class="tag tag-dbl">Double battle</span>' : ''}${b.sec === 'post' ? '<span class="tag tag-post">Postgame</span>' : ''}</div></div></div>`) +
       `<div class="bh-where">${ICON.map}<span>${where}</span></div>` +
       (b.note.length ? `<ul class="bh-notes">${b.note.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : '') + '</div>';
     if (sel.hasS || sel.hasW) {
@@ -1456,12 +1493,14 @@
     const mv = mate ? bossVariants(mate).list[0] : null;
     const allSets = tv.m.concat(mv ? mv.m : []);
     h += teamOverview(allSets);
-    pageCalc = { label: (mate ? `${bossName(b)} & ${bossName(mate)}` : bossName(b)) + ' · ' + b.place + (b.round ? ' · ' + b.round : ''), link: '#/boss/' + b.id, sets: allSets.slice() };
-    h += `<div class="group-h">${mate ? esc(bossFull(b)) : b.cat === 'partner' ? 'Their team' : 'Team'} <small>${tv.m.length} Pokémon</small></div><div class="sets">` +
-      tv.m.map((i, j) => setCard(bset(i), !mate && j === 0 && b.cat !== 'partner' && tv.m.length > 1, j)).join('') + '</div>';
+    const owners = mv ? ownerNames([bossName(b), bossName(mate)]) : null;
+    pageCalc = { label: (mate ? `${bossName(b)} & ${bossName(mate)}` : bossName(b)) + ' · ' + b.place + (b.round ? ' · ' + b.round : ''), link: '#/boss/' + b.id, sets: allSets.slice(),
+      split: mv ? tv.m.length : 0, who: owners };
+    h += `<div class="group-h${mv ? ' owner-h o0' : ''}">${mate ? esc(bossFull(b)) : b.cat === 'partner' ? 'Their team' : 'Team'} <small>${tv.m.length} Pokémon</small></div><div class="sets">` +
+      tv.m.map((i, j) => setCard(bset(i), !mate && j === 0 && b.cat !== 'partner' && tv.m.length > 1, j, mv ? { name: owners[0], n: 0 } : null)).join('') + '</div>';
     if (mv) {
-      h += `<div class="group-h"><a href="#/boss/${mate.id}">${esc(bossFull(mate))}</a> <small>${mv.m.length} Pokémon · fights together with ${esc(bossName(b))}</small></div><div class="sets">` +
-        mv.m.map((i, j) => setCard(bset(i), false, tv.m.length + j)).join('') + '</div>';
+      h += `<div class="group-h owner-h o1"><a href="#/boss/${mate.id}">${esc(bossFull(mate))}</a> <small>${mv.m.length} Pokémon · fights together with ${esc(bossName(b))}</small></div><div class="sets">` +
+        mv.m.map((i, j) => setCard(bset(i), false, tv.m.length + j, { name: owners[1], n: 1 })).join('') + '</div>';
     }
     if (tv.m.some(i => (BSETS[i][5] || 0) & 4)) {
       h += '<div class="mini-note">Sets marked “From the community wiki” come from FredericDlugi’s Platinum Renegade wiki, not from Drayano’s documentation.</div>';
@@ -2685,7 +2724,10 @@
       meSt: cleanSt(c.meSt), oppSt: cleanSt(c.oppSt), field: f, ui: c.ui || {} };
     if (c.opp && c.opp.mon) {
       const mm = cleanMon(c.opp.mon);
-      if (mm) o.opp = { label: String(c.opp.label || ''), link: String(c.opp.link || ''), sets: (c.opp.sets || []).filter(i => typeof i === 'number' && BSETS[i]), k: c.opp.k | 0, mon: mm };
+      if (mm) {
+        o.opp = { label: String(c.opp.label || ''), link: String(c.opp.link || ''), sets: (c.opp.sets || []).filter(i => typeof i === 'number' && BSETS[i]), k: c.opp.k | 0, mon: mm,
+          split: c.opp.split | 0, who: Array.isArray(c.opp.who) && c.opp.who.length === 2 ? c.opp.who.map(String) : null };
+      }
     }
     return o;
   }
@@ -2713,7 +2755,7 @@
   }
   function loadOpp(ctx, k) {
     const same = !!calc.opp && calc.opp.link === ctx.link && calc.opp.label === ctx.label;
-    calc.opp = { label: ctx.label, link: ctx.link, sets: ctx.sets.slice(), k: k, mon: setToMon(bset(ctx.sets[k])) };
+    calc.opp = { label: ctx.label, link: ctx.link, sets: ctx.sets.slice(), k: k, mon: setToMon(bset(ctx.sets[k])), split: ctx.split | 0, who: ctx.who || null };
     calc.oppSt = freshSt();
     autoWeather(!same);
     saveCalc();
@@ -2794,7 +2836,8 @@
     const open = calc.ui[side] ? ' open' : '';
     const ivAll = m.iv.every(x => x === m.iv[0]) ? m.iv[0] : null;
     return `<div class="cs-top"><a href="#/dex/${p.id}"><img class="px" src="${monImg(m)}" alt=""></a><div class="cs-mid">` +
-      `<div class="cs-name">${esc(monName(m))} <span class="lvl">Lv. ${m.lv}</span></div>` +
+      `<div class="cs-name">${esc(monName(m))} <span class="lvl">Lv. ${m.lv}</span>${side === 'opp' && calc.opp && calc.opp.who && calc.opp.split > 0
+        ? (n => `<span class="owner o${n}">${esc(calc.opp.who[n])}</span>`)(calc.opp.k >= calc.opp.split ? 1 : 0) : ''}</div>` +
       `<div class="types">${lk.types.map(t => typePill(t, true)).join('')}</div>` +
       `<div class="cs-sub">${subLinks(m.ab, m.item, (m.item ? '' : 'No item · ') + m.nat + (m.natUnknown ? '?' : ''))}</div>` +
       (flags.length ? `<div class="cs-flags">${esc(flags.join(' · '))}</div>` : '') + '</div>' +
@@ -2875,7 +2918,12 @@
     h += `<div class="c-opp"><div class="group-h">Opponent${calc.opp && calc.opp.label ? ` <small>${esc(calc.opp.label)}</small>` : ''}</div><div class="card cside">`;
     if (calc.opp) {
       if (calc.opp.sets.length > 1) {
-        h += '<div class="cpick">' + calc.opp.sets.map((i, k) => { const s = bset(i); return `<button type="button" class="cmini${calc.opp.k === k ? ' on' : ''}" data-copp="${k}"><img class="px" src="${s.img}" alt=""><span>Lv. ${s.lv}</span></button>`; }).join('') + '</div>';
+        const two = calc.opp.who && calc.opp.split > 0 && calc.opp.split < calc.opp.sets.length;
+        h += '<div class="cpick">' + calc.opp.sets.map((i, k) => {
+          const s = bset(i);
+          const sep = two && (k === 0 || k === calc.opp.split) ? `<span class="cp-sep cp-own o${k ? 1 : 0}"><span>${esc(calc.opp.who[k ? 1 : 0])}</span></span>` : '';
+          return sep + `<button type="button" class="cmini${calc.opp.k === k ? ' on' : ''}" data-copp="${k}"><img class="px" src="${s.img}" alt=""><span>Lv. ${s.lv}</span></button>`;
+        }).join('') + '</div>';
       }
       h += sideHtml('opp', opp, calc.oppSt);
       h += '<div class="cbtns">' + `<button type="button" class="btn small" data-choose="1">${ICON.swap}<span>Change opponent</span></button>` +

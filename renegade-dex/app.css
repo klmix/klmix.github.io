@@ -1305,3 +1305,37 @@ body.web .boss-row.major.sel { box-shadow: inset 5px 0 0 var(--tc, #b8860b), ins
 .sheet-info .si-list li { margin: 4px 0; }
 .sheet-info .si-where { margin-top: 4px; }
 .tm-sub .ab-link, .cs-sub .ab-link { font-size: inherit; color: inherit; }
+
+/* ---- trainer sprites in lists, double battles side by side (v2.3) */
+.tr-row { padding: 6px 12px 6px 4px; min-height: 76px; }
+.tr-row > .tr { width: 64px; height: 64px; flex: 0 0 64px; margin-right: 8px; object-fit: contain; }
+.tr-row > .tr.tr-ic { display: flex; align-items: center; justify-content: center; width: 64px; height: 64px; margin: 0 8px 0 0; }
+.minis.pair { height: auto; min-height: 34px; flex-wrap: wrap; row-gap: 2px; }
+.minis .mgrp { display: flex; align-items: center; }
+.minis .msep { font-size: 12px; font-weight: 700; color: var(--muted); margin: 0 7px 0 8px; }
+.pair-head { display: flex; align-items: stretch; gap: 4px; }
+.pair-head .ph-side { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; text-align: center; color: var(--text); text-decoration: none; padding: 2px 0 4px; }
+.pair-head .ph-side .tr { width: 88px; height: 88px; object-fit: contain; }
+.pair-head .ph-side .tr-ic { width: 88px; height: 88px; display: flex; align-items: center; justify-content: center; }
+.pair-head .ph-name { font-weight: 700; font-size: 16px; line-height: 20px; margin-top: 2px; }
+.pair-head .ph-sub { font-size: 12px; color: var(--muted); }
+.pair-head .ph-minis { justify-content: center; flex-wrap: wrap; height: auto; margin-top: 4px; }
+.pair-head .ph-side:nth-child(1) .ph-name { color: var(--own0); }
+.pair-head .ph-side:nth-child(3) .ph-name { color: var(--own1); }
+.pair-head .ph-amp { align-self: center; font-size: 22px; font-weight: 700; color: var(--muted); margin-top: -40px; }
+.boss-head.pair .bh-tags { justify-content: center; display: flex; margin-top: 8px; }
+:root { --own0: #1e6fd9; --own1: #d9480f; }
+html.dark { --own0: #6aa6ff; --own1: #ff8a50; }
+.owner { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .3px; margin-left: 8px; padding: 2px 6px; border-radius: 6px; color: #fff; flex: 0 0 auto; white-space: nowrap; }
+.owner.o0 { background: var(--own0); }
+.owner.o1 { background: var(--own1); }
+.mset.owned.o0 { box-shadow: inset 4px 0 0 var(--own0), var(--shadow); }
+.mset.owned.o1 { box-shadow: inset 4px 0 0 var(--own1), var(--shadow); }
+.group-h.owner-h.o0 { color: var(--own0); }
+.group-h.owner-h.o1 { color: var(--own1); }
+.group-h.owner-h a { color: inherit; }
+.cp-own.o0 span { color: var(--own0); border-left-color: var(--own0); }
+.cp-own.o1 span { color: var(--own1); border-left-color: var(--own1); }
+.cs-name .owner { vertical-align: 2px; }
+.pair-head .ph-sub { text-transform: none; letter-spacing: 0; font-weight: 400; }
+.tr-row .tr-pair .tr + .tr { margin-left: -14px !important; }
