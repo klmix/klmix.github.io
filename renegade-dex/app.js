@@ -66,6 +66,8 @@
   const svgLine = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round" d="${d}"/></svg>`;
   const ICON = {
     back: svg('M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z'),
+    moon: svg('M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.39 5.39 0 0 1-4.4 2.26 5.4 5.4 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z'),
+    sun: svg('M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM2 13h2a1 1 0 0 0 0-2H2a1 1 0 0 0 0 2zm18 0h2a1 1 0 0 0 0-2h-2a1 1 0 0 0 0 2zM11 2v2a1 1 0 0 0 2 0V2a1 1 0 0 0-2 0zm0 18v2a1 1 0 0 0 2 0v-2a1 1 0 0 0-2 0zM5.99 4.58a1 1 0 0 0-1.41 1.41l1.06 1.06a1 1 0 0 0 1.41-1.41L5.99 4.58zm12.37 12.37a1 1 0 0 0-1.41 1.41l1.06 1.06a1 1 0 0 0 1.41-1.41l-1.06-1.06zm1.06-10.96a1 1 0 0 0-1.41-1.41l-1.06 1.06a1 1 0 0 0 1.41 1.41l1.06-1.06zM7.05 18.36a1 1 0 0 0-1.41-1.41l-1.06 1.06a1 1 0 0 0 1.41 1.41l1.06-1.06z'),
     search: svg('M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z'),
     close: svg('M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z'),
     tune: svg('M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z'),
@@ -334,6 +336,13 @@
   let shownView = null;
   let leaving = false; // set while the page reloads (another run or game)
   const rendered = {};
+  // Website on a big screen: its own layout (top bar, the list on the left, the page on the right).
+  // Phones and the Android app keep the app layout.
+  const wideNow = () => !ANDROID && window.innerWidth >= 1000;
+  let WIDE = wideNow();
+  const lscroll = {};
+  let listClick = false; // the click being handled started in the list on the left
+  let keyPane = 'l';     // where arrow keys go: 'l' moves through the list, 'r' scrolls the page
 
   const tabOf = h => /^#\/loc/.test(h) ? 'loc' : /^#\/(boss|trainer)/.test(h) ? 'boss' : /^#\/team/.test(h) ? 'team'
     : /^#\/calc/.test(h) ? 'calc' : /^#\/more/.test(h) ? 'more' : 'dex';
@@ -358,6 +367,14 @@
   function saveScroll() { if (shownView) cur().y = shownView.scrollTop; }
 
   function go(h) {
+    // Big screen: a link in the list replaces the page on the right instead of stacking up
+    if (WIDE && listClick && state.tab !== 'calc' && !(h === ROOTS[tabOf(h)] && tabOf(h) !== state.tab)) {
+      const s = stack();
+      if (s.length === 2 && s[1].h === h) { shownView.scrollTop = 0; return; }
+      state.stacks[state.tab] = h === s[0].h ? [s[0]] : [s[0], { h: h, y: 0 }];
+      show();
+      return;
+    }
     if (h === cur().h) { shownView.scrollTop = 0; return; }
     saveScroll();
     stack().push({ h: h, y: 0 });
@@ -398,6 +415,7 @@
   function show() {
     const e = cur();
     const r = parse(e.h);
+    if (WIDE) { showWide(e, r); return; }
     let v;
     if (r.root) {
       v = views[r.root];
@@ -406,7 +424,7 @@
       v = views.detail;
       renderDetail(r, e);
     }
-    if (shownView && shownView !== v) shownView.classList.remove('on');
+    Object.keys(views).forEach(k => { if (views[k] !== v) views[k].classList.remove('on', 'pane-l', 'pane-r', 'pane-f'); });
     v.classList.add('on');
     shownView = v;
     v.scrollTop = e.y || 0;
@@ -416,8 +434,124 @@
     store.set(gk('nav'), state);
   }
 
+  // Big screen: the list of the tab stays on the left, the page (or a start page) is on the right
+  function showWide(e, r) {
+    const t = state.tab, lv = views[t];
+    const old = $('.view.pane-l');
+    if (old) lscroll[old.id] = old.scrollTop;
+    Object.keys(views).forEach(k => views[k].classList.remove('on', 'pane-l', 'pane-r', 'pane-f'));
+    let v = views.detail;
+    if (t === 'calc') {
+      if (r.root) { v = lv; RENDER_ROOT.calc(); rendered.calc = true; } else renderDetail(r, e);
+      v.classList.add('on', 'pane-f');
+    } else {
+      if (!rendered[t] || t === 'team') { RENDER_ROOT[t](); rendered[t] = true; }
+      lv.classList.add('on', 'pane-l');
+      if (lscroll[lv.id] != null) { lv.scrollTop = lscroll[lv.id]; lscroll[lv.id] = null; }
+      renderDetail(r, e);
+      v.classList.add('on', 'pane-r');
+      markSel(lv);
+    }
+    shownView = v;
+    v.scrollTop = e.y || 0;
+    updateBar(r);
+    $$('#tabs a').forEach(a => a.classList.toggle('on', a.getAttribute('data-tab') === state.tab));
+    try { history.replaceState(history.state, '', e.h); } catch (x) { /* ignore */ }
+    store.set(gk('nav'), state);
+  }
+  // Highlight the row of the open page in the list
+  function markSel(lv) {
+    $$('a.sel', lv).forEach(x => x.classList.remove('sel'));
+    const s = stack();
+    for (let i = s.length - 1; i > 0; i--) {
+      const a = $$('a[href]', lv).filter(x => x.getAttribute('href') === s[i].h)[0];
+      if (a) {
+        a.classList.add('sel');
+        const pr = lv.getBoundingClientRect(), ar = a.getBoundingClientRect();
+        if (ar.height && (ar.top < pr.top + 70 || ar.bottom > pr.bottom)) a.scrollIntoView({ block: 'center' });
+        return;
+      }
+    }
+  }
+  // The list on the left is drawn again after a change on the page (caught, encounter, team)
+  function refreshList() {
+    if (!WIDE || state.tab === 'calc' || rendered[state.tab]) return;
+    const lv = views[state.tab], y = lv.scrollTop;
+    RENDER_ROOT[state.tab](); rendered[state.tab] = true;
+    lv.scrollTop = y;
+    markSel(lv);
+  }
+  function setWide(w) {
+    WIDE = w;
+    document.body.classList.toggle('web', w);
+    const tabs = $('#tabs');
+    if (w) $('#top-nav').appendChild(tabs); else document.body.insertBefore(tabs, $('#scrim'));
+    if (w) document.body.classList.remove('kb');
+    Object.keys(rendered).forEach(k => { rendered[k] = false; });
+    topKey = '';
+    show();
+  }
+  // Start pages on the right while no page is open
+  function startPage(t) {
+    if (t === 'team') return renderRuns();
+    if (t === 'more') return `<div class="wnarrow"><div class="card"><div class="prose">${ABOUT}</div></div>` +
+      `<div class="version">${PT ? 'Pokémon Platinum data' : `Renegade Platinum v${esc(D.version)} data`} · app version 2.1</div></div>`;
+    const tip = (k, txt) => `<span class="kt"><kbd>${k}</kbd>${txt}</span>`;
+    let h = '<div class="ph">';
+    if (t === 'dex') {
+      h += `<div class="ph-ic">${ICON.dex}</div><h2>Pick a Pokémon</h2><p>Choose one in the list to see where to find it, how it evolves, its stats and its moves.</p>` +
+        `<div class="ph-prog"><div><b>${caught.size}</b> of ${MON.length} caught</div><div class="progress"><i style="width:${(caught.size / MON.length * 100).toFixed(1)}%"></i></div></div>`;
+      if (team.length) {
+        h += `<div class="ph-sub">${esc(RUN.name)}</div><div class="ph-team">` + team.map(m =>
+          `<a href="#/dex/${m.id}"><img class="px" src="${monImg(m)}" alt=""><span>${esc(monName(m))}</span><small>Lv. ${m.lv}</small></a>`).join('') + '</div>';
+      }
+    } else if (t === 'loc') {
+      h += `<div class="ph-ic">${ICON.map}</div><h2>Pick a place</h2><p>The places are listed in story order. Each one shows its wild Pokémon by method and time of day, gifts and its trainers.</p>`;
+      if (NUZ) {
+        const n = nextOpenPlace(), k = Object.keys(RUN.enc).length;
+        h += `<p><b>${esc(RUN.name)}</b>: ${k} encounter${k === 1 ? '' : 's'} logged. Tap a Pokémon on a place page to log the encounter there.</p>` +
+          (n ? `<a class="btn primary" href="#/loc/${n.id}">${ICON.map}<span>Next open place: ${esc(n.name)}</span></a>` : '');
+      }
+    } else if (t === 'boss') {
+      h += `<div class="ph-ic">${ICON.trophy}</div><h2>Pick a trainer</h2><p>Boss pages show every team the boss can use. Tap a Pokémon on a trainer’s page to load it into the calculator.</p>`;
+    }
+    h += `<div class="kb-tips">${tip('/', 'search the list')}${tip('↑ ↓', 'next or previous in the list')}${tip('← →', 'next or previous Pokémon')}${tip('Esc', 'back')}</div></div>`;
+    return h;
+  }
+  const START_BAR = { dex: ['Pokédex', 'Pick a Pokémon in the list'], loc: ['Places', 'Pick a place in the list'], boss: ['Trainers', 'Pick a trainer in the list'] };
+  // Top bar: brand, tabs, game, active run, theme
+  let topKey = '';
+  function updateTop() {
+    const dark = document.documentElement.classList.contains('dark');
+    const key = [GAME, RUN.name, RUN.kind, dark].join('|');
+    if (key === topKey) return;
+    topKey = key;
+    $('#brand').innerHTML = `<img src="img/icon-192.png" alt=""><span>${esc(APP_TITLE)}</span>`;
+    $('#ctl').innerHTML =
+      `<label class="gsel"><span>Game</span><select id="gsel">${GAMES.order.map(g => `<option value="${g}"${g === GAME ? ' selected' : ''}>${esc(GAMES[g].name)}</option>`).join('')}</select></label>` +
+      `<button type="button" class="runchip${NUZ ? ' nuz' : ''}" data-runs="1" title="Teams and Nuzlockes">${NUZ ? ICON.skull : ICON.ball}<span><small>${RUN_KIND[RUN.kind]}</small>${esc(RUN.name)}</span></button>` +
+      `<button type="button" class="icon-btn" data-theme="1" title="${dark ? 'Light theme' : 'Dark theme'}" aria-label="${dark ? 'Light theme' : 'Dark theme'}">${dark ? ICON.sun : ICON.moon}</button>`;
+  }
+  function barText(t, sub) { return esc(t) + (sub ? `<span class="sub">${esc(sub)}</span>` : ''); }
+
   function updateBar(r) {
     $('#back').hidden = stack().length <= 1;
+    if (WIDE) {
+      updateTop();
+      document.body.classList.toggle('full', state.tab === 'calc');
+      if (state.tab !== 'calc') {
+        const lt = barInfo({ root: state.tab });
+        $('#lhead').innerHTML = barText(state.tab === 'dex' ? 'Pokédex' : lt[0], lt[1]);
+      }
+      if (r.root && START_BAR[r.root]) { $('#title').innerHTML = barText(START_BAR[r.root][0], START_BAR[r.root][1]); $('#bar-actions').innerHTML = ''; return; }
+      if (r.root === 'team') r = { page: 'runs' };
+      else if (r.root === 'more') { $('#title').innerHTML = barText('About', GAME_NAME); $('#bar-actions').innerHTML = ''; return; }
+    }
+    const b = barInfo(r);
+    $('#title').innerHTML = barText(b[0], b[1]);
+    $('#bar-actions').innerHTML = b[2];
+  }
+  function barInfo(r) {
     let t = APP_TITLE, sub = '', actions = '';
     const ver = PT ? '' : ` · ${isClassic() ? 'Classic' : 'Complete'} version`;
     if (r.root === 'dex') sub = `${MON.length} Pokémon · ${caught.size} caught` + ver;
@@ -444,8 +578,7 @@
     else if (r.page === 'tms') t = 'TMs & HMs';
     else if (r.page === 'notes') t = 'Game notes';
     else if (r.page === 'events') { t = 'Gifts & events'; sub = 'Gifts, legendaries, trades'; }
-    $('#title').innerHTML = esc(t) + (sub ? `<span class="sub">${esc(sub)}</span>` : '');
-    $('#bar-actions').innerHTML = actions;
+    return [t, sub, actions];
   }
 
   // ---------------------------------------------------------------- bottom sheet & toast
@@ -1063,7 +1196,7 @@
     }
     h += teamOverview(t.s);
     pageCalc = { label: t.n + ' · ' + trPlace(t) + (t.r ? ' · ' + t.r : ''), link: '#/trainer/' + encodeURIComponent(t.id), sets: t.s.slice() };
-    h += `<div class="group-h">Team <small>${sets.length} Pokémon</small></div>` + sets.map((x, j) => setCard(x, j === 0 && sets.length > 1, j)).join('');
+    h += `<div class="group-h">Team <small>${sets.length} Pokémon</small></div><div class="sets">` + sets.map((x, j) => setCard(x, j === 0 && sets.length > 1, j)).join('') + '</div>';
     if (!PT && sets.some(x => !x.full)) h += '<div class="mini-note">Drayano’s documentation lists only the species and levels of most regular trainers. Held items, abilities and natures are unknown.</div>';
     return h;
   }
@@ -1189,8 +1322,8 @@
     if (!tv) return h + '<div class="empty">No team found.</div>';
     h += teamOverview(tv.m);
     pageCalc = { label: bossName(b) + ' · ' + b.place + (b.round ? ' · ' + b.round : ''), link: '#/boss/' + b.id, sets: tv.m.slice() };
-    h += `<div class="group-h">${b.cat === 'partner' ? 'Their team' : 'Team'} <small>${tv.m.length} Pokémon</small></div>` +
-      tv.m.map((i, j) => setCard(bset(i), j === 0 && b.cat !== 'partner' && tv.m.length > 1, j)).join('');
+    h += `<div class="group-h">${b.cat === 'partner' ? 'Their team' : 'Team'} <small>${tv.m.length} Pokémon</small></div><div class="sets">` +
+      tv.m.map((i, j) => setCard(bset(i), j === 0 && b.cat !== 'partner' && tv.m.length > 1, j)).join('') + '</div>';
     if (tv.m.some(i => (BSETS[i][5] || 0) & 4)) {
       h += '<div class="mini-note">Sets marked “From the community wiki” come from FredericDlugi’s Platinum Renegade wiki, not from Drayano’s documentation.</div>';
     }
@@ -1476,7 +1609,7 @@
       h += `<div class="group-h">${esc(GAMES[g].name)} <small>${list.length} run${list.length === 1 ? '' : 's'}</small></div>`;
       h += list.length ? list.map(runCard).join('') : `<div class="card"><div class="prose"><p class="muted">No runs for ${esc(GAMES[g].name)} yet.</p></div></div>`;
     });
-    return h;
+    return '<div class="runs-page">' + h + '</div>';
   }
   // Make a run the active one. A run of another game reloads the app with that game's data.
   function activateRun(r, msg, hash) {
@@ -2067,6 +2200,7 @@
       fld('Ability', `<select data-f="ab">${abil.map(a => `<option${a === m.ab ? ' selected' : ''}>${esc(a)}</option>`).join('')}</select>`,
         m.ab && D.abilities[m.ab] ? esc(D.abilities[m.ab]) : '') +
       fld('Held item', itemSelect(m.item)) + '</div>';
+    const hl = h; h = '';
     h += '<div class="card"><h2>Moves</h2><div class="ed-moves">' + [0, 1, 2, 3].map(k => {
       const mi = m.mv[k], mv = mi != null ? MOVES[mi] : null;
       return mv ? `<button type="button" class="mvc two slot" data-mslot="${k}" style="--tc:${TC[mv[1]] || '#888'}"><span class="mvn">${esc(mv[0])}</span>` +
@@ -2080,6 +2214,7 @@
       `<div id="st-wrap">${statRows(m, lk)}</div>` +
       `<div class="mini-note">${m.st ? 'Copy the stats from the summary screen in your game. The calculator uses these exactly.'
         : 'Don’t know the IVs? Switch to “Type in stats” and copy them from your game’s summary screen.'}</div></div>`;
+    const hr = h; h = '';
     h += '<div class="card ed-acts">';
     const faintBtn = NUZ ? `<button type="button" class="btn danger" data-faint="1">${ICON.skull}<span>Fainted</span></button>` : '';
     const rmBtn = `<button type="button" class="btn danger" data-remove="1">${ICON.trash}<span>${g.list === 'team' ? 'Remove' : 'Delete'}</span></button>`;
@@ -2098,7 +2233,8 @@
       h += `<a class="btn primary" href="#/calc" data-tocalc="1">${ICON.calc}<span>Back to the calculator</span></a>`;
       if (g.kind === 'me' && team.length < 6) h += `<button type="button" class="btn" data-keep="1">${ICON.add}<span>Add to my team</span></button>`;
     }
-    return h + '</div>';
+    h += '</div>';
+    return WIDE ? `<div class="wgrid"><div class="wc">${hl}${h}</div><div class="wc">${hr}</div></div>` : hl + hr + h;
   }
   function editChanged(g, full) {
     g.save();
@@ -2432,25 +2568,25 @@
     const base = { weather: f.weather, double: f.double, gravity: f.gravity, trickRoom: f.trickRoom };
     const fMe = Object.assign({}, base, { reflect: f.refl[1], lightScreen: f.ls[1], attackerFirst: meFirst });
     const fOpp = Object.assign({}, base, { reflect: f.refl[0], lightScreen: f.ls[0], attackerFirst: meFirst == null ? null : !meFirst });
-    let h = speedHtml(A, B, me, opp);
+    let h = '<div class="c-speed">' + speedHtml(A, B, me, opp) + '</div>';
     const list = (att, def, m, fl) => (m.mv.length ? m.mv.map(mi => moveResult(mi, CALC.calcMove(att, def, MOVES[mi], fl, TCHART), def.item === 'Focus Sash' && def.hp >= def.stats[0])).join('')
       : '<div class="cr-none">No moves set.</div>');
-    h += `<div class="group-h">${esc(monName(me))} attacks <small>vs ${esc(monName(opp))}</small></div><div class="card cres">${list(A, B, me, fMe)}</div>`;
-    h += `<div class="group-h">${esc(monName(opp))} attacks <small>vs ${esc(monName(me))}</small></div><div class="card cres">${list(B, A, opp, fOpp)}` +
-      (opp.guess ? '<div class="mini-note">Its moves are a guess (last four level-up moves).</div>' : '') + '</div>';
-    h += '<div class="mini-note calc-foot">Damage uses Platinum’s formula (random rolls 85–100%). KO chances leave out critical hits and healing such as Leftovers or Berries. Tap a move for crits and all rolls.</div>';
+    h += `<div class="c-meatt"><div class="group-h">${esc(monName(me))} attacks <small>vs ${esc(monName(opp))}</small></div><div class="card cres">${list(A, B, me, fMe)}</div></div>`;
+    h += `<div class="c-oppatt"><div class="group-h">${esc(monName(opp))} attacks <small>vs ${esc(monName(me))}</small></div><div class="card cres">${list(B, A, opp, fOpp)}` +
+      (opp.guess ? '<div class="mini-note">Its moves are a guess (last four level-up moves).</div>' : '') + '</div></div>';
+    h += '<div class="c-foot mini-note calc-foot">Damage uses Platinum’s formula (random rolls 85–100%). KO chances leave out critical hits and healing such as Leftovers or Berries. Tap a move for crits and all rolls.</div>';
     return h;
   }
   function renderCalcRoot() {
     const v = views.calc;
     const me = myMon(), opp = calc.opp && calc.opp.mon;
-    let h = '<div class="group-h">Your Pokémon</div><div class="card cside">';
+    let h = '<div class="calc-grid"><div class="c-me"><div class="group-h">Your Pokémon</div><div class="card cside">';
     h += '<div class="cpick">' + team.map((m, i) => `<button type="button" class="cmini${calc.me === i ? ' on' : ''}" data-cme="${i}"><img class="px" src="${monImg(m)}" alt=""><span>${esc(monName(m))}</span></button>`).join('') +
       `<button type="button" class="cmini other${calc.me < 0 && calc.meMon ? ' on' : ''}" data-cme="other">` +
       (calc.meMon ? `<img class="px" src="${monImg(calc.meMon)}" alt=""><span>${esc(monName(calc.meMon))}</span>` : `<span class="plus">${ICON.add}</span><span>Other</span>`) + '</button></div>';
     h += me ? sideHtml('me', me, calc.meSt) : '<div class="cempty">Pick a Pokémon from your team above. Your team is set up in the Team tab; “Other” lets you try any Pokémon.</div>';
-    h += '</div>';
-    h += `<div class="group-h">Opponent${calc.opp && calc.opp.label ? ` <small>${esc(calc.opp.label)}</small>` : ''}</div><div class="card cside">`;
+    h += '</div></div>';
+    h += `<div class="c-opp"><div class="group-h">Opponent${calc.opp && calc.opp.label ? ` <small>${esc(calc.opp.label)}</small>` : ''}</div><div class="card cside">`;
     if (calc.opp) {
       if (calc.opp.sets.length > 1) {
         h += '<div class="cpick">' + calc.opp.sets.map((i, k) => { const s = bset(i); return `<button type="button" class="cmini${calc.opp.k === k ? ' on' : ''}" data-copp="${k}"><img class="px" src="${s.img}" alt=""><span>Lv. ${s.lv}</span></button>`; }).join('') + '</div>';
@@ -2463,11 +2599,11 @@
         `<div class="cbtns"><button type="button" class="btn small primary" data-choose="trainer">${ICON.trophy}<span>From a trainer</span></button>` +
         `<button type="button" class="btn small" data-choose="mon">${ICON.dex}<span>Any Pokémon</span></button></div>`;
     }
-    h += '</div>';
-    h += fieldHtml();
+    h += '</div></div>';
+    h += '<div class="c-field">' + fieldHtml() + '</div>';
     if (me && opp) h += resultsHtml(me, opp);
-    else h += '<div class="empty small">Pick both Pokémon to see the damage.</div>';
-    v.innerHTML = h;
+    else h += '<div class="c-foot empty small">Pick both Pokémon to see the damage.</div>';
+    v.innerHTML = h + '</div>';
   }
   function rerenderCalc() {
     const y = views.calc.scrollTop;
@@ -3056,11 +3192,13 @@
 
     // Where to find
     const f = FIND[p.id] || [];
-    h += `<div class="card"><h2>Where to find${f.length ? `<span class="meta">${f.length} place${f.length === 1 ? '' : 's'}</span>` : ''}</h2>${whereHtml(p)}</div>`;
+    let h2 = `<div class="card"><h2>Where to find${f.length ? `<span class="meta">${f.length} place${f.length === 1 ? '' : 's'}</span>` : ''}</h2>${whereHtml(p)}</div>`;
 
     // Evolution
     const evo = evoHtml(p);
-    h += `<div class="card"><h2>Evolution</h2>${evo || '<div class="pad muted">This Pokémon does not evolve.</div>'}</div>`;
+    h2 += `<div class="card"><h2>Evolution</h2>${evo || '<div class="pad muted">This Pokémon does not evolve.</div>'}</div>`;
+    // Big screen: two columns (the Pokémon, its stats and matchups | where to find it, evolution, moves)
+    if (!WIDE) { h += h2; h2 = ''; }
 
     // Stats
     h += `<div class="card"><h2>Base stats${cls ? `<span class="meta">${isClassic() ? 'Classic' : 'Complete'} version</span>` : ''}</h2>${statsHtml(lk.stats)}`;
@@ -3081,8 +3219,8 @@
     h += `<div class="card"><h2>Weaknesses &amp; resistances</h2>${defensesHtml(lk.types, lk.abilities)}</div>`;
 
     // Moves
-    h += movesCard(p, lk, e);
-    return h;
+    if (!WIDE) return h + movesCard(p, lk, e);
+    return `<div class="wgrid"><div class="wc">${h}</div><div class="wc">${h2}${movesCard(p, lk, e)}</div></div>`;
   }
 
   // ---------------------------------------------------------------- Location page
@@ -3173,6 +3311,7 @@
     if (jumps.length > 1) {
       h += '<div class="chips jump">' + jumps.map(j => `<button type="button" class="chip" data-jump="${j[0]}">${j[1].indexOf('&amp;') >= 0 ? j[1] : esc(j[1])}</button>`).join('') + '</div>';
     }
+    h += '<div class="areas">';
     l.areas.forEach((a, i) => {
       h += `<div class="area" id="area-${i}">` + (a.name ? `<div class="area-h">${esc(a.name)}</div>` : '') +
         `<div class="card">${areaBlocks(a)}</div></div>`;
@@ -3180,7 +3319,7 @@
     if (sp.length) {
       h += `<div class="area" id="area-sp"><div class="area-h">Gifts &amp; special encounters</div>${sp.map(x => `<div class="card">${specialBlock(x, null)}</div>`).join('')}</div>`;
     }
-    h += trs;
+    h += trs + '</div>';
     if (!l.areas.length && !sp.length && !trs) h += '<div class="empty">No Pokémon here.</div>';
     return h;
   }
@@ -3251,7 +3390,8 @@
 
   function renderDetail(r, e) {
     let html = '';
-    if (r.page === 'mon') html = renderMon(mon(r.id), e);
+    if (r.root) html = WIDE ? startPage(r.root) : '';
+    else if (r.page === 'mon') html = renderMon(mon(r.id), e);
     else if (r.page === 'loc') html = renderLoc(LOC[r.id]);
     else if (r.page === 'boss') html = renderBoss(BOSS[r.id], e);
     else if (r.page === 'trainer') html = renderTrainer(TR[r.id]);
@@ -3290,12 +3430,14 @@
       if (dexF.caught !== 'all') applyDex();
     }
     rendered.loc = false; rendered.events = false; rendered.more = false;
+    if (WIDE) markSel(views[state.tab]);
     return on;
   }
 
   function onDetailClick(ev) {
     const t = ev.target;
-    const r0 = parse(cur().h);
+    let r0 = parse(cur().h);
+    if (WIDE && r0.root === 'team') r0 = { page: 'runs' };
     if (r0.page === 'runs' && onRunsClick(ev)) return;
     if (r0.page === 'backup' && onBackupClick(ev)) return;
     const en = t.closest('[data-enc]');
@@ -3389,6 +3531,7 @@
     const y = views.detail.scrollTop;
     renderDetail(parse(cur().h), cur());
     views.detail.scrollTop = y;
+    refreshList();
     updateBar(parse(cur().h));
   }
 
@@ -3430,7 +3573,34 @@
     }
     $('#back').innerHTML = ICON.back;
     $('#back').addEventListener('click', () => back());
-    $('#tabs').innerHTML = TABS.map(t => `<a href="${ROOTS[t[0]]}" data-tab="${t[0]}">${ICON[t[2]]}<span>${t[1]}</span></a>`).join('');
+    const WIDE_TAB = { calc: 'Calculator' };
+    $('#tabs').innerHTML = TABS.map(t => `<a href="${ROOTS[t[0]]}" data-tab="${t[0]}">${ICON[t[2]]}<span class="tl">${t[1]}</span><span class="tw">${WIDE_TAB[t[0]] || t[1]}</span></a>`).join('');
+    // Top bar of the website on a big screen
+    $('#top').addEventListener('click', ev => {
+      if (ev.target.closest('#brand')) { ev.preventDefault(); switchTab('dex'); return; }
+      if (ev.target.closest('[data-runs]')) {
+        saveScroll();
+        state.tab = 'team'; state.stacks.team = [{ h: ROOTS.team, y: 0 }];
+        show();
+        return;
+      }
+      if (ev.target.closest('[data-theme]')) {
+        settings.theme = document.documentElement.classList.contains('dark') ? 'light' : 'dark';
+        saveSettings(); applyTheme(); rendered.more = false; topKey = '';
+        updateTop();
+        if (state.tab === 'more') show();
+      }
+    });
+    $('#top').addEventListener('change', ev => {
+      if (ev.target.id === 'gsel' && ev.target.value !== GAME) switchGame(ev.target.value);
+    });
+    document.addEventListener('click', ev => {
+      listClick = WIDE && !!ev.target.closest('.view.pane-l');
+      setTimeout(() => { listClick = false; }, 0);
+    }, true);
+    document.addEventListener('mousedown', ev => {
+      if (ev.target.closest('.view.pane-l')) keyPane = 'l'; else if (ev.target.closest('.view.pane-r, .view.pane-f')) keyPane = 'r';
+    });
     $('#tabs').addEventListener('click', ev => {
       const a = ev.target.closest('a[data-tab]');
       if (!a) return;
@@ -3476,18 +3646,44 @@
       if (a && a.tagName === 'INPUT') a.blur();
     }, { passive: true }));
     document.addEventListener('keydown', ev => {
-      if (ev.key === 'Escape') back();
+      if (ev.key === 'Escape') { back(); return; }
+      if (!WIDE || sheetOpen || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+      const a = document.activeElement;
+      if (a && (a.tagName === 'INPUT' || a.tagName === 'SELECT' || a.tagName === 'TEXTAREA')) return;
+      const lv = $('.view.pane-l');
+      if (ev.key === '/') {
+        const inp = lv && $('input[type=search]', lv);
+        if (inp) { ev.preventDefault(); inp.focus(); inp.select(); }
+        return;
+      }
+      const r = parse(cur().h);
+      if ((ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') && r.page === 'mon') {
+        const n = r.id + (ev.key === 'ArrowLeft' ? -1 : 1);
+        if (n >= 1 && n <= MON.length) { ev.preventDefault(); replaceTop('#/dex/' + n); }
+        return;
+      }
+      if ((ev.key === 'ArrowDown' || ev.key === 'ArrowUp') && lv && keyPane === 'l') {
+        const rows = $$('a.row[href^="#/"]', lv).filter(x => x.offsetParent !== null);
+        if (!rows.length) return;
+        ev.preventDefault();
+        let i = rows.indexOf($('a.row.sel', lv));
+        i = i < 0 ? 0 : Math.max(0, Math.min(rows.length - 1, i + (ev.key === 'ArrowDown' ? 1 : -1)));
+        listClick = true;
+        try { go(rows[i].getAttribute('href')); } finally { listClick = false; }
+      }
     });
     // Hide the bottom tabs while the on-screen keyboard is open
     let baseW = window.innerWidth, maxH = window.innerHeight;
     window.addEventListener('resize', () => {
+      if (wideNow() !== WIDE) setWide(!WIDE);
+      if (WIDE) return;
       const w = window.innerWidth, h = window.innerHeight;
       if (w !== baseW) { baseW = w; maxH = h; }
       if (h > maxH) maxH = h;
       document.body.classList.toggle('kb', h < maxH * 0.75);
     });
     restoreNav();
-    show();
+    if (WIDE) setWide(true); else show();
     // Website: the browser's back button (and the back gesture or mouse button) works like the app's.
     // One extra history entry is kept; going back to it runs back() and puts the entry back.
     if (!ANDROID) {
