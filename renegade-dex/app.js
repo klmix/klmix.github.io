@@ -97,6 +97,7 @@
     add: svg('M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z'),
     trash: svg('M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z'),
     up: svg('M7.41 15.41 12 10.83l4.59 4.58L18 14l-6-6-6 6z'),
+    evolve: svg('M16 18v2H8v-2h8zM11 7.99V16h2V7.99h3L12 4 8 7.99h3z'),
     down: svg('M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z'),
     person: svg('M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z'),
     skull: svg('M12 2C6.5 2 3 5.8 3 10.5c0 2.6 1.2 4.6 3 5.9V20c0 1.1.9 2 2 2h1v-2h2v2h2v-2h2v2h1c1.1 0 2-.9 2-2v-3.6c1.8-1.3 3-3.3 3-5.9C21 5.8 17.5 2 12 2zM8.5 14C7.1 14 6 12.9 6 11.5S7.1 9 8.5 9 11 10.1 11 11.5 9.9 14 8.5 14zm7 0c-1.4 0-2.5-1.1-2.5-2.5S14.1 9 15.5 9 18 10.1 18 11.5 16.9 14 15.5 14z'),
@@ -1684,9 +1685,10 @@
       `<div class="ms-lv"><small>Lv.</small>${m.lv}</div></div>` +
       (m.mv.length ? `<div class="ms-moves">${m.mv.map(mi => moveChip(mi, { two: true })).join('')}</div>` : '<div class="ms-none">No moves set. Tap Edit to add them.</div>') +
       `<div class="tm-stats">${st.map((x, k) => `<span><small>${STAT_ABBR[k]}</small>${x}</span>`).join('')}</div>` +
-      `<div class="tm-btns"><a class="tbtn" href="#/dex/${p.id}">${ICON.dex}<span>Dex</span></a>` +
+      `<div class="tm-btns${NUZ && evoOptions(m).length ? ' six' : ''}"><a class="tbtn" href="#/dex/${p.id}">${ICON.dex}<span>Dex</span></a>` +
       `<button type="button" class="tbtn" data-calcme="${i}">${ICON.calc}<span>Calc</span></button>` +
       `<button type="button" class="tbtn" data-tobox="${i}" title="Move to the box">${ICON.down}<span>Box</span></button>` +
+      (evoOptions(m).length ? `<button type="button" class="tbtn evo" data-evolve="team:${i}" title="Evolve">${ICON.evolve}<span>Evolve</span></button>` : '') +
       (NUZ ? `<button type="button" class="tbtn dead" data-dead="team:${i}" title="Mark as dead">${ICON.skull}<span>Dead</span></button>` : '') +
       `<a class="tbtn" href="#/team/${i}">${ICON.edit}<span>Edit</span></a></div></div>`;
   }
@@ -1751,6 +1753,49 @@
       closeSheet();
       if (a.getAttribute('data-act') !== 'yes') return;
       if (moveMon(list, i, 'dead', cause)) { toast(`Rest in peace, ${monName(m)}`); if (done) done(); }
+    });
+  }
+  // ---- evolving a Pokémon of the run: only what it can evolve into in this game
+  function evoOptions(m) {
+    const seen = {};
+    return (EVO_FROM[m.id] || []).filter(e => (seen[e.to] ? false : (seen[e.to] = 1)));
+  }
+  function evolveMon(m, to) {
+    const op = mon(m.id), np = mon(to);
+    const oldAbs = look(op, m.fi).abilities;
+    const fi = np.forms && np.forms[m.fi] ? m.fi : 0; // Burmy's cloak carries over to Wormadam
+    const newAbs = look(np, fi).abilities;
+    const slot = oldAbs.indexOf(m.ab);
+    const from = m.id;
+    m.id = to; m.fi = fi; m.st = null; delete m.ivr;
+    m.ab = slot >= 0 && newAbs[slot] ? newAbs[slot] : newAbs.indexOf(m.ab) >= 0 ? m.ab : newAbs[0] || '';
+    if (!m.mv.length) m.mv = defaultMoves(np, fi, m.lv);
+    m.evoFrom = from;
+    return op;
+  }
+  // list: 'team' or 'box' of the run, or a Pokémon object (the edit page)
+  function evolveSheet(list, i, done) {
+    const m = typeof list === 'string' ? RUN[list][i] : list;
+    if (!m) return;
+    const opts = evoOptions(m);
+    if (!opts.length) { toast(`${mon(m.id).name} does not evolve`); return; }
+    const lvNeed = e => { const x = /^Lv\. (\d+)/.exec(e.methods[0] || ''); return x ? +x[1] : 0; };
+    openSheet(() => `<h3>Evolve ${esc(monName(m))}</h3><div class="evo-pick">` + opts.map(e => {
+      const p = mon(e.to), need = lvNeed(e);
+      return `<button type="button" class="evo-opt" data-evto="${e.to}"><img class="px" src="${spr(p.id)}" alt="">` +
+        `<span class="eo-mid"><span class="eo-name">${esc(p.name)}</span><span class="types">${look(p, 0).types.map(t => typePill(t, true)).join('')}</span>` +
+        `<span class="eo-how">${esc(e.methods.join(' or '))}${need && m.lv < need ? ` · yours is Lv. ${m.lv}` : ''}</span></span>${ICON.evolve}</button>`;
+    }).join('') + '</div><div class="mini-note">It keeps its level, nature, moves, IVs, EVs and nickname. The ability stays in the same slot.</div>' +
+      '<div class="actions"><button type="button" class="btn" data-act="no">Cancel</button></div>',
+    e2 => {
+      const b = e2.target.closest('[data-evto]');
+      if (!b) { if (e2.target.closest('[data-act]')) closeSheet(); return; }
+      const to = +b.getAttribute('data-evto');
+      const name = monName(m), op = evolveMon(m, to);
+      closeSheet();
+      saveTeam(); saveCalc();
+      toast(`${name === op.name ? op.name : name} evolved into ${mon(to).name}!`);
+      if (done) done();
     });
   }
   function rerenderTeam() {
@@ -1863,6 +1908,13 @@
       ev.preventDefault();
       const x = dd.getAttribute('data-dead').split(':');
       deadSheet(x[0], +x[1], () => rerenderTeam());
+      return;
+    }
+    const evb = ev.target.closest('[data-evolve]');
+    if (evb) {
+      ev.preventDefault();
+      const x = evb.getAttribute('data-evolve').split(':');
+      evolveSheet(x[0], +x[1], () => rerenderTeam());
       return;
     }
     const c = ev.target.closest('[data-calcme]');
@@ -2382,6 +2434,7 @@
     if (list !== 'box') return link;
     return `<div class="bx-item">${link}<div class="bx-acts">` +
       `<button type="button" class="bx-btn" data-bxteam="${i}" title="${team.length >= 6 ? 'Swap into the team' : 'Move to the team'}">${team.length >= 6 ? ICON.swap : ICON.up}<span>Team</span></button>` +
+      (evoOptions(m).length ? `<button type="button" class="bx-btn evo" data-evolve="box:${i}" title="Evolve">${ICON.evolve}<span>Evolve</span></button>` : '') +
       (NUZ ? `<button type="button" class="bx-btn dead" data-dead="box:${i}" title="Mark as dead">${ICON.skull}<span>Dead</span></button>` : '') + '</div></div>';
   }
   function runHead() {
@@ -2505,7 +2558,8 @@
     let h = `<div class="card ed-head"><a href="#/dex/${p.id}"><img class="px" src="${monImg(m)}" alt=""></a><div class="ed-mid">` +
       `<div class="ed-name">${esc(formName(m))}</div><div class="types">${lk.types.map(t => typePill(t, true)).join('')}</div>` +
       `<div class="ed-links"><a href="#/dex/${p.id}">${ICON.dex}<span>Pokédex</span></a>` +
-      `<button type="button" data-species="1">${ICON.swap}<span>${g.kind === 'team' ? 'Evolve or change' : 'Change Pokémon'}</span></button></div>` +
+      (g.kind === 'team' && g.list !== 'dead' && evoOptions(m).length ? `<button type="button" class="ed-evo" data-edevolve="1">${ICON.evolve}<span>Evolve</span></button>` : '') +
+      `<button type="button" data-species="1">${ICON.swap}<span>Change Pokémon</span></button></div>` +
       (g.kind === 'team' && metText(m) ? `<div class="ed-met">${m.met && LOC[m.met] ? `<a href="#/loc/${m.met}">${esc(metText(m))}</a>` : esc(metText(m))}</div>` : '') + '</div></div>';
     if (p.forms) h += `<div class="chips">${p.forms.map((f, i) => `<button type="button" class="chip${i === m.fi ? ' on' : ''}" data-efi="${i}">${esc(f.name)}</button>`).join('')}</div>`;
     const flags = [];
@@ -2602,8 +2656,12 @@
     const g = editTarget(r);
     if (!g) return false;
     const m = g.mon, t = ev.target;
+    if (t.closest('[data-edevolve]')) {
+      evolveSheet(m, 0, () => { editChanged(g, true); updateBar(r); });
+      return true;
+    }
     if (t.closest('[data-species]')) {
-      speciesPicker(g.kind === 'team' ? 'Evolve or change' : 'Change Pokémon', id => {
+      speciesPicker('Change Pokémon', id => {
         const p = mon(id), old = m.id;
         m.id = id; m.fi = 0; m.st = null;
         if (look(p, 0).abilities.indexOf(m.ab) < 0) m.ab = look(p, 0).abilities[0] || '';
@@ -3795,7 +3853,7 @@
     const t = ev.target;
     let r0 = parse(cur().h);
     if (WIDE && r0.root === 'team') {
-      if (t.closest('[data-bxteam], [data-dead], [data-addmon]')) { onTeamClick(ev); return; }
+      if (t.closest('[data-bxteam], [data-dead], [data-addmon], [data-evolve]')) { onTeamClick(ev); return; }
       r0 = { page: 'runs' };
     }
     if (r0.page === 'runs' && onRunsClick(ev)) return;

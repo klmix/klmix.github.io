@@ -1339,3 +1339,16 @@ html.dark { --own0: #6aa6ff; --own1: #ff8a50; }
 .cs-name .owner { vertical-align: 2px; }
 .pair-head .ph-sub { text-transform: none; letter-spacing: 0; font-weight: 400; }
 .tr-row .tr-pair .tr + .tr { margin-left: -14px !important; }
+
+/* ---- evolve (v2.3) */
+.evo-pick { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 10px; }
+.evo-opt { display: flex; align-items: center; width: 100%; text-align: left; border: 0; border-radius: 14px; background: var(--card2); color: var(--text); padding: 8px 12px 8px 6px; cursor: pointer; font: inherit; }
+.evo-opt:active, .evo-opt:hover { filter: brightness(.96); }
+.evo-opt img { width: 64px; height: 64px; flex: 0 0 64px; margin-right: 8px; }
+.evo-opt .eo-mid { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.evo-opt .eo-name { font-weight: 700; font-size: 17px; }
+.evo-opt .eo-how { font-size: 13px; color: var(--muted); }
+.evo-opt > svg { width: 26px; height: 26px; fill: var(--accent); flex: 0 0 auto; }
+.tbtn.evo, .bx-btn.evo, .ed-links .ed-evo { color: var(--accent); }
+.tm-btns.six .tbtn { flex-direction: column; font-size: 11px; padding-top: 7px; padding-bottom: 6px; line-height: 14px; }
+.tm-btns.six .tbtn svg { margin: 0 0 2px; }
