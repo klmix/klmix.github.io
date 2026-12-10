@@ -3,5 +3,6 @@
   "fgcensus": {"tags": ["FGC"]},
   "fgdrill": {"tags": ["FGC"]},
   "performative-reader": {"tags": ["Books"]},
-  "astroprisma": {"tags": ["TTRPG", "Solo RPG"], "hide": true}
+  "astroprisma": {"tags": ["TTRPG", "Solo RPG"], "hide": true},
+  "renegade-dex": {"path": "renegade-dex/", "tags": ["Pokémon"], "desc": "Offline Pokédex, trainer teams, battle calculator and Nuzlocke tracker for Pokémon Renegade Platinum and Pokémon Platinum.", "created": "2026-12-10T16:00:00Z"}
 }

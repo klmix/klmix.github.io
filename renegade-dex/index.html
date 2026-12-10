@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#c62828">
+<meta name="description" content="Offline Pokédex, trainer teams, battle calculator and Nuzlocke tracker for Pokémon Renegade Platinum and Pokémon Platinum.">
+<link rel="icon" href="img/icon-192.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<title>Renegade Platinum Dex</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header id="bar">
+  <button class="icon-btn" id="back" hidden aria-label="Back"></button>
+  <h1 id="title">Renegade Platinum Dex</h1>
+  <div id="bar-actions"></div>
+</header>
+<main id="views">
+  <section class="view" id="v-dex"></section>
+  <section class="view" id="v-loc"></section>
+  <section class="view" id="v-boss"></section>
+  <section class="view" id="v-team"></section>
+  <section class="view" id="v-calc"></section>
+  <section class="view" id="v-more"></section>
+  <section class="view" id="v-detail"></section>
+</main>
+<nav id="tabs"></nav>
+<div id="scrim" hidden></div>
+<div id="sheet" hidden></div>
+<div id="toast" hidden></div>
+<noscript><p style="padding:20px">This app needs JavaScript.</p></noscript>
+<script src="games.js"></script>
+<script>
+  // Load the data of the game of the active run (More → Game, or Team → Runs)
+  (function () {
+    var G = window.RPGAMES, g = 'rp', m;
+    try { var s = JSON.parse(localStorage.getItem('rpdex.settings') || '{}'); if (s && G[s.game]) g = s.game; } catch (e) { /* ignore */ }
+    if ((m = /[?&]game=(\w+)/.exec(location.search)) && G[m[1]]) g = m[1];
+    window.RPDEX_GAME = g;
+    document.title = G[g].app;
+    document.write('<script src="' + G[g].file + '"><\/script>');
+    // Installable website (not used inside the Android app or when opened as a file)
+    if (/^https?:$/.test(location.protocol) && !window.RPAndroid) {
+      document.write('<link rel="manifest" href="manifest.webmanifest">');
+    }
+  })();
+</script>
+<script src="calc.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

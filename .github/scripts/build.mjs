@@ -10,7 +10,9 @@ const ROOT = new URL("../../", import.meta.url);
 const THUMBS = new URL("thumbs/", ROOT);
 
 // Optional per-repo tweaks: { "repo": { "tags": ["..."], "hide": true, "name": "...", "desc": "...", "order": 1 } }
+// A site kept in a folder of this repo instead of its own repo: { "name": { "path": "folder/", "created": "ISO date", ... } }
 const overrides = JSON.parse(await readFile(new URL("projects.json", ROOT), "utf8").catch(() => "{}"));
+const DOMAIN = (await readFile(new URL("CNAME", ROOT), "utf8").catch(() => SELF)).trim() || SELF;
 
 const headers = { "User-Agent": SELF, Accept: "application/vnd.github+json" };
 if (process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
@@ -19,6 +21,10 @@ if (!res.ok) throw new Error(`GitHub API ${res.status}: ${await res.text()}`);
 const repos = (await res.json()).filter(
   (r) => r.has_pages && !r.fork && !r.archived && r.name !== SELF && !overrides[r.name]?.hide,
 );
+for (const [name, o] of Object.entries(overrides)) {
+  if (!o.path || o.hide) continue;
+  repos.push({ name, homepage: new URL(o.path, `https://${DOMAIN}/`).href, description: o.desc ?? "", created_at: o.created ?? "1970-01-01T00:00:00Z" });
+}
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
