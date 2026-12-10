@@ -493,9 +493,9 @@
   }
   // Start pages on the right while no page is open
   function startPage(t) {
-    if (t === 'team') return renderRuns();
+    if (t === 'team') return `<div class="runs-page team-side">${boxSection()}</div>` + renderRuns();
     if (t === 'more') return `<div class="wnarrow"><div class="card"><div class="prose">${ABOUT}</div></div>` +
-      `<div class="version">${PT ? 'Pokémon Platinum data' : `Renegade Platinum v${esc(D.version)} data`} · app version 2.1</div></div>`;
+      `<div class="version">${PT ? 'Pokémon Platinum data' : `Renegade Platinum v${esc(D.version)} data`} · app version 2.2</div></div>`;
     const tip = (k, txt) => `<span class="kt"><kbd>${k}</kbd>${txt}</span>`;
     let h = '<div class="ph">';
     if (t === 'dex') {
@@ -544,7 +544,7 @@
         $('#lhead').innerHTML = barText(state.tab === 'dex' ? 'Pokédex' : lt[0], lt[1]);
       }
       if (r.root && START_BAR[r.root]) { $('#title').innerHTML = barText(START_BAR[r.root][0], START_BAR[r.root][1]); $('#bar-actions').innerHTML = ''; return; }
-      if (r.root === 'team') r = { page: 'runs' };
+      if (r.root === 'team') { $('#title').innerHTML = barText('Box & runs', `${RUN.box.length} in the box · ${runs.length} run${runs.length === 1 ? '' : 's'}`); $('#bar-actions').innerHTML = ''; return; }
       else if (r.root === 'more') { $('#title').innerHTML = barText('About', GAME_NAME); $('#bar-actions').innerHTML = ''; return; }
     }
     const b = barInfo(r);
@@ -1449,7 +1449,12 @@
   }
   const defaultLv = () => (team.length ? Math.max.apply(null, team.map(m => m.lv)) : 5);
   function addToTeam(id) {
-    if (team.length >= 6) { toast('Your team is full (6 Pokémon)'); return -1; }
+    if (team.length >= 6) {
+      RUN.box.push(newMon(id, defaultLv()));
+      saveTeam();
+      toast(`Your team is full: ${mon(id).name} went to the box`);
+      return -1;
+    }
     team.push(newMon(id, defaultLv()));
     saveTeam();
     if (calc.me < 0 && !calc.meMon) calc.me = team.length - 1;
@@ -1467,9 +1472,80 @@
       `<div class="ms-lv"><small>Lv.</small>${m.lv}</div></div>` +
       (m.mv.length ? `<div class="ms-moves">${m.mv.map(mi => moveChip(mi, { two: true })).join('')}</div>` : '<div class="ms-none">No moves set. Tap Edit to add them.</div>') +
       `<div class="tm-stats">${st.map((x, k) => `<span><small>${STAT_ABBR[k]}</small>${x}</span>`).join('')}</div>` +
-      `<div class="tm-btns"><a class="tbtn" href="#/dex/${p.id}">${ICON.dex}<span>Pokédex</span></a>` +
+      `<div class="tm-btns"><a class="tbtn" href="#/dex/${p.id}">${ICON.dex}<span>Dex</span></a>` +
       `<button type="button" class="tbtn" data-calcme="${i}">${ICON.calc}<span>Calc</span></button>` +
+      `<button type="button" class="tbtn" data-tobox="${i}" title="Move to the box">${ICON.down}<span>Box</span></button>` +
+      (NUZ ? `<button type="button" class="tbtn dead" data-dead="team:${i}" title="Mark as dead">${ICON.skull}<span>Dead</span></button>` : '') +
       `<a class="tbtn" href="#/team/${i}">${ICON.edit}<span>Edit</span></a></div></div>`;
+  }
+  // Team and box: swap, move, mark as dead
+  function swapTeamBox(j, i) {
+    const a = team[j], b = RUN.box[i];
+    if (!a || !b) return false;
+    team[j] = b; RUN.box[i] = a;
+    if (calc.me === j) calc.meSt = freshSt();
+    if (calc.meBox === b.uid) { calc.meBox = ''; calc.me = j; }
+    saveTeam(); saveCalc();
+    return true;
+  }
+  // Box → team; with a full team, ask who goes to the box. done(slot) after the move.
+  function boxToTeam(i, done) {
+    const m = RUN.box[i];
+    if (!m) return;
+    if (team.length < 6) {
+      if (moveMon('box', i, 'team')) { toast(`${monName(m)} joined your team`); done(team.length - 1); }
+      return;
+    }
+    openSheet(() => `<h3>Your team is full<small>Who goes to the box for ${esc(monName(m))}?</small></h3><div class="pick-list">` +
+      team.map((x, j) => `<button type="button" class="row box-row" data-pk="${j}"><img class="px" src="${monImg(x)}" alt="">` +
+        `<div class="mid"><div class="nm">${esc(monName(x))}</div><div class="sub">Lv. ${x.lv}</div></div>${ICON.swap}</button>`).join('') + '</div>' +
+      '<div class="actions"><button type="button" class="btn block" data-act="no">Cancel</button></div>',
+    ev => {
+      const p = ev.target.closest('[data-pk]');
+      if (!p && !ev.target.closest('[data-act]')) return;
+      closeSheet();
+      if (!p) return;
+      const j = +p.getAttribute('data-pk'), out = team[j];
+      if (swapTeamBox(j, i)) { toast(`${monName(m)} in, ${monName(out)} to the box`); done(j); }
+    });
+  }
+  // Team → swap with a box Pokémon
+  function swapFromBox(j, done) {
+    const m = team[j];
+    if (!m || !RUN.box.length) return;
+    openSheet(() => `<h3>Swap ${esc(monName(m))}<small>Who comes in from the box?</small></h3><div class="pick-list">` +
+      RUN.box.map((x, i) => `<button type="button" class="row box-row" data-pk="${i}"><img class="px" src="${monImg(x)}" alt="">` +
+        `<div class="mid"><div class="nm">${esc(monName(x))}</div><div class="sub">Lv. ${x.lv}</div></div>${ICON.swap}</button>`).join('') + '</div>' +
+      '<div class="actions"><button type="button" class="btn block" data-act="no">Cancel</button></div>',
+    ev => {
+      const p = ev.target.closest('[data-pk]');
+      if (!p && !ev.target.closest('[data-act]')) return;
+      closeSheet();
+      if (!p) return;
+      const i = +p.getAttribute('data-pk'), inn = RUN.box[i];
+      if (swapTeamBox(j, i)) { toast(`${monName(inn)} in, ${monName(m)} to the box`); done(j); }
+    });
+  }
+  function deadSheet(list, i, done) {
+    const m = RUN[list][i];
+    if (!m) return;
+    openSheet(() => `<h3>${esc(monName(m))} died</h3><div class="ns">` +
+      fld('What happened? <small>(optional)</small>', '<input type="text" id="ft-cause" maxlength="80" placeholder="e.g. Roark’s Onix, Rock Slide crit" autocomplete="off">') + '</div>' +
+      `<div class="actions"><button type="button" class="btn" data-act="no">Cancel</button><button type="button" class="btn primary" data-act="yes">${ICON.skull}<span>Mark as dead</span></button></div>`,
+    e2 => {
+      const a = e2.target.closest('[data-act]');
+      if (!a) return;
+      const cause = $('#ft-cause') ? $('#ft-cause').value.trim() : '';
+      closeSheet();
+      if (a.getAttribute('data-act') !== 'yes') return;
+      if (moveMon(list, i, 'dead', cause)) { toast(`Rest in peace, ${monName(m)}`); if (done) done(); }
+    });
+  }
+  function rerenderTeam() {
+    const v = views.team, y = v.scrollTop;
+    renderTeamRoot(); rendered.team = true;
+    v.scrollTop = y;
+    if (WIDE && state.tab === 'team') { markSel(v); if (parse(cur().h).root === 'team') rerenderDetail(); }
   }
   // Damage multiplier of an attacking type against a Pokémon, with its ability
   function defMult(types, ab, a) {
@@ -1531,25 +1607,47 @@
     } else {
       h += `<div class="group-h">Team <small>${team.length} of 6</small></div>`;
       team.forEach((m, i) => { h += teamCard(m, i); });
-      if (team.length < 6) h += `<div class="pad-btn"><button type="button" class="btn block" data-addmon="1">${ICON.add}<span>Add a Pokémon</span></button></div>`;
+      h += `<div class="pad-btn"><button type="button" class="btn block" data-addmon="1">${ICON.add}<span>${team.length >= 6 ? 'Add a Pokémon to the box' : 'Add a Pokémon'}</span></button></div>`;
     }
-    if (RUN.box.length || (NUZ && team.length)) {
-      h += `<div class="group-h">Box <small>${RUN.box.length}</small></div>` + (RUN.box.length
-        ? `<div class="card list">${RUN.box.map((m, i) => boxRow(m, 'box', i)).join('')}</div>`
-        : '<div class="card"><div class="prose"><p class="muted">Pokémon you catch while the team is full go here. Open a team member to move it to the box.</p></div></div>');
-    }
-    if (RUN.dead.length) h += `<div class="group-h">Graveyard <small>${RUN.dead.length}</small></div><div class="card list">${RUN.dead.map((m, i) => boxRow(m, 'dead', i)).join('')}</div>`;
+    if (!WIDE) h += boxSection();
     if (team.length) h += teamDefense();
     v.innerHTML = h;
+  }
+  // Box and graveyard of the active run (big screen: on the right, next to the team)
+  function boxSection() {
+    let h = '';
+    if (RUN.box.length || team.length) {
+      h += `<div class="group-h">Box <small>${RUN.box.length}</small></div>` + (RUN.box.length
+        ? `<div class="card list">${RUN.box.map((m, i) => boxRow(m, 'box', i)).join('')}</div>`
+        : `<div class="card"><div class="prose"><p class="muted">${NUZ ? 'Pokémon you catch while the team is full go here.' : 'Pokémon you don’t use right now.'} “Box” on a team member moves it here; “Team” moves it back.</p></div></div>`);
+    }
+    if (RUN.dead.length) h += `<div class="group-h">Graveyard <small>${RUN.dead.length}</small></div><div class="card list">${RUN.dead.map((m, i) => boxRow(m, 'dead', i)).join('')}</div>`;
+    return h;
   }
   function onTeamClick(ev) {
     const tg = ev.target.closest('[data-tabgo]');
     if (tg) { switchTab(tg.getAttribute('data-tabgo')); return; }
     if (ev.target.closest('[data-addmon]')) {
-      speciesPicker('Add a Pokémon', id => {
+      speciesPicker(team.length >= 6 ? 'Add a Pokémon to the box' : 'Add a Pokémon', id => {
         const i = addToTeam(id);
         if (i >= 0) { toast(`${mon(id).name} added to your team`); go('#/team/' + i); }
+        else if (RUN.box.length) go('#/team/box/' + (RUN.box.length - 1));
       });
+      return;
+    }
+    const tb = ev.target.closest('[data-tobox]');
+    if (tb) {
+      const i = +tb.getAttribute('data-tobox'), m = team[i];
+      if (m && moveMon('team', i, 'box')) { toast(`${monName(m)} went to the box`); rerenderTeam(); }
+      return;
+    }
+    const bx = ev.target.closest('[data-bxteam]');
+    if (bx) { ev.preventDefault(); boxToTeam(+bx.getAttribute('data-bxteam'), () => rerenderTeam()); return; }
+    const dd = ev.target.closest('[data-dead]');
+    if (dd) {
+      ev.preventDefault();
+      const x = dd.getAttribute('data-dead').split(':');
+      deadSheet(x[0], +x[1], () => rerenderTeam());
       return;
     }
     const c = ev.target.closest('[data-calcme]');
@@ -1558,7 +1656,7 @@
     if (mvb) moveSheet(+mvb.getAttribute('data-move'));
   }
   function useInCalc(i) {
-    calc.me = i;
+    calc.me = i; calc.meBox = '';
     calc.meSt = freshSt();
     autoWeather(false);
     saveCalc();
@@ -1587,29 +1685,29 @@
   function runMeta(r) {
     if (r.kind === 'nuz') {
       const s = nuzStats(r);
-      return `${s.enc} encounter${s.enc === 1 ? '' : 's'} · ${s.alive} alive · ${s.dead} fainted`;
+      return `${s.enc} encounter${s.enc === 1 ? '' : 's'} · ${s.alive} alive · ${s.dead} dead`;
     }
-    return `${r.team.length} Pokémon` + (r.box.length ? ` · ${r.box.length} in the box` : '');
+    return `${r.team.length} in the team · ${r.box.length} in the box`;
   }
+  // The game of a run, as a small badge (games.js: badge and color)
+  const gameBadge = g => { const G = GAMES[g] || {}; return `<span class="gbadge" style="--gc:${G.color || '#607d8b'}" title="${esc(G.name || g)}">${esc(G.badge || String(g).toUpperCase())}</span>`; };
   function runCard(r) {
     const on = r.id === RUN.id;
-    return `<button type="button" class="card run-card${on ? ' on' : ''}" data-run="${esc(r.id)}">` +
-      `<div class="rc-top"><span class="rc-name">${esc(r.name)}</span>` +
-      `<span class="badge ${r.kind === 'nuz' ? 'b-nuz' : 'b-team'}">${RUN_KIND[r.kind]}</span>${on ? '<span class="badge b-now">Active</span>' : ''}</div>` +
-      `<div class="rc-mons">${r.team.length ? r.team.map(m => `<img class="px" loading="lazy" src="${runMonImg(m)}" alt="">`).join('') : '<span class="muted">No Pokémon yet</span>'}</div>` +
-      `<div class="rc-sub">${esc(runMeta(r))} · ${on ? 'playing now' : 'last played ' + ago(r.used)}</div></button>`;
+    const mons = r.team.slice(0, 6).map(m => `<img class="px" loading="lazy" src="${runMonImg(m)}" alt="">`).join('');
+    return `<div class="card run-row${on ? ' on' : ''}"><button type="button" class="rr-main" data-run="${esc(r.id)}">` +
+      `<span class="rr-mid"><span class="rc-top"><span class="rc-name">${esc(r.name)}</span>` +
+      `<span class="badge ${r.kind === 'nuz' ? 'b-nuz' : 'b-team'}">${RUN_KIND[r.kind]}</span>${on ? '<span class="badge b-now">Active</span>' : ''}</span>` +
+      `<span class="rc-mons">${mons || '<span class="muted">No Pokémon yet</span>'}</span>` +
+      `<span class="rc-sub">${esc(runMeta(r))} · ${on ? 'playing now' : 'last played ' + ago(r.used)}</span></span>` +
+      gameBadge(r.game) + '</button>' +
+      `<button type="button" class="icon-btn rr-menu" data-runmenu="${esc(r.id)}" title="Rename or delete" aria-label="Options for ${esc(r.name)}">${ICON.more}</button></div>`;
   }
   function renderRuns() {
-    let h = '<div class="card note-card runs-intro">One run is active at a time. Teams and Nuzlockes of every game are listed here: ' +
-      'activating a run of another game switches the whole app to that game.</div>' +
-      `<div class="pad-btn"><button type="button" class="btn primary block" data-newrun="1">${ICON.add}<span>New run</span></button></div>`;
-    const order = [GAME].concat(GAMES.order.filter(g => g !== GAME));
-    order.forEach(g => {
-      const list = runs.filter(r => r.game === g).sort((a, b) => (a.id === RUN.id ? -1 : b.id === RUN.id ? 1 : byUsed(a, b)));
-      h += `<div class="group-h">${esc(GAMES[g].name)} <small>${list.length} run${list.length === 1 ? '' : 's'}</small></div>`;
-      h += list.length ? list.map(runCard).join('') : `<div class="card"><div class="prose"><p class="muted">No runs for ${esc(GAMES[g].name)} yet.</p></div></div>`;
-    });
-    return '<div class="runs-page">' + h + '</div>';
+    const list = runs.slice().sort(byUsed);
+    return '<div class="runs-page">' +
+      `<div class="pad-btn"><button type="button" class="btn primary block" data-newrun="1">${ICON.add}<span>New run</span></button></div>` +
+      `<div class="group-h">Your runs <small>${list.length} · last played first</small></div>` +
+      list.map(runCard).join('') + '</div>';
   }
   // Make a run the active one. A run of another game reloads the app with that game's data.
   function activateRun(r, msg, hash) {
@@ -1671,7 +1769,6 @@
   function runSheet(r) {
     const on = r.id === RUN.id;
     const render = () => `<h3>${esc(r.name)}<small>${esc(GAMES[r.game].name)} · ${RUN_KIND[r.kind]}</small></h3><div class="sheet-btns">` +
-      (on ? '' : `<button type="button" class="btn primary block" data-ra="play">${ICON.ball}<span>Play this run${r.game !== GAME ? ` (switches to ${esc(GAMES[r.game].name)})` : ''}</span></button>`) +
       `<button type="button" class="btn block" data-ra="rename">${ICON.edit}<span>Rename</span></button>` +
       (r.kind === 'nuz' ? toggleRow('ask', r.opts.ask !== false, 'Ask for details when logging an encounter', '') + toggleRow('dupes', r.opts.dupes !== false, 'Mark dupes on routes', '') : '') +
       `<button type="button" class="btn block danger" data-ra="delete">${ICON.trash}<span>Delete run</span></button></div>`;
@@ -1724,8 +1821,16 @@
   }
   function onRunsClick(ev) {
     if (ev.target.closest('[data-newrun]')) { newRunSheet(); return true; }
+    const mm = ev.target.closest('[data-runmenu]');
+    if (mm) { const r = runs.filter(x => x.id === mm.getAttribute('data-runmenu'))[0]; if (r) runSheet(r); return true; }
     const c = ev.target.closest('[data-run]');
-    if (c) { const r = runs.filter(x => x.id === c.getAttribute('data-run'))[0]; if (r) runSheet(r); return true; }
+    if (c) {
+      const r = runs.filter(x => x.id === c.getAttribute('data-run'))[0];
+      if (!r) return true;
+      if (r.id === RUN.id) { saveScroll(); state.tab = 'team'; state.stacks.team = [{ h: ROOTS.team, y: 0 }]; show(); }
+      else activateRun(r, `Now playing “${r.name}” · ${(GAMES[r.game] || {}).name || r.game}`, '#/team');
+      return true;
+    }
     return false;
   }
 
@@ -2056,16 +2161,20 @@
   function boxRow(m, list, i) {
     const p = mon(m.id), lk = look(p, m.fi);
     const sub = list === 'dead' ? [m.cause, metText(m)].filter(Boolean).join(' · ') : [metText(m), m.nat, m.ab].filter(Boolean).join(' · ');
-    return `<a class="row box-row${list === 'dead' ? ' dead' : ''}" href="#/team/${list}/${i}"><img class="px" loading="lazy" src="${monImg(m)}" alt="">` +
+    const link = `<a class="row box-row${list === 'dead' ? ' dead' : ''}" href="#/team/${list}/${i}"><img class="px" loading="lazy" src="${monImg(m)}" alt="">` +
       `<div class="mid"><div class="nm">${esc(monName(m))}${m.nick ? ` <small>${esc(formName(m))}</small>` : ''}</div><div class="sub">${esc(sub)}</div></div>` +
       `<div class="types">${lk.types.map(t => typePill(t, true)).join('')}</div><span class="bx-lv">Lv. ${m.lv}</span></a>`;
+    if (list !== 'box') return link;
+    return `<div class="bx-item">${link}<div class="bx-acts">` +
+      `<button type="button" class="bx-btn" data-bxteam="${i}" title="${team.length >= 6 ? 'Swap into the team' : 'Move to the team'}">${team.length >= 6 ? ICON.swap : ICON.up}<span>Team</span></button>` +
+      (NUZ ? `<button type="button" class="bx-btn dead" data-dead="box:${i}" title="Mark as dead">${ICON.skull}<span>Dead</span></button>` : '') + '</div></div>';
   }
   function runHead() {
     const n = runs.length;
     let stats = '';
     if (NUZ) {
       const s = nuzStats(RUN), nx = nextOpenPlace();
-      stats = `<div class="rh-stats"><span><b>${s.enc}</b>Encounters</span><span><b>${s.caught}</b>Caught</span><span><b>${s.alive}</b>Alive</span><span><b>${s.dead}</b>Fainted</span></div>` +
+      stats = `<div class="rh-stats"><span><b>${s.enc}</b>Encounters</span><span><b>${s.caught}</b>Caught</span><span><b>${s.alive}</b>Alive</span><span><b>${s.dead}</b>Dead</span></div>` +
         (nx ? `<a class="rh-next" href="#/loc/${nx.id}">${ICON.map}<span>Next place without an encounter: <b>${esc(nx.name)}</b></span>${ICON.chev}</a>` : '');
     }
     return `<div class="card run-head"><a class="rh-top" href="#/team/runs"><span class="rh-ic">${ICON[NUZ ? 'skull' : 'ball']}</span>` +
@@ -2216,7 +2325,7 @@
         : 'Don’t know the IVs? Switch to “Type in stats” and copy them from your game’s summary screen.'}</div></div>`;
     const hr = h; h = '';
     h += '<div class="card ed-acts">';
-    const faintBtn = NUZ ? `<button type="button" class="btn danger" data-faint="1">${ICON.skull}<span>Fainted</span></button>` : '';
+    const faintBtn = NUZ ? `<button type="button" class="btn danger" data-faint="1">${ICON.skull}<span>Dead</span></button>` : '';
     const rmBtn = `<button type="button" class="btn danger" data-remove="1">${ICON.trash}<span>${g.list === 'team' ? 'Remove' : 'Delete'}</span></button>`;
     if (g.list === 'team') {
       h += `<button type="button" class="btn primary" data-calcme="${g.slot}">${ICON.calc}<span>Use in calculator</span></button>` +
@@ -2332,17 +2441,7 @@
       return true;
     }
     if (t.closest('[data-faint]') && g.kind === 'team') {
-      openSheet(() => `<h3>${esc(monName(m))} fainted</h3><div class="ns">` +
-        fld('What happened? <small>(optional)</small>', '<input type="text" id="ft-cause" maxlength="80" placeholder="e.g. Roark’s Onix, Rock Slide crit" autocomplete="off">') + '</div>' +
-        '<div class="actions"><button type="button" class="btn" data-act="no">Cancel</button><button type="button" class="btn primary" data-act="yes">To the graveyard</button></div>',
-      e2 => {
-        const a = e2.target.closest('[data-act]');
-        if (!a) return;
-        const cause = $('#ft-cause') ? $('#ft-cause').value.trim() : '';
-        closeSheet();
-        if (a.getAttribute('data-act') !== 'yes') return;
-        if (moveMon(g.list, g.slot, 'dead', cause)) { toast(`Rest in peace, ${monName(m)}`); back(); }
-      });
+      deadSheet(g.list, g.slot, () => back());
       return true;
     }
     if (t.closest('[data-useivs]') && m.st) {
@@ -2375,7 +2474,7 @@
     if (t.closest('[data-keep]') && g.kind === 'me') {
       if (team.length >= 6) { toast('Your team is full (6 Pokémon)'); return true; }
       team.push(cleanMon(m));
-      calc.me = team.length - 1; calc.meMon = null;
+      calc.me = team.length - 1; calc.meMon = null; calc.meBox = '';
       saveTeam(); saveCalc();
       toast(`${monName(m)} added to your team`);
       openCalc();
@@ -2406,6 +2505,7 @@
     if (!Array.isArray(f.ls) || f.ls.length !== 2) f.ls = [false, false];
     // calc.me is a slot of the team of a run: start from the first slot when another run is active
     const o = { run: RUN.id, me: typeof c.me === 'number' && (c.run === RUN.id || c.run == null) ? c.me : 0, meMon: cleanMon(c.meMon), opp: null,
+      meBox: c.run === RUN.id && typeof c.meBox === 'string' ? c.meBox : '',
       meSt: cleanSt(c.meSt), oppSt: cleanSt(c.oppSt), field: f, ui: c.ui || {} };
     if (c.opp && c.opp.mon) {
       const mm = cleanMon(c.opp.mon);
@@ -2415,7 +2515,9 @@
   }
   const calc = loadCalc();
   const saveCalc = () => store.set(gk('calc'), calc);
-  const myMon = () => (calc.me >= 0 && team[calc.me]) ? team[calc.me] : calc.meMon;
+  // Your side: a team slot (calc.me), a box Pokémon (calc.meBox, its uid) or any other Pokémon (calc.meMon)
+  const boxIdx = () => (calc.meBox ? RUN.box.findIndex(m => m.uid === calc.meBox) : -1);
+  const myMon = () => { const b = boxIdx(); return b >= 0 ? RUN.box[b] : (calc.me >= 0 && team[calc.me]) ? team[calc.me] : calc.meMon; };
   function calcTarget(k) { return k === 'me' ? !!calc.meMon : !!(calc.opp && calc.opp.mon); }
   function setToMon(s) {
     const p = mon(s.p), lk = look(p, s.fi);
@@ -2505,7 +2607,8 @@
   function sideHtml(side, m, st) {
     const p = mon(m.id), lk = look(p, m.fi);
     const stats = monStats(m);
-    const editHref = side === 'me' ? (calc.me >= 0 && team[calc.me] === m ? '#/team/' + calc.me : '#/calc/me') : '#/calc/opp';
+    const bi = boxIdx();
+    const editHref = side === 'me' ? (bi >= 0 && RUN.box[bi] === m ? '#/team/box/' + bi : calc.me >= 0 && team[calc.me] === m ? '#/team/' + calc.me : '#/calc/me') : '#/calc/opp';
     const curHp = Math.max(1, Math.round(stats[0] * st.hp / 100));
     const flags = [];
     if (m.guess) flags.push('moves guessed');
@@ -2581,10 +2684,17 @@
     const v = views.calc;
     const me = myMon(), opp = calc.opp && calc.opp.mon;
     let h = '<div class="calc-grid"><div class="c-me"><div class="group-h">Your Pokémon</div><div class="card cside">';
-    h += '<div class="cpick">' + team.map((m, i) => `<button type="button" class="cmini${calc.me === i ? ' on' : ''}" data-cme="${i}"><img class="px" src="${monImg(m)}" alt=""><span>${esc(monName(m))}</span></button>`).join('') +
-      `<button type="button" class="cmini other${calc.me < 0 && calc.meMon ? ' on' : ''}" data-cme="other">` +
+    const bi = boxIdx();
+    h += '<div class="cpick">' + team.map((m, i) => `<button type="button" class="cmini${bi < 0 && calc.me === i ? ' on' : ''}" data-cme="${i}"><img class="px" src="${monImg(m)}" alt=""><span>${esc(monName(m))}</span></button>`).join('') +
+      (RUN.box.length ? '<span class="cp-sep"><span>Box</span></span>' + RUN.box.map(m => `<button type="button" class="cmini bx${calc.meBox === m.uid ? ' on' : ''}" data-cbox="${esc(m.uid)}"><img class="px" src="${monImg(m)}" alt=""><span>${esc(monName(m))}</span></button>`).join('') : '') +
+      `<button type="button" class="cmini other${bi < 0 && calc.me < 0 && calc.meMon ? ' on' : ''}" data-cme="other">` +
       (calc.meMon ? `<img class="px" src="${monImg(calc.meMon)}" alt=""><span>${esc(monName(calc.meMon))}</span>` : `<span class="plus">${ICON.add}</span><span>Other</span>`) + '</button></div>';
     h += me ? sideHtml('me', me, calc.meSt) : '<div class="cempty">Pick a Pokémon from your team above. Your team is set up in the Team tab; “Other” lets you try any Pokémon.</div>';
+    if (bi >= 0) h += `<div class="cbtns"><button type="button" class="btn small" data-cswap="in">${team.length >= 6 ? ICON.swap : ICON.up}<span>${team.length >= 6 ? 'Swap into the team' : 'Move to the team'}</span></button></div>`;
+    else if (me && calc.me >= 0 && team[calc.me] === me) {
+      h += '<div class="cbtns">' + (RUN.box.length ? `<button type="button" class="btn small" data-cswap="box">${ICON.swap}<span>Swap with the box</span></button>` : '') +
+        `<button type="button" class="btn small" data-cswap="out">${ICON.down}<span>To the box</span></button></div>`;
+    }
     h += '</div></div>';
     h += `<div class="c-opp"><div class="group-h">Opponent${calc.opp && calc.opp.label ? ` <small>${esc(calc.opp.label)}</small>` : ''}</div><div class="card cside">`;
     if (calc.opp) {
@@ -2670,16 +2780,36 @@
   }
   function onCalcClick(ev) {
     const t = ev.target;
+    const cbx = t.closest('[data-cbox]');
+    if (cbx) {
+      const u = cbx.getAttribute('data-cbox');
+      if (calc.meBox !== u) { calc.meBox = u; calc.meSt = freshSt(); autoWeather(false); saveCalc(); rerenderCalc(); }
+      return;
+    }
+    const csw = t.closest('[data-cswap]');
+    if (csw) {
+      const k = csw.getAttribute('data-cswap');
+      const after = j => { calc.me = j; calc.meBox = ''; calc.meSt = freshSt(); saveCalc(); rendered.team = false; rerenderCalc(); };
+      if (k === 'in') boxToTeam(boxIdx(), after);
+      else if (k === 'box') swapFromBox(calc.me, after);
+      else if (k === 'out') {
+        const m = team[calc.me];
+        if (m && moveMon('team', calc.me, 'box')) { calc.meBox = m.uid; calc.meSt = freshSt(); saveCalc(); toast(`${monName(m)} went to the box`); rerenderCalc(); }
+      }
+      return;
+    }
     const cm = t.closest('[data-cme]');
     if (cm) {
+      const wasBox = !!calc.meBox;
+      calc.meBox = '';
       const k = cm.getAttribute('data-cme');
       if (k === 'other') {
-        if (calc.me < 0 && calc.meMon) { go('#/calc/me'); return; }
+        if (!wasBox && calc.me < 0 && calc.meMon) { go('#/calc/me'); return; }
         if (calc.meMon) { calc.me = -1; calc.meSt = freshSt(); rerenderCalc(); return; }
         speciesPicker('Your Pokémon', id => { calc.meMon = newMon(id, defaultLv() === 5 ? 50 : defaultLv()); calc.me = -1; calc.meSt = freshSt(); rerenderCalc(); go('#/calc/me'); });
         return;
       }
-      if (calc.me !== +k) { calc.me = +k; calc.meSt = freshSt(); autoWeather(false); rerenderCalc(); }
+      if (calc.me !== +k || wasBox) { calc.me = +k; calc.meSt = freshSt(); autoWeather(false); rerenderCalc(); }
       return;
     }
     const co = t.closest('[data-copp]');
@@ -2795,7 +2925,7 @@
       (caught.size ? '<button type="button" class="btn small" id="reset-caught">Clear caught list</button>' : '') +
       '</div></div>' +
       `<div class="group-h">About</div><div class="card"><div class="prose">${ABOUT}</div></div>` +
-      `<div class="version">${PT ? 'Pokémon Platinum data' : `Renegade Platinum v${esc(D.version)} data`} · app version 2.1</div>`;
+      `<div class="version">${PT ? 'Pokémon Platinum data' : `Renegade Platinum v${esc(D.version)} data`} · app version 2.2</div>`;
   }
   // Switch game: the last run of that game becomes active, and the app starts on its Pokédex
   function switchGame(g) {
@@ -3182,7 +3312,7 @@
     const showChg = !PT && (settings.chg === 'always' || e.cmp);
     h += '<div class="hero-acts">' +
       (inTeam.length ? `<a class="hbtn on" href="#/team/${inTeam[0][1]}">${ICON.ball}<span>In your team</span></a>`
-        : `<button type="button" class="hbtn" data-addteam="${p.id}"${team.length >= 6 ? ' disabled' : ''}>${ICON.add}<span>${team.length >= 6 ? 'Team is full' : 'Add to team'}</span></button>`) +
+        : `<button type="button" class="hbtn" data-addteam="${p.id}">${ICON.add}<span>${team.length >= 6 ? 'Add to box' : 'Add to team'}</span></button>`) +
       (PT || settings.chg === 'always' ? '' : `<button type="button" class="hbtn${showChg ? ' on' : ''}" data-cmp="1">${ICON.swap}<span>${showChg ? 'Hide changes' : 'Compare with Platinum'}${nChg ? ` <b class="n">${nChg}</b>` : ''}</span></button>`) +
       '</div>';
     h += '</div>';
@@ -3437,7 +3567,10 @@
   function onDetailClick(ev) {
     const t = ev.target;
     let r0 = parse(cur().h);
-    if (WIDE && r0.root === 'team') r0 = { page: 'runs' };
+    if (WIDE && r0.root === 'team') {
+      if (t.closest('[data-bxteam], [data-dead], [data-addmon]')) { onTeamClick(ev); return; }
+      r0 = { page: 'runs' };
+    }
     if (r0.page === 'runs' && onRunsClick(ev)) return;
     if (r0.page === 'backup' && onBackupClick(ev)) return;
     const en = t.closest('[data-enc]');
