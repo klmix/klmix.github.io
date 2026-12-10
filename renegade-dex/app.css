@@ -1293,3 +1293,15 @@ body.web .boss-row.major.sel { box-shadow: inset 5px 0 0 var(--tc, #b8860b), ins
 .mst-val.range > span { font-size: 12px; letter-spacing: -.2px; }
 .mst-note { font-size: 11px; color: var(--muted); margin-top: 3px; }
 .mset .ms-stats { margin-left: 12px; }
+
+/* ---- item sheet (v2.3) */
+.kv.kv-item { width: 100%; background: none; border: 0; border-top: 1px solid var(--line); color: inherit; font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.kv.kv-item:first-child { border-top: 0; }
+.kv.kv-item:active, .kv.kv-item:hover { background: var(--hover, rgba(127,127,127,.08)); }
+.sheet-info .si-game { color: var(--muted); font-size: 14px; }
+.sheet-info .si-game span { display: block; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; margin-bottom: 2px; }
+.sheet-info .si-h { margin-top: 16px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.sheet-info .si-list { margin: 6px 0 0; padding-left: 18px; font-size: 15px; }
+.sheet-info .si-list li { margin: 4px 0; }
+.sheet-info .si-where { margin-top: 4px; }
+.tm-sub .ab-link, .cs-sub .ab-link { font-size: inherit; color: inherit; }

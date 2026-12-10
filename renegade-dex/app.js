@@ -495,7 +495,7 @@
   function startPage(t) {
     if (t === 'team') return `<div class="runs-page team-side">${boxSection()}</div>` + renderRuns();
     if (t === 'more') return `<div class="wnarrow"><div class="card"><div class="prose">${ABOUT}</div></div>` +
-      `<div class="version">${PT ? 'Pokémon Platinum data' : `Renegade Platinum v${esc(D.version)} data`} · app version 2.2</div></div>`;
+      `<div class="version">${PT ? 'Pokémon Platinum data' : `Renegade Platinum v${esc(D.version)} data`} · app version 2.3</div></div>`;
     const tip = (k, txt) => `<span class="kt"><kbd>${k}</kbd>${txt}</span>`;
     let h = '<div class="ph">';
     if (t === 'dex') {
@@ -1115,13 +1115,57 @@
       ['collector_eugene@valor-lakefront', 'aroma_lady_alison@valor-lakefront'], ['gentleman_leonardo@valor-lakefront', 'socialite_rebecca@valor-lakefront'],
       ['pi_kendrick@valor-lakefront', 'beauty_gabriella@valor-lakefront'], ['rich_boy_roman@valor-lakefront', 'lady_kylie@valor-lakefront'],
       ['school_kid_esteban@valor-lakefront', 'pokefan_meredith@valor-lakefront'], ['scientist_emilio@valor-lakefront', 'pokemon_breeder_kaylee@valor-lakefront'],
-      ['veteran_emanuel@valor-lakefront', 'lass_blythe@valor-lakefront']]
+      ['veteran_emanuel@valor-lakefront', 'lass_blythe@valor-lakefront']],
+    // Trainers who stand facing each other spot you at the same time (from the map data)
+    ptSight: [['bug_catcher_jack', 'lass_briana', 's'], ['bug_catcher_phillip', 'bug_catcher_donald', 's'], ['psychic_kody', 'psychic_rachael', 's'],
+      ['psychic_lindsey', 'psychic_elijah', 's'], ['galactic_grunt_galactic_hq_3f_3', 'galactic_grunt_galactic_hq_3f_4', 's'],
+      ['black_belt_kendal', 'battle_girl_tyler', 's'], ['ace_trainer_jonah', 'ace_trainer_brenda', 's'],
+      ['galactic_grunt_lake_verity_1', 'galactic_grunt_lake_verity_2', 's'], ['galactic_grunt_lake_verity_3', 'galactic_grunt_lake_verity_4', 's'],
+      ['camper_anthony', 'picnicker_lauren', 's'], ['rich_boy_jason', 'lady_melissa', 's'], ['gentleman_jeremy', 'socialite_reina', 's'],
+      ['ranger_allison', 'ranger_jeffrey', 's'], ['swimmer_evan', 'swimmer_mary', 's'], ['ace_trainer_dennis', 'ace_trainer_maya', 's'],
+      ['tuber_conner', 'sailor_marc', 's'], ['swimmer_colton', 'swimmer_paige', 's'], ['ranger_ashlee', 'bird_keeper_audrey', 's'],
+      ['ranger_kyler', 'ranger_krista', 's'], ['ace_trainer_felix', 'ace_trainer_dana', 's'], ['swimmer_sophia', 'swimmer_sam', 's'],
+      ['ace_trainer_skylar', 'ace_trainer_natasha', 's'], ['psychic_chelsey', 'psychic_sterling', 's'], ['bird_keeper_krystal', 'black_belt_ray', 's'],
+      ['ace_trainer_stefan', 'ace_trainer_jasmin', 's'], ['dragon_tamer_drake', 'black_belt_jarrett', 's'],
+      ['ace_trainer_abel', 'ace_trainer_monique', 's'],
+      ['galactic_grunt_team_galactic_eterna_building_1f_1', 'galactic_grunt_team_galactic_eterna_building_1f_2', 's'],
+      ['ace_trainer_micah', 'ace_trainer_brandi', 's'], ['black_belt_eddie', 'veteran_terrell', 's'], ['ace_trainer_arthur', 'ace_trainer_clarice', 's'],
+      ['psychic_deandre', 'psychic_kendra', 's'], ['bird_keeper_autumn', 'dragon_tamer_joe', 's'], ['black_belt_willie', 'veteran_brenden', 's'],
+      ['camper_diego', 'picnicker_tori', 's'], ['lass_cassidy', 'youngster_wayne', 's'], ['hiker_reginald', 'hiker_lorenzo', 's'],
+      ['collector_terry', 'ruin_maniac_gerald', 's'], ['picnicker_ana', 'camper_parker', 's'], ['hiker_damon', 'hiker_maurice', 's'],
+      ['worker_brendon', 'worker_quentin', 's'], ['ace_trainer_keenan', 'ace_trainer_kassandra', 's'], ['veteran_harlan', 'dragon_tamer_kenny', 's'],
+      ['psychic_desiree', 'psychic_landon', 's']],
+    rpSight: [['bug_catcher_jack@eterna-forest', 'lass_briana@eterna-forest', 's'], ['bug_catcher_philip@eterna-forest', 'bug_catcher_donald@eterna-forest', 's'],
+      ['psychic_kody@eterna-forest', 'psychic_rachael@eterna-forest', 's'], ['psychic_lindsey@eterna-forest', 'psychic_elijah@eterna-forest', 's'],
+      ['black_belt_kendal@iron-island', 'battle_girl_tyler@iron-island', 's'], ['ace_trainer_jonah@iron-island', 'ace_trainer_brenda@iron-island', 's'],
+      ['camper_anthony@route-207', 'picnicker_lauren@route-207', 's'], ['rich_boy_jason@route-212', 'lady_melissa@route-212', 's'],
+      ['gentleman_jeremy@route-212', 'socialite_reina@route-212', 's'], ['pokemon_ranger_allison@route-212', 'pokemon_ranger_jeffrey@route-212', 's'],
+      ['swimmer_evan@route-213', 'swimmer_mary@route-213', 's'], ['ace_trainer_dennis@route-215', 'ace_trainer_maya@route-215', 's'],
+      ['tuber_conner@route-222', 'sailor_marc@route-222', 's'], ['swimmer_colton@route-223', 'swimmer_paige@route-223', 's'],
+      ['pkmn_ranger_ashlee@route-225', 'bird_keeper_audrey@route-225', 's'], ['pkmn_ranger_kyler@route-228', 'pkmn_ranger_krista@route-228', 's'],
+      ['ace_trainer_felix@route-229', 'ace_trainer_dana@route-229', 's'], ['swimmer_sophia@route-230', 'swimmer_sam@route-230', 's'],
+      ['ace_trainer_skylar@stark-mountain', 'ace_trainer_natasha@stark-mountain', 's'],
+      ['psychic_chelsey@stark-mountain', 'psychic_sterling@stark-mountain', 's'],
+      ['bird_keeper_krystal@stark-mountain', 'black_belt_ray@stark-mountain', 's'],
+      ['ace_trainer_stefan@stark-mountain', 'ace_trainer_jasmin@stark-mountain', 's'],
+      ['dragon_tamer_drake@stark-mountain', 'black_belt_jarrett@stark-mountain', 's'],
+      ['ace_trainer_abel@stark-mountain', 'ace_trainer_monique@stark-mountain', 's'],
+      ['ace_trainer_micah@victory-road', 'ace_trainer_brandi@victory-road', 's'], ['black_belt_eddie@victory-road', 'veteran_terrell@victory-road', 's'],
+      ['ace_trainer_arthur@victory-road', 'ace_trainer_clarice@victory-road', 's'], ['psychic_deandre@victory-road', 'psychic_kendra@victory-road', 's'],
+      ['bird_keeper_autumn@victory-road', 'dragon_tamer_joe@victory-road', 's'], ['black_belt_willie@victory-road', 'veteran_brenden@victory-road', 's'],
+      ['camper_diego@wayward-cave', 'picnicker_tori@wayward-cave', 's'], ['lass_cassidy@wayward-cave', 'youngster_wayne@wayward-cave', 's'],
+      ['hiker_reginald@wayward-cave', 'hiker_lorenzo@wayward-cave', 's'], ['collector_terry@wayward-cave', 'ruin_maniac_gerald@wayward-cave', 's'],
+      ['picnicker_ana@wayward-cave', 'camper_parker@wayward-cave', 's'], ['hiker_damon@iron-island', 'hiker_maurice@iron-island', 's'],
+      ['worker_brendon@iron-island', 'worker_quentin@iron-island', 's'],
+      ['ace_trainer_keenan@stark-mountain', 'ace_trainer_kassandra@stark-mountain', 's'],
+      ['veteran_harlan@stark-mountain', 'dragon_tamer_kenny@stark-mountain', 's'], ['psychic_desiree@victory-road', 'psychic_landon@victory-road', 's'],
+      ['galactic_grunt@lake-verity', 'galactic_grunt@lake-verity-2', 's'], ['galactic_grunt@lake-verity-3', 'galactic_grunt@lake-verity-4', 's']]
   };
   const TR_MATE = {}, BOSS_MATE = {};
-  (D.doubles || DOUBLE_PAIRS[GAME] || []).forEach(p => {
+  (D.doubles || (DOUBLE_PAIRS[GAME] || []).concat(DOUBLE_PAIRS[GAME + 'Sight'] || [])).forEach(p => {
     const a = TR[p[0]], b = TR[p[1]];
-    if (!a || !b) return;
-    TR_MATE[a.id] = { t: b, first: true }; TR_MATE[b.id] = { t: a, first: false };
+    if (!a || !b || TR_MATE[a.id] || TR_MATE[b.id]) return;
+    TR_MATE[a.id] = { t: b, first: true, sight: !!p[2] }; TR_MATE[b.id] = { t: a, first: false, sight: !!p[2] };
     if (a.b && b.b && BOSS[a.b] && BOSS[b.b]) { BOSS_MATE[a.b] = { b: BOSS[b.b], first: true }; BOSS_MATE[b.b] = { b: BOSS[a.b], first: false }; }
   });
   const pairOf = t => { const m = TR_MATE[t.id]; return m ? (m.first ? [t, m.t] : [m.t, t]) : [t]; };
@@ -1137,7 +1181,9 @@
   }
   // Groups: a trainer's first battle and its rematches. Boss battles become one row per boss.
   const TR_GROUPS = (() => {
-    const out = [], last = {};
+    const out = [], last = {}, alias = {};
+    // The second trainer of a double battle is listed with the first one, and so are its rematches
+    Object.keys(TR_MATE).forEach(id => { const m = TR_MATE[id], t = TR[id]; if (!m.first && !t.b) alias[t.loc + '|' + t.n] = m.t.loc + '|' + m.t.n; });
     TRAINERS.forEach(t => {
       if (TR_MATE[t.id] && !TR_MATE[t.id].first) return; // listed with the first trainer of the double battle
       if (t.b) {
@@ -1149,6 +1195,7 @@
       }
       const k = t.loc + '|' + t.n;
       if (t.r && last[k]) { last[k].list.push(t); return; }
+      if (t.r && alias[k] && last[alias[k]]) { last[alias[k]].list.push(t); return; }
       last[k] = { loc: t.loc, list: [t] };
       out.push(last[k]);
     });
@@ -1157,7 +1204,7 @@
   const TR_BY_LOC = {};
   TR_GROUPS.forEach(g => { (TR_BY_LOC[g.loc] = TR_BY_LOC[g.loc] || []).push(g); });
   const trMons = t => t.s.map(bset);
-  const trLv = t => { const l = t.s.map(i => BSETS[i][1]); return lvText([Math.min.apply(null, l), Math.max.apply(null, l)]); };
+  const trLv = t => { const l = [].concat.apply([], pairOf(t).map(x => x.s.map(i => BSETS[i][1]))); return lvText([Math.min.apply(null, l), Math.max.apply(null, l)]); };
   const TR_SPRITE = { 'Lass': 'lass', 'Hiker': 'hiker', 'Bug Catcher': 'bug_catcher', 'Beauty': 'beauty', 'Bird Keeper': 'bird_keeper',
     'Black Belt': 'blackbelt', 'Gentleman': 'gentleman', 'Guitarist': 'guitarist', 'Scientist': 'scientist' };
   const trSprite = t => { const k = Object.keys(TR_SPRITE).filter(c => t.n.indexOf(c + ' ') === 0)[0]; return k ? `img/trainer/${TR_SPRITE[k]}.png` : null; };
@@ -1234,19 +1281,23 @@
       `<div class="bh-tags">${t.r ? `<span class="tag tag-ver">${esc(t.r)}</span>` : ''}${t.d || ts.length > 1 ? '<span class="tag tag-dbl">Double battle</span>' : ''}</div></div></div>` +
       `<div class="bh-where">${ICON.map}<span>${l ? `<a href="#/loc/${l.id}">${esc(l.name)}</a>` : esc(t.loc)}${t.a ? ' · ' + esc(t.a) : ''}</span></div>`;
     const notes = [];
-    if (t.note) notes.push(t.note);
+    if (t.note) notes.push(esc(t.note));
     if (t.bag && t.bag.length) {
       const cnt = {};
       t.bag.forEach(x => { cnt[x] = (cnt[x] || 0) + 1; });
-      notes.push('Uses items in battle: ' + Object.keys(cnt).map(x => (cnt[x] > 1 ? cnt[x] + ' × ' : '') + x).join(', ') + '.');
+      notes.push('Uses items in battle: ' + Object.keys(cnt).map(x => (cnt[x] > 1 ? cnt[x] + ' × ' : '') + itemLink(x)).join(', ') + '.');
     }
-    if (ts.length > 1) notes.push(`${ts[0].n} and ${ts[1].n} fight you together in a double battle.`);
-    if (t.b && BOSS[t.b]) notes.push('This is a boss battle. The boss page has every version of it.');
-    if (notes.length) h += `<ul class="bh-notes">${notes.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
+    if (ts.length > 1) {
+      notes.push(esc(`${ts[0].n} and ${ts[1].n} fight you together in a double battle.`) +
+        (TR_MATE[ts[0].id].sight ? ' ' + esc('They stand facing each other, so both spot you at once when you walk between them.') : ''));
+    }
+    if (t.b && BOSS[t.b]) notes.push(esc('This is a boss battle. The boss page has every version of it.'));
+    if (notes.length) h += `<ul class="bh-notes">${notes.map(x => `<li>${x}</li>`).join('')}</ul>`;
     if (t.b && BOSS[t.b]) h += `<a class="btn small block" href="#/boss/${t.b}">Open the boss page</a>`;
     h += '</div>';
     if (g.list.length > 1) {
-      h += '<div class="chips battles">' + g.list.map(x => `<button type="button" class="chip${x === t ? ' on' : ''}" data-tr="${esc(x.id)}">${esc(x.r || 'First battle')}</button>`).join('') + '</div>';
+      const who = x => (x.n !== g.list[0].n ? shortName(x.n) + ' · ' : '');
+      h += '<div class="chips battles">' + g.list.map(x => `<button type="button" class="chip${x === t ? ' on' : ''}" data-tr="${esc(x.id)}">${esc(x.r ? who(x) + x.r : 'First battle')}</button>`).join('') + '</div>';
     }
     h += teamOverview(all);
     pageCalc = { label: pairName(ts) + ' · ' + trPlace(t) + (t.r ? ' · ' + t.r : ''), link: '#/trainer/' + encodeURIComponent(t.id), sets: all.slice() };
@@ -1294,7 +1345,7 @@
     }
     const nat = NATURE[s.nat];
     h += '<div class="ms-kv">' +
-      `<div><span class="k">Item</span><span class="v">${s.item ? esc(s.item) : '<span class="muted">None</span>'}</span></div>` +
+      `<div><span class="k">Item</span><span class="v">${s.item ? itemLink(s.item) : '<span class="muted">None</span>'}</span></div>` +
       `<div><span class="k">Ability</span><span class="v">${s.ab ? `<button type="button" class="ab-link" data-ability="${esc(s.ab)}">${esc(s.ab)}</button>` : '<span class="muted">Not listed</span>'}` +
       `${s.fl & 1 ? ' <span class="tag tag-ver">Complete only</span>' : ''}</span></div>` +
       `<div><span class="k">Nature</span><span class="v">${s.nat ? esc(s.nat) + (nat ? ` <small class="muted">+${STAT_SHORT[nat[0]]} −${STAT_SHORT[nat[1]]}</small>` : '') : '<span class="muted">Not set</span>'}</span></div>` +
@@ -1423,6 +1474,40 @@
       `<div class="si-stats"><span>Power<b>${m[3] == null ? '—' : m[3]}</b></span><span>Accuracy<b>${m[4] == null ? '—' : m[4]}</b></span><span>PP<b>${m[5] == null ? '—' : m[5]}</b></span></div>` +
       `<p>${esc(m[6] || '')}</p></div><div class="actions"><button type="button" class="btn primary" data-act="close">Close</button></div>`,
     ev => { if (ev.target.closest('[data-act]')) closeSheet(); });
+  }
+  // ---- items: what they do
+  const itemKey = n => String(n).replace(/[éÉ]/g, 'e').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const ITEM_BY_KEY = {};
+  Object.keys(D.items || {}).forEach(n => { ITEM_BY_KEY[itemKey(n)] = n; });
+  const itemLink = n => `<button type="button" class="ab-link" data-item="${esc(n)}">${esc(n)}</button>`;
+  // "Ability · Item · Nature" with the ability and the item tappable
+  const subLinks = (ab, item, rest) => [ab ? `<button type="button" class="ab-link" data-ability="${esc(ab)}">${esc(ab)}</button>` : '',
+    item ? itemLink(item) : '', esc(rest || '')].filter(Boolean).join(' · ');
+  function itemSheet(n) {
+    const k = itemKey(n), fx = (window.ITEMFX || {})[k] || null;
+    const name = fx ? fx[0] : n;
+    const evos = (D.evolutions || []).filter(e => e.methods.some(m => itemKey(m).indexOf(k) >= 0));
+    let effect = fx ? fx[1] : '';
+    const game = fx ? fx[2] : '';
+    if (evos.length && /^(Evolves|Traded on)/.test(effect)) effect = '';
+    const where = D.items && (D.items[n] || D.items[ITEM_BY_KEY[k]]);
+    let h = `<h3>Item</h3><div class="sheet-info"><div class="si-name">${esc(name)}</div>`;
+    if (effect) h += `<p>${esc(effect)}</p>`;
+    if (game) h += `<p class="si-game">${effect ? '<span>In the game</span>' : ''}${esc(game)}</p>`;
+    if (!effect && !game) h += '<p>No description available.</p>';
+    if (evos.length) {
+      h += '<div class="si-h">Evolution</div><ul class="si-list">' + evos.map(e => `<li>${monLink(e.from)} → ${monLink(e.to)} <small class="muted">${esc(e.methods.join(' or '))}</small></li>`).join('') + '</ul>';
+    }
+    if (where) h += `<div class="si-h">Where to find it</div><p class="si-where">${esc(where)}</p>`;
+    openSheet(() => h + '</div><div class="actions"><button type="button" class="btn primary" data-act="close">Close</button></div>',
+      ev => { if (ev.target.closest('[data-act], a')) closeSheet(); });
+  }
+  function itemClick(ev) {
+    const b = ev.target.closest('[data-item]');
+    if (!b) return false;
+    ev.preventDefault();
+    itemSheet(b.getAttribute('data-item'));
+    return true;
   }
   function abilitySheet(a) {
     openSheet(() => `<h3>Ability</h3><div class="sheet-info"><div class="si-name">${esc(a)}</div><p>${esc(D.abilities[a] || 'No description available.')}</p></div>` +
@@ -1553,7 +1638,7 @@
     return `<div class="card tm-card"><div class="tm-top"><a class="tm-img" href="#/dex/${p.id}"><img class="px" src="${monImg(m)}" alt=""></a>` +
       `<div class="tm-mid"><a class="tm-name" href="#/dex/${p.id}">${esc(monName(m))}${m.nick ? ` <small>${esc(formName(m))}</small>` : ''}</a>` +
       `<div class="types">${lk.types.map(t => typePill(t, true)).join('')}</div>` +
-      `<div class="tm-sub">${esc([m.ab, m.nat, m.item].filter(Boolean).join(' · '))}</div>` +
+      `<div class="tm-sub">${subLinks(m.ab, m.item, m.nat)}</div>` +
       (NUZ && metText(m) ? `<div class="tm-sub tm-met">${esc(metText(m))}</div>` : '') + '</div>' +
       `<div class="ms-lv"><small>Lv.</small>${m.lv}</div></div>` +
       (m.mv.length ? `<div class="ms-moves">${m.mv.map(mi => moveChip(mi, { two: true })).join('')}</div>` : '<div class="ms-none">No moves set. Tap Edit to add them.</div>') +
@@ -1711,6 +1796,9 @@
     return h;
   }
   function onTeamClick(ev) {
+    if (itemClick(ev)) return;
+    const ab = ev.target.closest('[data-ability]');
+    if (ab) { abilitySheet(ab.getAttribute('data-ability')); return; }
     const tg = ev.target.closest('[data-tabgo]');
     if (tg) { switchTab(tg.getAttribute('data-tabgo')); return; }
     if (ev.target.closest('[data-addmon]')) {
@@ -2706,7 +2794,7 @@
     return `<div class="cs-top"><a href="#/dex/${p.id}"><img class="px" src="${monImg(m)}" alt=""></a><div class="cs-mid">` +
       `<div class="cs-name">${esc(monName(m))} <span class="lvl">Lv. ${m.lv}</span></div>` +
       `<div class="types">${lk.types.map(t => typePill(t, true)).join('')}</div>` +
-      `<div class="cs-sub">${esc([m.ab, m.item || 'No item', m.nat + (m.natUnknown ? '?' : '')].filter(Boolean).join(' · '))}</div>` +
+      `<div class="cs-sub">${subLinks(m.ab, m.item, (m.item ? '' : 'No item · ') + m.nat + (m.natUnknown ? '?' : ''))}</div>` +
       (flags.length ? `<div class="cs-flags">${esc(flags.join(' · '))}</div>` : '') + '</div>' +
       `<a class="icon-btn edit" href="${editHref}" aria-label="Edit">${ICON.edit}</a></div>` +
       `<div class="cs-stats">${stats.map((x, k) => `<span${k === 0 && st.hp !== 100 ? ' class="hl"' : ''}><small>${STAT_ABBR[k]}</small>${k === 0 && st.hp !== 100 ? curHp + '/' : ''}${x}</span>`).join('')}</div>` +
@@ -2950,7 +3038,10 @@
       return;
     }
     const mvb = t.closest('[data-move]');
-    if (mvb) moveSheet(+mvb.getAttribute('data-move'));
+    if (mvb) { moveSheet(+mvb.getAttribute('data-move')); return; }
+    if (itemClick(ev)) return;
+    const ab = t.closest('[data-ability]');
+    if (ab) abilitySheet(ab.getAttribute('data-ability'));
   }
   function onCalcChange(ev) {
     const el = ev.target;
@@ -3011,7 +3102,7 @@
       (caught.size ? '<button type="button" class="btn small" id="reset-caught">Clear caught list</button>' : '') +
       '</div></div>' +
       `<div class="group-h">About</div><div class="card"><div class="prose">${ABOUT}</div></div>` +
-      `<div class="version">${PT ? 'Pokémon Platinum data' : `Renegade Platinum v${esc(D.version)} data`} · app version 2.2</div>`;
+      `<div class="version">${PT ? 'Pokémon Platinum data' : `Renegade Platinum v${esc(D.version)} data`} · app version 2.3</div>`;
   }
   // Switch game: the last run of that game becomes active, and the app starts on its Pokédex
   function switchGame(g) {
@@ -3225,7 +3316,7 @@
     const txt = e.methods.join(' ');
     const found = [];
     ITEM_NAMES.forEach(n => { if (txt.indexOf(n) >= 0 && !found.some(f => f.indexOf(n) >= 0)) found.push(n); });
-    return found.map(n => `<details class="iw"><summary>Where to find ${esc(n)}</summary><div>${esc(D.items[n])}</div></details>`).join('');
+    return found.map(n => `<details class="iw"><summary>Where to find ${esc(n)}</summary><div>${esc(D.items[n])} <button type="button" class="ab-link" data-item="${esc(n)}">What it does</button></div></details>`).join('');
   }
   function evoHtml(p) {
     let root = p.id, g = 0;
@@ -3545,8 +3636,8 @@
     const names = Object.keys(D.items).sort((a, b) => a.localeCompare(b));
     return `<div class="search-wrap">${searchBox('it-q', 'Search an item or a place', '')}</div>` +
       `<div class="count" id="it-count">${names.length} items</div><div class="card" id="it-list">` +
-      names.map(n => `<div class="kv" data-n="${esc(norm(n) + ' ' + norm(D.items[n]))}"><div class="k">${esc(n)}</div><div class="v">${esc(D.items[n])}</div></div>`).join('') +
-      '</div><div class="mini-note">“Hidden” items need the Dowsing Machine (Pokétch app). From Drayano’s Item Changes document.</div>';
+      names.map(n => `<button type="button" class="kv kv-item" data-item="${esc(n)}" data-n="${esc(norm(n) + ' ' + norm(D.items[n]))}"><div class="k">${esc(n)}</div><div class="v">${esc(D.items[n])}</div></button>`).join('') +
+      '</div><div class="mini-note">Tap an item to see what it does. “Hidden” items need the Dowsing Machine (Pokétch app). From Drayano’s Item Changes document.</div>';
   }
   function renderTms() {
     const keys = Object.keys(D.tms).sort((a, b) => tmKey(a) - tmKey(b));
@@ -3699,6 +3790,7 @@
     if (mvb) { moveSheet(+mvb.getAttribute('data-move')); return; }
     const abb = t.closest('[data-ability]');
     if (abb) { abilitySheet(abb.getAttribute('data-ability')); return; }
+    if (itemClick(ev)) return;
     if (pickGame(ev)) return;
     const tb = t.closest('[data-team]');
     if (tb) {
