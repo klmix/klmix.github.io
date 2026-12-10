@@ -1261,3 +1261,35 @@ html.dark .bx-btn.dead, html.dark .tbtn.dead { color: #ff8a80; }
 .run-row .rc-mons img { width: 40px; height: 40px; }
 body.web .team-side { margin-bottom: 8px; }
 body.web .team-side > .group-h:first-child { padding-top: 0; }
+
+/* ---------- Gym Leaders and League in the lists ---------- */
+.boss-row.major { box-shadow: inset 5px 0 0 var(--tc, #b8860b), var(--shadow); background: linear-gradient(90deg, color-mix(in srgb, var(--tc, #b8860b) 14%, var(--card)), var(--card) 55%); }
+.boss-row.major .bn { font-weight: 800; font-size: 17px; }
+.boss-row.champ { --tc: #c9a227; }
+.gym-tag {
+  display: inline-flex; align-items: center; margin-left: 8px; flex: 0 0 auto; padding: 2px 8px 2px 6px; border-radius: 999px;
+  background: var(--tc, #c9a227); color: #fff; font-size: 11px; font-weight: 800; letter-spacing: .3px; text-transform: uppercase;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, .3); white-space: nowrap;
+}
+.gym-tag svg { width: 13px; height: 13px; fill: currentColor; margin-right: 4px; }
+body.web .boss-row.major:hover { background: linear-gradient(90deg, color-mix(in srgb, var(--tc, #b8860b) 22%, var(--card)), var(--card2) 55%); }
+body.web .boss-row.major.sel { box-shadow: inset 5px 0 0 var(--tc, #b8860b), inset 0 0 0 2px var(--accent), var(--shadow); }
+
+/* ---------- double battles ---------- */
+.tr-pair { display: flex; flex: 0 0 auto; margin-right: 8px; }
+.tr-pair .tr { width: 48px !important; height: 64px !important; flex: 0 0 48px !important; margin: 0 !important; object-fit: contain; }
+.tr-pair .tr + .tr { margin-left: -10px !important; }
+.boss-head .tr-pair .tr { width: 64px !important; height: 80px !important; flex-basis: 64px !important; }
+.boss-head .tr-pair .tr-ic { margin-right: 4px; }
+.tr-row.dbl .nm .bn, .boss-row.dbl .nm .bn { white-space: normal; }
+
+/* ---------- stats on trainer Pokémon ---------- */
+.ms-stats { margin: 8px 0 2px; background: var(--card2); border-radius: 10px; padding: 6px 8px 6px; font-variant-numeric: tabular-nums; }
+.mst-row { display: grid; grid-template-columns: 44px repeat(6, minmax(0, 1fr)); align-items: center; text-align: center; }
+.mst-row > span:first-child { text-align: left; font-size: 11px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+.mst-h > span { font-size: 10px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .3px; }
+.mst-base > span { font-size: 12px; color: var(--muted); }
+.mst-val > span { font-size: 15px; font-weight: 700; }
+.mst-val.range > span { font-size: 12px; letter-spacing: -.2px; }
+.mst-note { font-size: 11px; color: var(--muted); margin-top: 3px; }
+.mset .ms-stats { margin-left: 12px; }

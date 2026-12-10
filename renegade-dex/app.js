@@ -568,7 +568,7 @@
       actions = (r.id > 1 ? `<button type="button" class="icon-btn" data-go="#/dex/${r.id - 1}" aria-label="Previous Pokémon">${ICON.prev}</button>` : '') +
         (r.id < MON.length ? `<button type="button" class="icon-btn" data-go="#/dex/${r.id + 1}" aria-label="Next Pokémon">${ICON.chev}</button>` : '');
     } else if (r.page === 'loc') { const l = LOC[r.id]; t = l.name; sub = LOC_KIND[l.kind].one; }
-    else if (r.page === 'boss') { const b = BOSS[r.id]; t = bossName(b); sub = (b.cat === 'master' ? b.full : b.tag) + ' · ' + b.place; }
+    else if (r.page === 'boss') { const b = BOSS[r.id], bm = BOSS_MATE[r.id]; t = bm ? (bm.first ? `${bossName(b)} & ${bossName(bm.b)}` : `${bossName(bm.b)} & ${bossName(b)}`) : bossName(b); sub = (b.cat === 'master' ? b.full : b.tag) + ' · ' + b.place; }
     else if (r.page === 'trainer') { const tr = TR[r.id]; t = tr.n; sub = trPlace(tr) + (tr.r ? ' · ' + tr.r : ''); }
     else if (r.page === 'edit') {
       const g = editTarget(r);
@@ -880,7 +880,11 @@
   }
 
   // ---------------------------------------------------------------- Boss trainers
-  const BOSSES = D.bosses || [];
+  // Platinum: partners (who fight at your side, never against you) are not listed
+  const isPartnerBoss = b => !!b && b.cat === 'partner';
+  const PARTNER_IDS = {};
+  (D.bosses || []).forEach(b => { if (isPartnerBoss(b)) PARTNER_IDS[b.id] = 1; });
+  const BOSSES = (D.bosses || []).filter(b => !(PT && PARTNER_IDS[b.id]));
   const BSETS = D.bossSets || [];     // [pokémon, level, item, nature, ability, flags, moves, note, form]
   const BOSS = {};
   BOSSES.forEach(b => { BOSS[b.id] = b; });
@@ -949,13 +953,27 @@
   const bossSub = b => [b.cat === 'master' ? b.full : '', b.place + (b.round ? ' · ' + b.round : ''), bossLv(b)].filter(Boolean).join(' · ');
   const miniImgs = (list, cls) => list.map(s => `<img class="px${cls && cls(s) ? ' match' : ''}" loading="lazy" src="${s.img}" alt="">`).join('');
 
+  // Gym Leaders and the League stand out in the lists: their type's color and badge
+  const GYM_TYPE = { roark: 'rock', gardenia: 'grass', fantina: 'ghost', maylene: 'fighting', wake: 'water', byron: 'steel', candice: 'ice', volkner: 'electric',
+    aaron: 'bug', bertha: 'ground', flint: 'fire', lucian: 'psychic' };
+  const bossType = b => b.type || GYM_TYPE[String(b.name).toLowerCase().replace(/^crasher /, '')] || '';
+  const isMajor = b => (b.cat === 'gym' || b.cat === 'league') && !BOSS_MATE[b.id];
   function bossRow(b, hits) {
-    const mons = bossMons(b);
+    const mate = BOSS_MATE[b.id] && BOSS_MATE[b.id].b;
+    if (mate && !BOSS_MATE[b.id].first) return bossRow(mate, hits);
+    const mons = bossMons(b).concat(mate ? bossMons(mate) : []);
     const isHit = s => !!(hits && hits[s.p]);
     const order = mons.filter(isHit).concat(mons.filter(s => !isHit(s)));
     const shown = order.slice(0, 6), more = order.length - shown.length;
-    return `<a class="row boss-row" href="#/boss/${b.id}"><img class="tr px" loading="lazy" src="${bossImg(b)}" alt="">` +
-      `<div class="mid"><div class="nm"><span class="bn">${esc(bossName(b))}</span>${bossTag(b)}</div><div class="sub">${esc(bossSub(b))}</div>` +
+    const ty = isMajor(b) ? bossType(b) : '';
+    const major = isMajor(b) ? ` major m-${b.cat}${b.tag === 'Champion' ? ' champ' : ''}` : '';
+    const name = mate ? `${bossName(b)} & ${bossName(mate)}` : bossName(b);
+    const tag = mate ? '<span class="tag tag-dbl">Double battle</span>'
+      : isMajor(b) ? `<span class="gym-tag"${ty ? ` style="--tc:${TC[ty]}"` : ''}>${b.cat === 'gym' && /^Gym \d/.test(b.tag) ? ICON.trophy : ''}${esc(b.tag)}${ty ? ' · ' + cap(ty) : ''}</span>` : bossTag(b);
+    return `<a class="row boss-row${major}${mate ? ' dbl' : ''}" href="#/boss/${b.id}"${ty ? ` style="--tc:${TC[ty]}"` : ''}>` +
+      (mate ? `<span class="tr-pair"><img class="tr px" loading="lazy" src="${bossImg(b)}" alt=""><img class="tr px" loading="lazy" src="${bossImg(mate)}" alt=""></span>`
+        : `<img class="tr px" loading="lazy" src="${bossImg(b)}" alt="">`) +
+      `<div class="mid"><div class="nm"><span class="bn">${esc(name)}</span>${tag}</div><div class="sub">${esc(bossSub(b))}</div>` +
       `<div class="minis">${miniImgs(shown, isHit)}${more > 0 ? `<span class="more">+${more}</span>` : ''}</div></div></a>`;
   }
 
@@ -1039,6 +1057,7 @@
       let rows = '';
       BOSSES.forEach(b => {
         if (b.sec !== g[0] || (bossF.cat !== 'all' && b.cat !== bossF.cat)) return;
+        if (BOSS_MATE[b.id] && !BOSS_MATE[b.id].first && (bossF.cat === 'all' || BOSS_MATE[b.id].b.cat === bossF.cat)) return; // listed with its partner
         const textHit = !q || norm([bossName(b), b.full, b.place, b.area, b.tag, b.round, b.type || ''].join(' ')).indexOf(q) >= 0;
         const monHit = !!hits && bossMons(b).some(s => hits[s.p]);
         if (!textHit && !monHit) return;
@@ -1077,9 +1096,37 @@
   }
 
   // ---- every trainer
-  const TRAINERS = D.trainers || [];
+  const TRAINERS = (D.trainers || []).filter(t => !(PT && t.b && PARTNER_IDS[t.b]));
   const TR = {};
   TRAINERS.forEach((t, i) => { t.idx = i; TR[t.id] = t; });
+  // Double battles against two trainers at once (from the game's battle scripts). They are shown as one battle.
+  const DOUBLE_PAIRS = {
+    pt: [['galactic_grunt_jubilife_city_1', 'galactic_grunt_jubilife_city_2'], ['galactic_grunt_veilstone_city_1', 'galactic_grunt_veilstone_city_2'],
+      ['galactic_grunt_iron_island_1', 'galactic_grunt_iron_island_2'], ['galactic_grunt_spear_pillar_1', 'galactic_grunt_spear_pillar_2'],
+      ['commander_mars_spear_pillar', 'commander_jupiter_spear_pillar'], ['leader_volkner_fight_area', 'elite_four_flint_fight_area'],
+      ['artist_ismael', 'beauty_harley'], ['cameraman_darryl', 'reporter_valerie'], ['collector_eugene', 'aroma_lady_alison'],
+      ['gentleman_leonardo', 'socialite_rebecca'], ['pi_kendrick', 'beauty_gabriella'], ['rich_boy_roman', 'lady_kylie'],
+      ['school_kid_esteban', 'pokefan_meredith'], ['scientist_emilio', 'breeder_kaylee'], ['veteran_emanuel', 'lass_blythe']],
+    rp: [['galactic_grunt@jubilife-city', 'galactic_grunt@jubilife-city-2'], ['team_galactic_grunt@veilstone-city', 'team_galactic_grunt@veilstone-city-2'],
+      ['galactic_grunt@iron-island', 'galactic_grunt@iron-island-2'], ['galactic_grunt@spear-pillar', 'galactic_grunt@spear-pillar-2'],
+      ['commander_mars@spear-pillar', 'commander_jupiter@spear-pillar'], ['leader_volkner@fight-area', 'elite_four_flint@fight-area'],
+      ['commander_mars@stark-mountain', 'commander_jupiter@stark-mountain'],
+      ['artist_ismael@valor-lakefront', 'beauty_harley@valor-lakefront'], ['cameraman_darryl@valor-lakefront', 'reporter_valerie@valor-lakefront'],
+      ['collector_eugene@valor-lakefront', 'aroma_lady_alison@valor-lakefront'], ['gentleman_leonardo@valor-lakefront', 'socialite_rebecca@valor-lakefront'],
+      ['pi_kendrick@valor-lakefront', 'beauty_gabriella@valor-lakefront'], ['rich_boy_roman@valor-lakefront', 'lady_kylie@valor-lakefront'],
+      ['school_kid_esteban@valor-lakefront', 'pokefan_meredith@valor-lakefront'], ['scientist_emilio@valor-lakefront', 'pokemon_breeder_kaylee@valor-lakefront'],
+      ['veteran_emanuel@valor-lakefront', 'lass_blythe@valor-lakefront']]
+  };
+  const TR_MATE = {}, BOSS_MATE = {};
+  (D.doubles || DOUBLE_PAIRS[GAME] || []).forEach(p => {
+    const a = TR[p[0]], b = TR[p[1]];
+    if (!a || !b) return;
+    TR_MATE[a.id] = { t: b, first: true }; TR_MATE[b.id] = { t: a, first: false };
+    if (a.b && b.b && BOSS[a.b] && BOSS[b.b]) { BOSS_MATE[a.b] = { b: BOSS[b.b], first: true }; BOSS_MATE[b.b] = { b: BOSS[a.b], first: false }; }
+  });
+  const pairOf = t => { const m = TR_MATE[t.id]; return m ? (m.first ? [t, m.t] : [m.t, t]) : [t]; };
+  const shortName = n => n.replace(/^(PKMN Trainer|Leader|Elite Four|Commander|Champion|Galactic Boss) /, '');
+  const pairName = ts => (ts.length > 1 && ts[0].n === ts[1].n ? ts[0].n + ' × 2' : ts.map((x, i) => (i ? shortName(x.n) : x.n)).join(' & '));
   const trPlace = t => { const l = LOC[t.loc]; return (l ? l.name : t.loc) + (t.a ? ' · ' + t.a : ''); };
   // A boss's battle in the trainer list matches the player's starter and character
   function trVariant(t) {
@@ -1092,6 +1139,7 @@
   const TR_GROUPS = (() => {
     const out = [], last = {};
     TRAINERS.forEach(t => {
+      if (TR_MATE[t.id] && !TR_MATE[t.id].first) return; // listed with the first trainer of the double battle
       if (t.b) {
         const k = 'b|' + t.loc + '|' + t.b;
         if (last[k]) { last[k].list.push(t); return; }
@@ -1121,24 +1169,25 @@
   function trRow(g, hits, withPlace) {
     if (g.boss) return bossRow(g.boss, hits);
     const t = g.list[0];
-    const mons = trMons(t);
+    const ts = pairOf(t);
+    const mons = [].concat.apply([], ts.map(trMons));
     const isHit = x => !!(hits && hits[x.p]);
     const order = mons.filter(isHit).concat(mons.filter(x => !isHit(x)));
     const more = g.list.length - 1;
     const sub = [withPlace ? trPlace(t) : t.a, trLv(t), more ? `${more} rematch${more === 1 ? '' : 'es'}` : ''].filter(Boolean).join(' · ');
-    return `<a class="row tr-row" href="#/trainer/${encodeURIComponent(t.id)}"><div class="mid">` +
-      `<div class="nm"><span class="bn">${esc(t.n)}</span>${trTags(t)}</div><div class="sub">${esc(sub)}</div>` +
+    return `<a class="row tr-row${ts.length > 1 ? ' dbl' : ''}" href="#/trainer/${encodeURIComponent(t.id)}"><div class="mid">` +
+      `<div class="nm"><span class="bn">${esc(pairName(ts))}</span>${ts.length > 1 ? '<span class="tag tag-dbl">Double battle</span>' : trTags(t)}</div><div class="sub">${esc(sub)}</div>` +
       `<div class="minis">${miniImgs(order.slice(0, 6), isHit)}${order.length > 6 ? `<span class="more">+${order.length - 6}</span>` : ''}</div></div></a>`;
   }
   // Does a group show for this player (bosses: only the variant for their starter / character)?
   function groupText(g) {
-    if (g.boss) { const b = g.boss; return [bossName(b), b.full, b.place, b.tag].join(' '); }
-    return g.list.map(t => [t.n, trPlace(t), t.r || ''].join(' ')).join(' ');
+    if (g.boss) { const b = g.boss, m = BOSS_MATE[b.id]; return [bossName(b), b.full, b.place, b.tag, m ? m.b.full : ''].join(' '); }
+    return g.list.map(t => [pairOf(t).map(x => x.n).join(' '), trPlace(t), t.r || ''].join(' ')).join(' ');
   }
   function groupMons(g) {
-    if (g.boss) return bossMons(g.boss);
+    if (g.boss) return bossMons(g.boss).concat(BOSS_MATE[g.boss.id] ? bossMons(BOSS_MATE[g.boss.id].b) : []);
     const out = [];
-    g.list.forEach(t => t.s.forEach(i => out.push({ p: BSETS[i][0] })));
+    g.list.forEach(t => pairOf(t).forEach(x => x.s.forEach(i => out.push({ p: BSETS[i][0] }))));
     return out;
   }
   function applyTrainers() {
@@ -1171,14 +1220,18 @@
 
   // ---- trainer page
   function renderTrainer(t) {
+    const ts = pairOf(t);
+    if (ts.length > 1) t = ts[0];
     const g = TR_GROUPS.filter(x => x.list.indexOf(t) >= 0)[0] || { list: [t] };
     const l = LOC[t.loc];
     const img = trSprite(t);
     const sets = trMons(t);
+    const all = [].concat.apply([], ts.map(x => x.s));
     let h = '<div class="card boss-head"><div class="bh-top">' +
-      (img ? `<img class="tr px" src="${img}" alt="">` : `<span class="tr-ic">${ICON.person}</span>`) +
-      `<div class="bh-mid"><div class="bh-name">${esc(t.n)}</div><div class="bh-full">${esc(trLv(t))} · ${sets.length} Pokémon</div>` +
-      `<div class="bh-tags">${t.r ? `<span class="tag tag-ver">${esc(t.r)}</span>` : ''}${t.d ? '<span class="tag tag-dbl">Double battle</span>' : ''}</div></div></div>` +
+      (ts.length > 1 ? `<span class="tr-pair">${ts.map(x => { const i = trSprite(x); return i ? `<img class="tr px" src="${i}" alt="">` : `<span class="tr-ic">${ICON.person}</span>`; }).join('')}</span>`
+        : img ? `<img class="tr px" src="${img}" alt="">` : `<span class="tr-ic">${ICON.person}</span>`) +
+      `<div class="bh-mid"><div class="bh-name">${esc(pairName(ts))}</div><div class="bh-full">${esc(trLv(t))} · ${all.length} Pokémon</div>` +
+      `<div class="bh-tags">${t.r ? `<span class="tag tag-ver">${esc(t.r)}</span>` : ''}${t.d || ts.length > 1 ? '<span class="tag tag-dbl">Double battle</span>' : ''}</div></div></div>` +
       `<div class="bh-where">${ICON.map}<span>${l ? `<a href="#/loc/${l.id}">${esc(l.name)}</a>` : esc(t.loc)}${t.a ? ' · ' + esc(t.a) : ''}</span></div>`;
     const notes = [];
     if (t.note) notes.push(t.note);
@@ -1187,6 +1240,7 @@
       t.bag.forEach(x => { cnt[x] = (cnt[x] || 0) + 1; });
       notes.push('Uses items in battle: ' + Object.keys(cnt).map(x => (cnt[x] > 1 ? cnt[x] + ' × ' : '') + x).join(', ') + '.');
     }
+    if (ts.length > 1) notes.push(`${ts[0].n} and ${ts[1].n} fight you together in a double battle.`);
     if (t.b && BOSS[t.b]) notes.push('This is a boss battle. The boss page has every version of it.');
     if (notes.length) h += `<ul class="bh-notes">${notes.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
     if (t.b && BOSS[t.b]) h += `<a class="btn small block" href="#/boss/${t.b}">Open the boss page</a>`;
@@ -1194,10 +1248,16 @@
     if (g.list.length > 1) {
       h += '<div class="chips battles">' + g.list.map(x => `<button type="button" class="chip${x === t ? ' on' : ''}" data-tr="${esc(x.id)}">${esc(x.r || 'First battle')}</button>`).join('') + '</div>';
     }
-    h += teamOverview(t.s);
-    pageCalc = { label: t.n + ' · ' + trPlace(t) + (t.r ? ' · ' + t.r : ''), link: '#/trainer/' + encodeURIComponent(t.id), sets: t.s.slice() };
-    h += `<div class="group-h">Team <small>${sets.length} Pokémon</small></div><div class="sets">` + sets.map((x, j) => setCard(x, j === 0 && sets.length > 1, j)).join('') + '</div>';
-    if (!PT && sets.some(x => !x.full)) h += '<div class="mini-note">Drayano’s documentation lists only the species and levels of most regular trainers. Held items, abilities and natures are unknown.</div>';
+    h += teamOverview(all);
+    pageCalc = { label: pairName(ts) + ' · ' + trPlace(t) + (t.r ? ' · ' + t.r : ''), link: '#/trainer/' + encodeURIComponent(t.id), sets: all.slice() };
+    let k0 = 0;
+    ts.forEach(x => {
+      const xs = trMons(x);
+      h += `<div class="group-h">${ts.length > 1 ? esc(x.n) : 'Team'} <small>${xs.length} Pokémon</small></div><div class="sets">` +
+        xs.map((s, j) => setCard(s, ts.length === 1 && j === 0 && xs.length > 1, k0 + j)).join('') + '</div>';
+      k0 += xs.length;
+    });
+    if (!PT && ts.some(x => trMons(x).some(s => !s.full))) h += '<div class="mini-note">Drayano’s documentation lists only the species and levels of most regular trainers. Held items, abilities and natures are unknown, so the stats show the range from the worst to the best nature.</div>';
     return h;
   }
   // Trainers on a place page
@@ -1230,7 +1290,7 @@
       (k != null ? `<button type="button" class="ms-calc" data-calc="${k}" aria-label="Open in the calculator">${ICON.calc}<span>Calc</span></button>` : '') + '</div>';
     if (!s.full) {
       return h + `<div class="ms-guess"><div class="k">Probable moves</div><div class="ms-moves">${s.mv.map(mi => moveChip(mi, { two: true })).join('')}</div></div>` +
-        '<div class="ms-note">The documentation lists only the species and level here. The moves shown are the last four it learns by level-up, which is what the game gives a Pokémon without a custom moveset.</div></div>';
+        setStats(s, lk) + '<div class="ms-note">The documentation lists only the species and level here. The moves shown are the last four it learns by level-up, which is what the game gives a Pokémon without a custom moveset.</div></div>';
     }
     const nat = NATURE[s.nat];
     h += '<div class="ms-kv">' +
@@ -1241,6 +1301,7 @@
       (PT ? `<div><span class="k">IVs</span><span class="v">${s.iv} <small class="muted">in every stat</small></span></div>` : '') +
       '</div>';
     h += `<div class="ms-moves">${s.mv.map(mi => moveChip(mi, { two: true })).join('')}</div>`;
+    h += setStats(s, lk);
     const notes = [];
     if ((s.fl & 1) && isClassic()) notes.push('This ability is only in the Complete version. In Classic it has one of its usual abilities.');
     if (s.fl & 2) notes.push(`${p.name} cannot normally have ${s.ab}. This is how the documentation lists it.`);
@@ -1249,6 +1310,23 @@
     if (s.fl & 4) notes.push('From the community wiki.');
     if (notes.length) h += `<div class="ms-note">${notes.map(esc).join('<br>')}</div>`;
     return h + '</div>';
+  }
+  // Stats of a trainer's Pokémon at its level. Without a known nature: the range from a lowering to a raising nature.
+  function setStats(s, lk) {
+    const iv = six(s.iv), ev = six(0);
+    const st = n => CALC.calcStats(lk.stats, s.lv, iv, ev, n, s.p);
+    let vals;
+    if (NATURES.indexOf(s.nat) >= 0) vals = st(s.nat).map(String);
+    else {
+      const all = NATURES.map(st), lo = all[0].slice(), hi = all[0].slice();
+      all.forEach(a => a.forEach((v, k) => { lo[k] = Math.min(lo[k], v); hi[k] = Math.max(hi[k], v); }));
+      vals = lo.map((v, k) => (v === hi[k] ? String(v) : `${v}–${hi[k]}`));
+    }
+    const nat = NATURES.indexOf(s.nat) < 0 ? 'Nature unknown: lowest to highest' : '';
+    return `<div class="ms-stats"><div class="mst-row mst-h"><span></span>${STAT_SHORT.map(x => `<span>${x}</span>`).join('')}</div>` +
+      `<div class="mst-row mst-base"><span>Base</span>${lk.stats.map(x => `<span>${x}</span>`).join('')}</div>` +
+      `<div class="mst-row mst-val${NATURES.indexOf(s.nat) >= 0 ? '' : ' range'}"><span>Lv. ${s.lv}</span>${vals.map(x => `<span>${x}</span>`).join('')}</div>` +
+      `<div class="mst-note">${[nat, `IVs ${s.iv}${s.ivGuess ? ' (assumed)' : ''}`, 'no EVs'].filter(Boolean).join(' · ')}</div></div>`;
   }
   function teamOverview(ids) {
     const sets = ids.map(bset);
@@ -1298,7 +1376,7 @@
     let h = '<div class="card boss-head"><div class="bh-top">' +
       `<img class="tr px" src="${bossImg(b)}" alt="">` +
       `<div class="bh-mid"><div class="bh-name">${esc(bossName(b))}</div><div class="bh-full">${esc(bossFull(b))}</div>` +
-      `<div class="bh-tags">${bossTag(b)}${b.sec === 'post' ? '<span class="tag tag-post">Postgame</span>' : ''}</div></div></div>` +
+      `<div class="bh-tags">${bossTag(b)}${BOSS_MATE[b.id] ? '<span class="tag tag-dbl">Double battle</span>' : ''}${b.sec === 'post' ? '<span class="tag tag-post">Postgame</span>' : ''}</div></div></div>` +
       `<div class="bh-where">${ICON.map}<span>${where}</span></div>` +
       (b.note.length ? `<ul class="bh-notes">${b.note.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : '') + '</div>';
     if (sel.hasS || sel.hasW) {
@@ -1320,10 +1398,18 @@
         `<button type="button" class="team-pick${j === k ? ' on' : ''}" data-team="${j}"><span class="tl">Team ${j + 1}</span><span class="minis">${miniImgs(v.m.map(bset))}</span></button>`).join('') + '</div>';
     }
     if (!tv) return h + '<div class="empty">No team found.</div>';
-    h += teamOverview(tv.m);
-    pageCalc = { label: bossName(b) + ' · ' + b.place + (b.round ? ' · ' + b.round : ''), link: '#/boss/' + b.id, sets: tv.m.slice() };
-    h += `<div class="group-h">${b.cat === 'partner' ? 'Their team' : 'Team'} <small>${tv.m.length} Pokémon</small></div><div class="sets">` +
-      tv.m.map((i, j) => setCard(bset(i), j === 0 && b.cat !== 'partner' && tv.m.length > 1, j)).join('') + '</div>';
+    // Double battle against two bosses: both teams on the page
+    const mate = BOSS_MATE[b.id] && BOSS_MATE[b.id].b;
+    const mv = mate ? bossVariants(mate).list[0] : null;
+    const allSets = tv.m.concat(mv ? mv.m : []);
+    h += teamOverview(allSets);
+    pageCalc = { label: (mate ? `${bossName(b)} & ${bossName(mate)}` : bossName(b)) + ' · ' + b.place + (b.round ? ' · ' + b.round : ''), link: '#/boss/' + b.id, sets: allSets.slice() };
+    h += `<div class="group-h">${mate ? esc(bossFull(b)) : b.cat === 'partner' ? 'Their team' : 'Team'} <small>${tv.m.length} Pokémon</small></div><div class="sets">` +
+      tv.m.map((i, j) => setCard(bset(i), !mate && j === 0 && b.cat !== 'partner' && tv.m.length > 1, j)).join('') + '</div>';
+    if (mv) {
+      h += `<div class="group-h"><a href="#/boss/${mate.id}">${esc(bossFull(mate))}</a> <small>${mv.m.length} Pokémon · fights together with ${esc(bossName(b))}</small></div><div class="sets">` +
+        mv.m.map((i, j) => setCard(bset(i), false, tv.m.length + j)).join('') + '</div>';
+    }
     if (tv.m.some(i => (BSETS[i][5] || 0) & 4)) {
       h += '<div class="mini-note">Sets marked “From the community wiki” come from FredericDlugi’s Platinum Renegade wiki, not from Drayano’s documentation.</div>';
     }
