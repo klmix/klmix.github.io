@@ -1459,3 +1459,8 @@ body.web .map-top { left: 16px; top: 14px; right: auto; width: min(640px, calc(1
 body.web .map-pick { max-width: 300px; }
 body.web .pane-l .map-entry { margin: 4px 16px 10px; }
 .lg-gift { display: inline-flex; width: 15px; height: 15px; border-radius: 50%; background: #fff; border: 3px solid #43a047; box-sizing: border-box; flex: 0 0 auto; }
+/* v2.4: a TM's move on its item sheet */
+.sheet-info .si-move { display: block; margin: 4px 0 10px; }
+.sheet-info .si-move .si-tags { margin-top: 0; }
+.sheet-info .si-move .si-stats { margin-top: 10px; }
+.sheet-info .si-mdesc { display: block; margin-top: 10px; line-height: 1.45; }

@@ -1565,12 +1565,19 @@
     const k = itemKey(n), fx = (window.ITEMFX || {})[k] || null;
     const tm = /^[TH]M\d\d$/.test(n) && D.tms ? D.tms[n] : null;
     const evos = tm ? [] : (D.evolutions || []).filter(e => e.methods.some(m => itemKey(m).indexOf(k) >= 0));
-    let effect = fx ? fx[1] : tm ? `Teaches ${tm.move}.` : '';
-    const game = fx ? fx[2] : '';
+    // A TM or HM: the move of this game (Renegade Platinum changed some), not the item's own texts
+    const mi = tm ? MOVE_BY_NAME[tm.move] : null, mv = mi != null ? MOVES[mi] : null;
+    let effect = tm ? `Teaches ${tm.move} to a compatible Pokémon.` : fx ? fx[1] : '';
+    const game = tm ? '' : fx ? fx[2] : '';
     if (evos.length && /^(Evolves|Traded on)/.test(effect)) effect = '';
     const where = tm ? `${tm.where} (${tm.how})` : D.items && (D.items[n] || D.items[ITEM_BY_KEY[k]]);
     let h = '';
     if (effect) h += `<p>${esc(effect)}</p>`;
+    if (mv) {
+      h += `<div class="si-move"><span class="si-tags">${typePill(mv[1])}<span class="cat cat-${mv[2]}">${CAT[mv[2]] || esc(mv[2])}</span></span>` +
+        `<span class="si-stats"><span>Power<b>${mv[3] == null ? '—' : mv[3]}</b></span><span>Accuracy<b>${mv[4] == null ? '—' : mv[4]}</b></span><span>PP<b>${mv[5] == null ? '—' : mv[5]}</b></span></span>` +
+        (mv[6] ? `<span class="si-mdesc">${esc(mv[6])}</span>` : '') + '</div>';
+    }
     if (game) h += `<p class="si-game">${effect ? '<span>In the game</span>' : ''}${esc(game)}</p>`;
     if (!effect && !game) h += '<p>No description available.</p>';
     if (evos.length) {
@@ -4114,6 +4121,7 @@
     if (m.labels.length) mapLabels(ctx, m, sx, sy);
     const big = s >= S_BIG;
     if (s >= 0.3) {
+      const taken = MV.lboxes.slice(); // labels don't cover the place names or each other
       m.doors.forEach(d => {
         const x = sx(d[0]), y = sy(d[1]);
         if (x < -40 || y < -40 || x > w + 40 || y > h + 40) return;
@@ -4121,8 +4129,11 @@
         rrect(ctx, x - 9, y - 9, 18, 18, 5); ctx.fill(); ctx.stroke();
         if (DOOR_PATH) { ctx.save(); ctx.translate(x - 12, y - 12); ctx.fillStyle = '#fff'; ctx.fill(DOOR_PATH); ctx.restore(); }
         if (s >= 0.8) {
-          const t = doorName(d);
+          const t = doorLabel(m, d);
           ctx.font = '600 11px Roboto, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+          const tw = ctx.measureText(t).width / 2 + 3, bx = [x - tw, y + 10, x + tw, y + 25];
+          if (taken.some(o => bx[0] < o[2] && bx[2] > o[0] && bx[1] < o[3] && bx[3] > o[1])) return;
+          taken.push(bx);
           ctx.lineJoin = 'round'; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(10,14,20,.85)'; ctx.fillStyle = '#b3e5fc';
           ctx.strokeText(t, x, y + 11); ctx.fillText(t, x, y + 11);
         }
@@ -4315,6 +4326,13 @@
     if (!Array.isArray(d[2])) return MAPS[d[2]] === OW ? 'Sinnoh map' : MAPS[d[2]].name;
     const ns = d[2].map(i => MAPS[i] === OW ? 'Sinnoh' : MAPS[i].name.split(' · ')[0]);
     return ns.every(n => n === ns[0]) ? ns[0] : ns.filter((n, i) => ns.indexOf(n) === i).join(' / ');
+  }
+  // The short label of a door on map m: from outside, the place it leads into ("Hotel Grand Lake");
+  // within one place, the part of it ("B1F (underground lake)")
+  function doorLabel(m, d) {
+    if (Array.isArray(d[2]) || MAPS[d[2]] === OW) return doorName(d);
+    const t = MAPS[d[2]].name.split(' · '), here = m.name.split(' · ')[0];
+    return t.length > 1 && t[0] === here ? t.slice(1).join(' · ') : t[0];
   }
   function doorSheet(d) {
     const rows = d[2].map(i => {
