@@ -4059,7 +4059,7 @@
       }
     }
     const b = [Math.max(box[0], m.box[0]), Math.max(box[1], m.box[1]), Math.min(box[2], m.box[2]), Math.min(box[3], m.box[3])];
-    const s = Math.min(MV.w / Math.max(64, b[2] - b[0]), MV.h / Math.max(64, b[3] - b[1]));
+    const s = Math.min(MV.w / Math.max(64, b[2] - b[0]), MV.h / Math.max(64, b[3] - b[1])) * (box === m.box ? 0.94 : 1);
     mapCenter((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, Math.min(s, 2));
   }
   function mapCenter(x, y, s) {
@@ -4217,10 +4217,14 @@
     m.lsort.forEach((lb, i) => {
       const r = m.lrank[i];
       if (small && r === 2) return;
-      const x = sx(lb[0]), y = sy(lb[1]);
+      let x = sx(lb[0]);
+      const y = sy(lb[1]);
       if (x < -120 || x > MV.w + 120 || y < -30 || y > MV.h + 30) return;
       ctx.font = r === 0 ? '700 13px Roboto, system-ui, sans-serif' : '600 11.5px Roboto, system-ui, sans-serif';
-      const tw = ctx.measureText(lb[2]).width + 8, bx = [x - tw / 2, y - 9, x + tw / 2, y + 9, lb];
+      const tw = ctx.measureText(lb[2]).width + 8;
+      // a name at the edge of the screen moves in to be read whole, while its place is on screen
+      if (x >= 0 && x <= MV.w) x = Math.min(Math.max(x, tw / 2), MV.w - tw / 2);
+      const bx = [x - tw / 2, y - 9, x + tw / 2, y + 9, lb];
       if (boxes.some(b => b[0] < bx[2] && bx[0] < b[2] && b[1] < bx[3] && bx[1] < b[3])) return;
       boxes.push(bx);
       ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(8,12,18,.85)'; ctx.strokeText(lb[2], x, y);
