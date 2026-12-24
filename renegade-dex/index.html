@@ -43,6 +43,7 @@
     window.RPDEX_GAME = g;
     document.title = G[g].app;
     document.write('<script src="' + G[g].file + '"><\/script>');
+    if (G[g].map) document.write('<script src="' + G[g].map + '"><\/script>');
     // Installable website (not used inside the Android app or when opened as a file)
     if (/^https?:$/.test(location.protocol) && !window.RPAndroid) {
       document.write('<link rel="manifest" href="manifest.webmanifest">');
@@ -55,7 +56,6 @@
 <script src="item_icons.js"></script>
 <script src="item_icons5.js"></script>
 <script src="held.js"></script>
-<script src="map_data.js"></script>
 <script src="calc.js"></script>
 <script src="app.js"></script>
 </body>

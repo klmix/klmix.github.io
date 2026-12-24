@@ -31,7 +31,7 @@
   const VER_LABEL = {};
   VERSIONS.forEach(v => { VER_LABEL[v[0]] = v[1]; });
   const DATA_LINE = RP ? `Renegade Platinum v${D.version} data` : `${GAME_NAME} data`;
-  const APP_VERSION = '2.7';
+  const APP_VERSION = '2.8';
 
   // ---------------------------------------------------------------- helpers
   const $ = (s, r) => (r || document).querySelector(s);
@@ -188,7 +188,8 @@
     dust: ['Dust clouds', 'dust_cloud', 'clouds of dust in the cave'], sand: ['Sand', 'deep_sand', ''],
     walk: ['Walking', 'tower', ''], shadow: ['Flying shadows', 'bridge_shadow', 'the shadows on the bridge'],
     surf: ['Surfing', 'surfing', ''], surf2: ['Rippling water', 'rippling_surfing', 'surf into the ripples'],
-    fish: ['Fishing', 'fishing', 'Super Rod'], fish2: ['Fishing in ripples', 'rippling_fishing', 'Super Rod, where the water ripples']
+    fish: ['Fishing', 'fishing', 'Super Rod'], fish2: ['Fishing in ripples', 'rippling_fishing', 'Super Rod, where the water ripples'],
+    swarm: ['Mass outbreak', 'grass', 'some days, after you get the National Pokédex']
   };
   const METHOD5_ORDER = Object.keys(METHOD5);
   const enc5Icon = m => `<img class="px enc5" src="img/enc5/${(METHOD5[m] || METHOD5.grass)[1]}.png" alt="">`;
@@ -222,6 +223,7 @@
     egg: { label: 'Egg', cls: 'b-egg', icon: 'egg' },
     legendary: { label: 'Legendary', cls: 'b-legendary', icon: 'star' },
     static: { label: 'Static encounter', cls: 'b-static', icon: 'alert' },
+    wild: { label: 'Wild Pokémon', cls: 'b-static', icon: 'grass' },
     trade: { label: 'In-game trade', cls: 'b-trade', icon: 'swap' },
     breed: { label: 'Breeding', cls: 'b-breed', icon: 'egg' }
   };
@@ -671,7 +673,7 @@
     }
     else if (r.page === 'map') {
       const m = MAP_BY_ID[r.id], n = mapMarks(m).length;
-      t = m === OW ? 'Item map' : m.name; sub = (m === OW ? 'Sinnoh · ' : '') + `${n} item${n === 1 ? '' : 's'} · ${GAME_NAME}`;
+      t = m === OW ? 'Item map' : m.name; sub = (m === OW ? REGION + ' · ' : '') + `${n} item${n === 1 ? '' : 's'} · ${GAME_NAME}`;
     }
     else if (r.page === 'items') t = 'Item locations';
     else if (r.page === 'tms') t = 'TMs & HMs';
@@ -903,7 +905,7 @@
     const v = views.loc;
     const kinds = [['all', 'All']].concat(Object.keys(LOC_KIND).map(k => [k, LOC_KIND[k].label]));
     v.innerHTML = `<div class="search-wrap">${searchBox('loc-q', 'Search a place or a Pokémon', locF.q)}</div>` +
-      (OW ? `<a class="map-entry" href="#/map">${ICON.map}<span><b>Item map</b><small>Every item ball${PT ? '' : ', gift'} and hidden item, on the map of Sinnoh</small></span>${ICON.chev}</a>` : '') +
+      (OW ? `<a class="map-entry" href="#/map">${ICON.map}<span><b>Item map</b><small>Every item ball${PT ? '' : ', gift'} and hidden item, on the map of ${REGION}</small></span>${ICON.chev}</a>` : '') +
       `<div class="chips" id="loc-kinds">${NUZ ? `<button type="button" class="chip nz${locF.open ? ' on' : ''}" data-open="1">${ICON.skull}No encounter yet</button>` : ''}` +
       `${kinds.map(k => `<button type="button" class="chip${locF.kind === k[0] ? ' on' : ''}" data-kind="${k[0]}">${esc(k[1])}</button>`).join('')}</div>` +
       '<div class="count" id="loc-count"></div><div class="list" id="loc-list"></div>' +
@@ -1688,9 +1690,20 @@
   // Gen 5 items have their own atlas (img/item_icons5.png); their Black / White names map to the Platinum icon
   const ICONS = window.ITEMICON || { n: 32, i: {} };
   const ICONS5 = window.ITEMICON5 || { n: 8, i: {}, alias: {} };
+  // Gen 5 TMs teach other moves than in Platinum: the disc with the color of the move's type
+  const DISC = { dragon: 'tm02', psychic: 'tm04', poison: 'tm06', fighting: 'tm08', ice: 'tm14', normal: 'tm15', water: 'tm03', grass: 'tm22',
+    electric: 'tm24', ground: 'tm26', ghost: 'tm30', fire: 'tm35', rock: 'tm39', flying: 'tm40', dark: 'tm41', steel: 'tm47', bug: 'tm62' };
+  function iconKey(n) {
+    const k = itemKey(n), t = GEN5 && /^[th]m\d\d$/.test(k) && D.tms ? D.tms[k.toUpperCase()] : null;
+    if (t) {
+      const mv = MOVES[MOVE_BY_NAME[t.move]], d = mv && DISC[mv[1]];
+      return k[0] === 'h' && mv && mv[1] === 'water' ? 'hm03' : k[0] === 't' && d ? d : k;
+    }
+    return ICONS.i[k] == null && ICONS5.alias && ICONS5.alias[k] ? ICONS5.alias[k] : k;
+  }
   function itIcon(n, s) {
-    let k = itemKey(n), A = ICONS, img = '';
-    if (ICONS.i[k] == null && ICONS5.alias && ICONS5.alias[k]) k = ICONS5.alias[k];
+    let A = ICONS, img = '';
+    const k = iconKey(n);
     if (ICONS.i[k] == null && ICONS5.i[k] != null) { A = ICONS5; img = 'background-image:url(img/item_icons5.png);'; }
     const c = A.i[k];
     if (c == null) return '';
@@ -3010,7 +3023,7 @@
   function loadCalc() {
     const c = store.get(gk('calc'), null) || {};
     // The list of trainer teams changes with the data: a saved position in an older list means nothing
-    const sameSets = c.nSets == null ? !RP : c.nSets === BSETS.length;
+    const sameSets = c.nSets == null ? PT || GAME === 'bbvw' : c.nSets === BSETS.length;
     const f = Object.assign(freshField(), c.field || {});
     if (!Array.isArray(f.refl) || f.refl.length !== 2) f.refl = [false, false];
     if (!Array.isArray(f.ls) || f.ls.length !== 2) f.ls = [false, false];
@@ -3428,8 +3441,8 @@
       TM_LINE + ' or with Drayano.</p>',
     bw: '<p><b>Black / White mode</b> covers the original <i>Pokémon Black</i> and <i>Pokémon White</i>, English versions. It works without internet.</p>' +
       '<p><b>Data sources</b></p><ul>' +
-      '<li>Pokémon, moves, learnsets, wild Pokémon, trainers, items, TMs, gifts and events from the game files in the <a href="https://github.com/squiddonaut/pokeblack">squiddonaut/pokeblack</a> disassembly.</li>' +
-      '<li>Natures and abilities of trainer Pokémon from hzla\'s <a href="https://github.com/hzla/Dynamic-Calc">Dynamic Calc</a>.</li>' +
+      '<li>Pokémon, moves, learnsets, wild Pokémon, mass outbreaks, trainers with natures and abilities, items, shops, TMs and the item map from the files of the Black and White cartridges.</li>' +
+      '<li>The place of a few trainers from hzla\'s <a href="https://github.com/hzla/Dynamic-Calc">Dynamic Calc</a>.</li>' +
       '<li>English names, tutor moves, gift and trade Pokémon and item texts from <a href="https://pokeapi.co/">PokéAPI</a>.</li>' +
       '<li>Pokémon, trainer and encounter sprites from zhenga8533\'s <a href="https://github.com/zhenga8533/bbvw-wiki">Blaze Black / Volt White wiki</a>, MIT license.</li>' +
       '<li>The battle calculator uses the Black and White damage rules as the <a href="https://github.com/smogon/damage-calc">Smogon damage calculator</a> and <a href="https://github.com/smogon/pokemon-showdown">Pokémon Showdown</a> write them.</li></ul>' +
@@ -3469,7 +3482,7 @@
       '</div>' +
       '<div class="group-h">Guides</div><div class="card menu">' +
       menuLink('#/more/events', 'gift', 'Gifts & events', 'Gift Pokémon, legendaries, trades') +
-      (OW ? menuLink('#/map', 'map', 'Item map', 'Every item ball and hidden item, on the map of Sinnoh') : '') +
+      (OW ? menuLink('#/map', 'map', 'Item map', 'Every item ball and hidden item, on the map of ' + REGION) : '') +
       menuLink('#/more/items', 'bag', 'Item locations', PT ? 'Evolution items, held items and more' : 'Evolution stones, held items and more') +
       menuLink('#/more/tms', 'disc', 'TMs & HMs', 'Where to get every TM and HM') +
       menuLink('#/more/notes', 'info', 'Game notes', GEN5 ? 'Seasons, versions, rustling grass, dust clouds, ripples' : PT ? 'Times of day, swarms, dual-slot, Honey Trees' : 'Times of day, fishing, Honey Trees, Poké Radar') +
@@ -4066,8 +4079,8 @@
       '</div><div class="mini-note">' + ({
         rp: 'Tap an item to see what it does. “Hidden” items need the Dowsing Machine, a Pokétch app. From Drayano’s Item Changes document.',
         pt: 'Tap an item to see what it does. “Hidden” items need the Dowsing Machine, a Pokétch app.',
-        bw: 'Tap an item to see what it does. Item balls, gifts, Battle Subway prizes and shop items from the game files. Hidden items are not in this list.',
-        bbvw: 'Tap an item to see what it does. Black and White’s item balls and gifts, with Drayano’s Item Changes on top. Hidden items are not in this list.'
+        bw: 'Tap an item to see what it does. It lists item balls, hidden items, gifts, Battle Subway prizes and shop items, all from the game files.',
+        bbvw: 'Tap an item to see what it does. Black and White’s item balls and gifts, with Drayano’s Item Changes on top. Hidden items and prices are those of Black and White.'
       }[GAME] || 'Tap an item to see what it does.') + '</div>';
   }
   function renderTms() {
@@ -4145,6 +4158,12 @@
       `<li>${enc5Icon('shadow')} <b>Flying shadows</b>: shadows on the bridges. Walk into one for a flying Pokémon.</li>` +
       `<li>${enc5Icon('surf2')} <b>Rippling water</b>: surf or fish into the ripples for the “Rippling water” and “Fishing in ripples” lists.</li>` +
       `<li>${enc5Icon('dark')} <b>Dark grass</b>: tall, dark grass that can start a double battle.</li></ul></div></div>`;
+    if (!BB) {
+      h += '<div class="card"><h2>Mass outbreaks</h2><div class="prose"><ul>' +
+        '<li>After you get the National Pokédex, the signs in the route gates tell you when a route has an outbreak.</li>' +
+        '<li>On that route, 40% of the wild Pokémon in the grass are the outbreak Pokémon, at Lv. 15 to 55.</li>' +
+        '<li>Place pages list it as “Mass outbreak”. Four routes have a different Pokémon in Black and in White.</li></ul></div></div>';
+    }
     h += '<div class="card"><h2>Fishing</h2><div class="prose"><p>There is one rod, the Super Rod. Fishing in rippling water has its own list.</p></div></div>';
     h += '<div class="card"><h2>Levels and rates</h2><div class="prose"><ul>' +
       '<li>A level range is the lowest and highest level you can meet.</li>' +
@@ -4164,31 +4183,39 @@
 
   // ---------------------------------------------------------------- item map
   // Top-down pictures of the maps (tiles from tools/build_map.py) with every item ball and hidden item.
-  // Only Renegade Platinum and Platinum have the map (games.js: map: false for the others)
-  const MAPD = (GI.map !== false && window.MAPDATA) || null;
+  // Only games whose own ROM the map was drawn from have one (games.js: map)
+  const MAPD = (GI.map && window.MAPDATA) || null;
+  const REGION = (MAPD && MAPD.region) || 'Sinnoh';
   const MAPS = MAPD ? MAPD.maps : [];
   const MAP_BY_ID = {};
   MAPS.forEach((m, i) => { m.i = i; MAP_BY_ID[m.id] = m; });
-  const OW = MAP_BY_ID.sinnoh || null;
+  const OW = (MAPD && MAP_BY_ID[MAPD.main || 'sinnoh']) || null;
+  const OW_LONG = GEN5 ? REGION + ' (cities, routes, sea)' : REGION + ' (towns, routes, lakes)';
+  // Black City and the White Forest: only one of them is in the player's version
+  const mapsNow = () => MAPS.filter(m => sideOk(m.v));
+  const doorTo = d => { const a = [].concat(d[2]), b = a.filter(i => sideOk(MAPS[i].v)); return b.length ? b : a; };
+  const money = n => '$' + String(n).replace(/\B(?=(\d{3})+$)/g, ',');
+  const itemPrice = (e, x) => x[2] == null ? '' : e.ex.g === 'bp' ? x[2] + ' BP' : money(x[2]) + (x[3] ? ` with ${x[3]} Badge${x[3] === 1 ? '' : 's'}` : '');
   const tmName = n => { const t = /^[TH]M\d\d$/.test(n) && D.tms && D.tms[n]; return t ? `${n} ${t.move}` : n; };
   // Markers of the open game, both read from the games' own files. kind: 0 item ball, 1 hidden item,
   // 2 a person gives it, 3 a story event, 4 a person sells it, 5 a Type Master (Renegade Platinum).
   // items: [[name, quantity], ...]; was: Platinum's item at this spot; room: the house or cave without a
-  // map of its own that a mark at a door stands for (k: number in the row under the door, n: its length)
+  // map of its own that a mark at a door stands for (k: number in the row under the door, n: its length).
+  // For sale: [name, quantity, price, Badges needed]; ex: { g: kind of shop or gift, t: a note, v: version }
   const MK_BALL = 0, MK_HIDDEN = 1, MK_GIFT = 2, MK_EVENT = 3, MK_SELL = 4, MK_BATTLE = 5;
   const MK_NAME = ['item ball', 'hidden', 'gift', 'story event', 'for sale', 'Type Master'];
   function mapMarks(m) {
     if (m.marks) return m.marks;
-    m.marks = PT ? m.items.map((it, i) => ({ m: m, i: i, x: it[0], z: it[1], kind: it[2], h: !!it[2], items: [[it[3], it[4]]], name: it[3], q: it[4], p: it[5] }))
+    m.marks = PT ? m.items.map((it, i) => ({ m: m, i: i, x: it[0], z: it[1], kind: it[2], h: !!it[2], ex: {}, items: [[it[3], it[4]]], name: it[3], q: it[4], p: it[5] }))
       : m.rp.map((it, i) => ({ m: m, i: i, x: it[0], z: it[1], kind: it[2], h: it[2] === MK_HIDDEN, items: it[3], name: it[3][0][0], q: it[3][0][1], p: it[4],
-        was: it[5] || null, row: it.length > 6, room: it[6] || '', k: it[7], n: it[8] }));
+        ex: it[9] || {}, was: it[5] || null, row: !!it[6], room: it[6] || '', k: it[7], n: it[8] }));
     return m.marks;
   }
   let ALLMARKS = null;
-  const allMarks = () => ALLMARKS || (ALLMARKS = MAPS.reduce((a, m) => a.concat(mapMarks(m)), []));
+  const allMarks = () => ALLMARKS || (ALLMARKS = mapsNow().reduce((a, m) => a.concat(mapMarks(m)), []));
   const markKeys = e => e.items.map(x => itemKey(x[0]));
   const markLabel = e => tmName(e.name) + (e.items.length > 1 ? ` + ${e.items.length - 1} more` : '');
-  const markWhere = e => e.m === OW ? (LOC[e.p] ? LOC[e.p].name : 'Sinnoh') : e.m.name;
+  const markWhere = e => e.m === OW ? (LOC[e.p] ? LOC[e.p].name : REGION) : e.m.name;
   const markHref = e => `#/map/${e.m.id}/${e.i}`;
   // Does the mark match the search (a key from norm())?
   function markHit(e, q) {
@@ -4197,7 +4224,8 @@
   // The map that shows a place best: the overworld when the place has its name there
   function placeMap(pid) {
     if (OW && OW.labels.some(lb => lb[3] === pid)) return OW;
-    return MAPS.find(m => m.places.indexOf(pid) >= 0 && mapMarks(m).length) || MAPS.find(m => m.places.indexOf(pid) >= 0) || null;
+    const L = mapsNow();
+    return L.find(m => m.places.indexOf(pid) >= 0 && mapMarks(m).length) || L.find(m => m.places.indexOf(pid) >= 0) || null;
   }
   const placeMarks = pid => allMarks().filter(e => e.p === pid);
 
@@ -4210,10 +4238,16 @@
   const DOOR_PATH = typeof Path2D === 'function' ? new Path2D('M9.5 6.5l6 5.5-6 5.5z') : null;
   let ATLAS = null;
   function atlas() {
-    if (!ATLAS) { ATLAS = new Image(); ATLAS.onload = mapDirty; ATLAS.src = 'img/item_icons.png'; }
-    return ATLAS.complete && ATLAS.naturalWidth ? ATLAS : null;
+    if (!ATLAS) {
+      ATLAS = [[ICONS, 'img/item_icons.png']].concat(GEN5 ? [[ICONS5, 'img/item_icons5.png']] : []).map(a => {
+        const g = new Image();
+        g.onload = mapDirty; g.src = a[1];
+        return [a[0], g];
+      });
+    }
+    return ATLAS;
   }
-  const tileSrc = (m, lv, x, y) => `map/${m.id}/${lv}/${x}_${y}.webp` + (location.protocol === 'file:' ? '' : '?v=' + MAPD.v);
+  const tileSrc = (m, lv, x, y) => `${MAPD.dir || 'map'}/${m.t || m.id}/${lv}/${x}_${y}.webp` + (location.protocol === 'file:' ? '' : '?v=' + MAPD.v);
   function tileSet(m) {
     if (!m.ts) {
       m.ts = new Set();
@@ -4222,7 +4256,7 @@
     return m.ts;
   }
   function mapTile(m, lv, x, y, load) {
-    const k = m.id + '/' + lv + '/' + x + '_' + y;
+    const k = (m.t || m.id) + '/' + lv + '/' + x + '_' + y; // t: the map that has the same pictures
     let t = MV.tiles.get(k);
     if (!t && load) {
       t = { img: new Image(), ok: false, use: 0, top: lv === m.lv };
@@ -4248,13 +4282,13 @@
     return '<div class="mapv" id="mapv">' +
       `<canvas class="map-cv" tabindex="0" aria-label="${esc(m.name)}: map with ${n} item${n === 1 ? '' : 's'}. Drag to move, pinch or scroll to zoom."></canvas>` +
       '<div class="map-top">' +
-      `<button type="button" class="map-pick" data-mpick aria-label="Choose a map">${ICON.map}<span>${esc(m === OW ? 'Sinnoh' : m.name)}</span>${ICON.down}</button>` +
+      `<button type="button" class="map-pick" data-mpick aria-label="Choose a map">${ICON.map}<span>${esc(m === OW ? REGION : m.name)}</span>${ICON.down}</button>` +
       `<div class="map-q">${searchBox('map-q', 'Find an item', MV.q)}</div></div>` +
       '<button type="button" class="map-hits" id="map-hits" hidden></button>' +
       '<div class="map-zoom"><button type="button" data-mz="in" aria-label="Zoom in">' + ICON.add + '</button>' +
       '<button type="button" data-mz="out" aria-label="Zoom out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 13H5v-2h14v2z"/></svg></button>' +
       '<button type="button" data-mz="fit" aria-label="Show the whole map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15H3v4a2 2 0 0 0 2 2h4v-2H5v-4zM5 5h4V3H5a2 2 0 0 0-2 2v4h2V5zm14-2h-4v2h4v4h2V5a2 2 0 0 0-2-2zm0 16h-4v2h4a2 2 0 0 0 2-2v-4h-2v4z"/></svg></button></div>' +
-      `<button type="button" class="map-legend" data-mlegend><i class="lg-ball"></i>Item ball<i class="lg-hid"></i>Hidden${PT ? '' : '<i class="lg-gift"></i>Gift<i class="lg-event"></i>Event'}</button>` +
+      `<button type="button" class="map-legend" data-mlegend><i class="lg-ball"></i>Item ball<i class="lg-hid"></i>Hidden${PT ? '' : '<i class="lg-gift"></i>Gift<i class="lg-event"></i>Event' + (GEN5 ? '<i class="lg-sell"></i>Sale' : '')}</button>` +
       '</div>';
   }
 
@@ -4460,8 +4494,9 @@
     if (e.h) ctx.setLineDash([4.4, 3]);
     ctx.stroke();
     ctx.setLineDash([]);
-    const c = ICONS.i[itemKey(e.name)];
-    if (c != null && atl) ctx.drawImage(atl, (c % ICONS.n) * 32, Math.floor(c / ICONS.n) * 32, 32, 32, x - 12, y - 12, 24, 24);
+    const ik = iconKey(e.name);
+    const at = atl.find(a => a[0].i[ik] != null), c = at && at[0].i[ik], n = at && at[0].n;
+    if (at && at[1].complete && at[1].naturalWidth) ctx.drawImage(at[1], (c % n) * 32, Math.floor(c / n) * 32, 32, 32, x - 12, y - 12, 24, 24);
     else {
       ctx.fillStyle = '#5d6470'; ctx.font = '700 15px Roboto, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText('?', x, y + 1);
@@ -4486,6 +4521,7 @@
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
     m.lsort.forEach((lb, i) => {
       const r = m.lrank[i];
+      if (MAPS.some(t => t.v && t.name === lb[2] && !sideOk(t.v))) return;
       if (small && r === 2) return;
       let x = sx(lb[0]);
       const y = sy(lb[1]);
@@ -4585,8 +4621,9 @@
     if (hit && hit.mark) { MV.sel = hit.mark; mapDirty(); spotSheet(hit.mark); return; }
     if (hit && hit.door) {
       const d = hit.door;
-      if (Array.isArray(d[2])) { doorSheet(d); return; }
-      go(`#/map/${MAPS[d[2]].id}` + (d.length > 3 ? `/@${d[3]},${d[4]}` : ''));
+      const to = doorTo(d);
+      if (to.length > 1) { doorSheet(d); return; }
+      go(`#/map/${MAPS[to[0]].id}` + (d.length > 3 ? `/@${d[3]},${d[4]}` : ''));
       return;
     }
     if (hit && hit.label) { go('#/loc/' + hit.label[3]); return; }
@@ -4597,24 +4634,26 @@
   }
   // A door leads to one map, or to several (a lake at low water, a cave that grows): [x, z, [maps]].
   function doorName(d) {
-    if (!Array.isArray(d[2])) return MAPS[d[2]] === OW ? 'Sinnoh map' : MAPS[d[2]].name;
-    const ns = d[2].map(i => MAPS[i] === OW ? 'Sinnoh' : MAPS[i].name.split(' · ')[0]);
+    const to = doorTo(d);
+    if (to.length === 1) return MAPS[to[0]] === OW ? REGION + ' map' : MAPS[to[0]].name;
+    const ns = to.map(i => MAPS[i] === OW ? REGION : MAPS[i].name.split(' · ')[0]);
     return ns.every(n => n === ns[0]) ? ns[0] : ns.filter((n, i) => ns.indexOf(n) === i).join(' / ');
   }
   // The short label of a door on map m: from outside, the place it leads into ("Hotel Grand Lake");
   // within one place, the part of it ("B1F (underground lake)")
   function doorLabel(m, d) {
-    if (Array.isArray(d[2]) || MAPS[d[2]] === OW) return doorName(d);
-    const t = MAPS[d[2]].name.split(' · '), here = m.name.split(' · ')[0];
+    const to = doorTo(d);
+    if (to.length > 1 || MAPS[to[0]] === OW) return doorName(d);
+    const t = MAPS[to[0]].name.split(' · '), here = m.name.split(' · ')[0];
     return t.length > 1 && t[0] === here ? t.slice(1).join(' · ') : t[0];
   }
   function doorSheet(d) {
-    const rows = d[2].map(i => {
+    const rows = doorTo(d).map(i => {
       const t = MAPS[i], n = mapMarks(t).length;
-      return `<button type="button" class="map-row" data-door="${i}"><span>${esc(t === OW ? 'Sinnoh (towns, routes, lakes)' : t.name)}</span><small>${n} item${n === 1 ? '' : 's'}</small></button>`;
+      return `<button type="button" class="map-row" data-door="${i}"><span>${esc(t === OW ? OW_LONG : t.name)}</span><small>${n} item${n === 1 ? '' : 's'}</small></button>`;
     }).join('');
-    const name = doorName(d), versions = d[2].some(i => MAPS[i].name === name);
-    const why = versions ? 'This place changes during the game. Pick the one to open.' : 'This entrance leads to more than one map. Pick the one to open.';
+    const name = doorName(d), versions = !GEN5 && d[2].some(i => MAPS[i].name === name);
+    const why = doorTo(d).some(i => MAPS[i].v) ? 'Black City is in Black, the White Forest is in White.' : versions ? 'This place changes during the game. Pick the one to open.' : 'This entrance leads to more than one map. Pick the one to open.';
     openSheet(() => `<h3>${esc(name)}</h3><div class="sheet-info"><p>${why}</p><div class="map-list">${rows}</div></div>` +
       '<div class="actions"><button type="button" class="btn primary" data-act="close">Close</button></div>',
     ev => {
@@ -4659,7 +4698,7 @@
     hits.forEach(e => { if (!by.has(e.m)) by.set(e.m, []); by.get(e.m).push(e); });
     const hitItem = e => e.items.map(x => x[0]).find(n => norm(tmName(n)).indexOf(q) >= 0);
     const rows = [...by.entries()].map(([m, list]) =>
-      `<div class="si-h">${esc(m === OW ? 'Sinnoh' : m.name)}</div><ul class="si-list map-res">` + list.map(e =>
+      `<div class="si-h">${esc(m === OW ? REGION : m.name)}</div><ul class="si-list map-res">` + list.map(e =>
         `<li><button type="button" class="linkbtn" data-go="${markHref(e)}">${itIcon(hitItem(e), 24)}<span>${esc(tmName(hitItem(e)))}</span></button> ` +
         `<small class="muted">${esc([e.m === OW ? markWhere(e) : '', e.room, e.kind ? MK_NAME[e.kind] : ''].filter(Boolean).join(' · '))}</small></li>`).join('') + '</ul>').join('');
     openSheet(() => `<h3>“${esc(MV.q)}” on the map</h3><div class="sheet-info">${rows}</div>` +
@@ -4672,13 +4711,13 @@
     const order = {};
     LOCS.forEach((l, i) => { order[l.id] = i; });
     const rank = m => m === OW ? -1 : Math.min(...m.places.map(p => order[p] != null ? order[p] : 999).concat([999]));
-    const list = MAPS.slice().sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+    const list = mapsNow().sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
     let lastP = null, h = '';
     list.forEach(m => {
       const p = m === OW ? null : m.places[0] || '';
       if (p !== lastP) { h += (lastP !== null ? '</div>' : '') + `<div class="si-h">${esc(m === OW ? 'Overworld' : LOC[p] ? LOC[p].name : 'Other')}</div><div class="map-list">`; lastP = p; }
       const n = mapMarks(m).length;
-      h += `<button type="button" class="map-row${m === MV.m ? ' on' : ''}" data-go="#/map/${m.id}"><span>${esc(m === OW ? 'Sinnoh (towns, routes, lakes)' : m.name)}</span><small>${n} item${n === 1 ? '' : 's'}</small></button>`;
+      h += `<button type="button" class="map-row${m === MV.m ? ' on' : ''}" data-go="#/map/${m.id}"><span>${esc(m === OW ? OW_LONG : m.name)}</span><small>${n} item${n === 1 ? '' : 's'}</small></button>`;
     });
     h += '</div>';
     openSheet(() => `<h3>Maps</h3><div class="sheet-info">${h}</div>` +
@@ -4688,22 +4727,23 @@
     if (on && on.scrollIntoView) on.scrollIntoView({ block: 'center' });
   }
   function mapLegend() {
-    const n = allMarks().length;
-    let h = `<h3>About the map</h3><div class="sheet-info"><p>${n} spots: every item ball and hidden item of ${PT ? 'Pokémon Platinum' : 'Renegade Platinum, and the items people give you or sell you'}, on the maps of the game seen from above. ` +
+    const n = allMarks().length, BW = GAME === 'bw';
+    let h = `<h3>About the map</h3><div class="sheet-info"><p>${n} spots: every item ball and hidden item of ${PT ? 'Pokémon Platinum' : (BW ? 'Pokémon Black and White' : 'Renegade Platinum') + ', and the items people give you or sell you'}, on the maps of the game seen from above. ` +
       'Drag to move, pinch, scroll or double-tap to zoom. Tap an item to see what it is.</p>' +
       '<ul class="si-list map-leg"><li><i class="lg-ball"></i>Item ball: a Poké Ball on the ground</li>' +
-      '<li><i class="lg-hid"></i>Hidden item: find it with the Dowsing MCHN, or press A on the spot</li>' +
+      `<li><i class="lg-hid"></i>Hidden item: find it with the ${BW ? 'Dowsing Machine' : 'Dowsing MCHN'}, or press A on the spot</li>` +
       (PT ? '' : '<li><i class="lg-gift"></i>Gift: someone here gives it to you</li>' +
         '<li><i class="lg-event"></i>Story event: you get it in a scene, or by checking something here</li>' +
-        '<li><i class="lg-battle"></i>Type Master: beat them for their Plate</li>' +
+        (BW ? '' : '<li><i class="lg-battle"></i>Type Master: beat them for their Plate</li>') +
         '<li><i class="lg-sell"></i>Someone here sells it</li>') +
       '<li><i class="lg-door"></i>Entrance: tap it to open the map inside</li></ul>' +
-      (PT ? '' : '<p>All spots come from the files of Renegade Platinum itself. Items inside a house are marked at its door. Some people and events only appear later in the story.</p>');
+      (PT ? '' : `<p>All spots come from the files of ${BW ? 'Black and White themselves' : 'Renegade Platinum itself'}. Items inside a house are marked at its door. Some people and events only appear later in the story.${BW ? ' The harbor of Castelia City and Skyarrow Bridge have no picture, because the game only shows them from the side.' : ''}</p>`);
     if (CAN_SAVE_MAP) {
       h += `<p>The website keeps the map pictures you have looked at for offline use. To keep all of them:</p>` +
         `<button type="button" class="btn small" data-msave>${ICON.download}Save all map pictures (${(MAPD.bytes / 1048576).toFixed(1)} MB)</button>`;
     }
-    h += `<p class="muted">Map pictures${PT ? ' and spots' : ''}: drawn from the pret/pokeplatinum decompilation.</p></div>`;
+    h += (BW ? '<p class="muted">Map pictures: drawn from the 3D maps in the game files.</p></div>'
+      : `<p class="muted">Map pictures${PT ? ' and spots' : ''}: drawn from the pret/pokeplatinum decompilation.</p></div>`);
     openSheet(() => h + '<div class="actions"><button type="button" class="btn primary" data-act="close">Close</button></div>',
       ev => {
         const b = ev.target.closest('[data-msave]');
@@ -4717,6 +4757,7 @@
     const urls = [];
     MAPS.forEach(m => tileSet(m).forEach(k => { const a = k.split('/'), xy = a[1].split('_'); urls.push(tileSrc(m, +a[0], +xy[0], +xy[1])); }));
     btn.disabled = true;
+    urls.splice(0, urls.length, ...uniq(urls)); // rooms that look the same share pictures
     let i = 0, done = 0, failed = 0;
     try {
       const c = await caches.open('rpdexmap-' + MAPD.v);
@@ -4740,14 +4781,21 @@
     if (one) h += `<div class="si-name si-item">${itIcon(e.name, 32)}<span>${esc(tmName(e.name))}${e.q > 1 ? ' ×' + e.q : ''}</span></div>`;
     h += `<p class="si-spot">${esc((!e.room ? where : e.room.indexOf(where) >= 0 ? e.room : e.room + ', ' + where) + (e.m !== OW && l && e.m.name.indexOf(l.name) < 0 ? ' (' + l.name + ')' : ''))}</p>`;
     const it = one ? 'it' : 'these items', at = e.room ? 'Someone inside' : 'Someone here';
-    if (e.kind === MK_GIFT) h += `<p class="si-rp">${at} ${one ? 'gives you this item' : 'gives you one or more of these items'}.</p>`;
-    else if (e.kind === MK_SELL) h += `<p class="si-rp">${at} sells ${it}.</p>`;
+    if (e.ex.t) h += `<p class="si-rp">${esc(e.ex.t)}</p>`;
+    const seen = /^seen(\d+)$/.exec(e.ex.g || '');
+    if (seen) h += `<p class="si-rp">Professor Juniper gives you this TM once you have seen ${seen[1]} Pokémon.</p>`;
+    else if (e.ex.g === 'forest') h += '<p class="si-rp">Each person who lives in the White Forest leaves one of these items. The list shows the item of every person who can live there.</p>';
+    else if (e.ex.g === 'mart') h += '<p class="si-rp">Every Poké Mart sells these. You can buy more once you have more Badges.</p>';
+    else if (e.ex.g === 'market') h += '<p class="si-rp">The Black Market. What it sells depends on who lives in Black City.</p>';
+    else if (e.ex.g === 'bp') h += '<p class="si-rp">You trade Battle Points from the Battle Subway for these.</p>';
+    else if (e.kind === MK_GIFT) h += `<p class="si-rp">${at} ${one ? 'gives you this item' : 'gives you one or more of these items'}.</p>`;
+    else if (e.kind === MK_SELL) h += `<p class="si-rp">${at} sells ${it}${one && itemPrice(e, e.items[0]) ? ' for ' + itemPrice(e, e.items[0]) : ''}.</p>`;
     else if (e.kind === MK_BATTLE) h += `<p class="si-rp">Beat the Type Master ${e.room ? 'inside' : 'here'} to get this Plate.</p>`;
     else if (e.kind === MK_EVENT) h += `<p class="si-rp">You get ${it} in a scene of the story ${e.room ? 'inside' : 'here'}, or by checking something ${e.room ? 'there' : 'on this spot'}.</p>`;
     else if (!one) h += '<p class="si-rp">You get one of these items here.</p>';
     if (e.was) h += `<p class="si-rp">In Platinum: ${esc(tmName(e.was))}.</p>`;
     if (one) h += itemInfo(e.name, true);
-    else h += `<div class="hl-items">${e.items.map(x => `<button type="button" class="hl-item" data-item="${esc(x[0])}">${itIcon(x[0], 24)}<span>${esc(tmName(x[0]))}${x[1] > 1 ? ' ×' + x[1] : ''}</span></button>`).join('')}</div>`;
+    else h += `<div class="hl-items">${e.items.map(x => `<button type="button" class="hl-item" data-item="${esc(x[0])}">${itIcon(x[0], 24)}<span>${esc(tmName(x[0]))}${x[1] > 1 ? ' ×' + x[1] : ''}</span>${itemPrice(e, x) ? `<b>${itemPrice(e, x)}</b>` : ''}</button>`).join('')}</div>`;
     h += '</div><div class="actions">' + (l ? `<a class="btn" href="#/loc/${e.p}">${esc(l.name)}</a>` : '') +
       '<button type="button" class="btn primary" data-act="close">Close</button></div>';
     openSheet(() => h, ev => {
