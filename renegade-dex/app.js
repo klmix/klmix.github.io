@@ -605,10 +605,27 @@
     if (key === topKey) return;
     topKey = key;
     $('#brand').innerHTML = `<img src="img/icon-192.png" alt=""><span>${esc(APP_TITLE)}</span>`;
+    $('#brand').setAttribute('aria-label', APP_TITLE);
     $('#ctl').innerHTML =
       `<label class="gsel"><span>Game</span><select id="gsel">${GAMES.order.map(g => `<option value="${g}"${g === GAME ? ' selected' : ''}>${esc(GAMES[g].name)}</option>`).join('')}</select></label>` +
       `<button type="button" class="runchip${NUZ ? ' nuz' : ''}" data-runs="1" title="Teams and Nuzlockes">${NUZ ? ICON.skull : ICON.ball}<span><small>${RUN_KIND[RUN.kind]}</small>${esc(RUN.name)}</span></button>` +
       `<button type="button" class="icon-btn" data-theme="1" title="${dark ? 'Light theme' : 'Dark theme'}" aria-label="${dark ? 'Light theme' : 'Dark theme'}">${dark ? ICON.sun : ICON.moon}</button>`;
+    fitTop();
+  }
+  // The top bar has to fit in one line. When it does not, it makes room step by step: first the brand shows only
+  // its icon, then the game picker drops its label, then the tabs show only their icons.
+  const TOP_FIT = ['t1', 't2', 't3'];
+  function fitTop() {
+    if (!WIDE) return;
+    const top = $('#top'), tabs = $('#tabs'), ctl = $('#ctl');
+    const over = () => tabs.lastElementChild && tabs.lastElementChild.getBoundingClientRect().right > ctl.getBoundingClientRect().left - 8;
+    TOP_FIT.forEach(c => top.classList.remove(c));
+    for (let i = 0; i < TOP_FIT.length && over(); i++) top.classList.add(TOP_FIT[i]);
+    const icons = top.classList.contains('t3');
+    tabs.querySelectorAll('a').forEach(a => {
+      const w = a.querySelector('.tw');
+      if (icons && w) a.title = w.textContent; else a.removeAttribute('title');
+    });
   }
   function barText(t, sub) { return esc(t) + (sub ? `<span class="sub">${esc(sub)}</span>` : ''); }
 
@@ -5084,7 +5101,7 @@
     let baseW = window.innerWidth, maxH = window.innerHeight;
     window.addEventListener('resize', () => {
       if (wideNow() !== WIDE) setWide(!WIDE);
-      if (WIDE) return;
+      if (WIDE) { fitTop(); return; }
       const w = window.innerWidth, h = window.innerHeight;
       if (w !== baseW) { baseW = w; maxH = h; }
       if (h > maxH) maxH = h;

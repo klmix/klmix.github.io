@@ -1111,6 +1111,16 @@ body.web #tabs .tw { display: inline; }
 .runchip span { font-weight: 700; font-size: 13px; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .runchip small { display: block; font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .6px; opacity: .8; }
 body.web #top .icon-btn { color: #fff; width: 40px; height: 40px; }
+/* a narrow window: the top bar makes room in steps (fitTop in app.js) */
+body.web #top.t1 #brand { margin-right: 12px; }
+body.web #top.t1 #brand span { display: none; }
+body.web #top.t1 #brand img { margin-right: 0; }
+body.web #top.t2 .gsel { padding-left: 8px; }
+body.web #top.t2 .gsel > span { display: none; }
+body.web #top.t2 .runchip { max-width: 150px; }
+body.web #top.t3 #tabs a { padding: 0 13px; }
+body.web #top.t3 #tabs a svg { margin: 0; }
+body.web #top.t3 #tabs .tw { display: none; }
 body.web #top .icon-btn:hover { background: rgba(255, 255, 255, .16); }
 
 /* list header and page header */
