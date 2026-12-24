@@ -1,6 +1,8 @@
-/* Renegade Platinum Dex: offline Pokédex for Pokémon Renegade Platinum v1.3.0 and Pokémon Platinum.
-   Plain JavaScript, no dependencies. Data comes from data.js (window.RPDEX, Renegade Platinum) or
-   data_pt.js (window.PTDEX, Pokémon Platinum); index.html loads the one for the chosen game.
+/* Renegade Platinum Dex: offline Pokédex for Pokémon Renegade Platinum v1.3.0, Pokémon Platinum,
+   Pokémon Black / White and Blaze Black / Volt White.
+   Plain JavaScript, no dependencies. Data comes from data.js (window.RPDEX, Renegade Platinum),
+   data_pt.js (window.PTDEX, Pokémon Platinum), data_bw.js (window.BWDEX, Black / White) or
+   data_bbvw.js (window.BBVWDEX, Blaze Black / Volt White); index.html loads the one for the chosen game.
    The battle calculator engine is calc.js (window.RPCalc). */
 (function () {
   'use strict';
@@ -10,12 +12,26 @@
   const GAME = GAMES[window.RPDEX_GAME] && window[GAMES[window.RPDEX_GAME].global] ? window.RPDEX_GAME : 'rp';
   const GI = GAMES[GAME];
   const PT = GAME === 'pt';
+  const RP = GAME === 'rp';
   const D = window[GI.global];
   const CALC = window.RPCalc;
   if (!D || !CALC) { document.body.textContent = 'The Pokédex data could not be loaded.'; return; }
   const GAME_NAME = GI.name;
   const APP_TITLE = GI.app;
   const ANDROID = !!window.RPAndroid;
+  // Generation 5 (Black / White and Blaze Black / Volt White): versions, seasons, their own sprites
+  const GEN5 = D.gen === 5;
+  // A ROM hack and the game it changes (Renegade Platinum: Platinum). The original games have no base.
+  const BASE = GI.base && GAMES[GI.base] ? GAMES[GI.base] : null;
+  const BASE_NAME = BASE ? BASE.name : '';
+  const BASE_SHORT = BASE ? BASE.short : '';
+  const HACK_TAG = GI.tag || GI.badge || '';
+  // The two versions of a Gen 5 game: [['b', 'Black'], ['w', 'White']]
+  const VERSIONS = D.versions || [];
+  const VER_LABEL = {};
+  VERSIONS.forEach(v => { VER_LABEL[v[0]] = v[1]; });
+  const DATA_LINE = RP ? `Renegade Platinum v${D.version} data` : `${GAME_NAME} data`;
+  const APP_VERSION = '2.5';
 
   // ---------------------------------------------------------------- helpers
   const $ = (s, r) => (r || document).querySelector(s);
@@ -48,16 +64,23 @@
   const savedSettings = store.get('settings', {}) || {};
   const settings = Object.assign({ ver: 'complete', theme: 'auto', starter: '', hero: '', game: 'rp', chg: 'btn' }, savedSettings);
   settings.game = GAME;
-  // Starter and player character are remembered per game (rp: starter/hero, pt: ptStarter/ptHero, ...)
+  // Starter, player character and version (Gen 5: Black or White) are remembered per game
+  // (rp: starter/hero, pt: ptStarter/ptHero, bw: bwStarter/bwHero/bwSide, ...)
   if (GAME !== 'rp') { settings.starter = savedSettings[GAME + 'Starter'] || ''; settings.hero = savedSettings[GAME + 'Hero'] || ''; }
+  settings.side = VER_LABEL[savedSettings[GAME + 'Side']] ? savedSettings[GAME + 'Side'] : '';
   const saveSettings = () => {
     const o = Object.assign({}, store.get('settings', {}) || {}, settings);
     if (GAME !== 'rp') {
       o[GAME + 'Starter'] = settings.starter; o[GAME + 'Hero'] = settings.hero;
       o.starter = savedSettings.starter || ''; o.hero = savedSettings.hero || '';
     }
+    o[GAME + 'Side'] = settings.side;
+    delete o.side;
     store.set('settings', o);
   };
+  // Gen 5: the version the player has ('' while not picked: both versions are shown)
+  const sideOk = v => !v || !settings.side || v === settings.side;
+  const verTag = v => (v && VER_LABEL[v] ? `<span class="tag tag-v v-${v}">${esc(VER_LABEL[v])}</span>` : '');
   const caught = new Set(store.get(gk('caught'), []).filter(n => typeof n === 'number'));
   const saveCaught = () => store.set(gk('caught'), Array.from(caught));
 
@@ -149,6 +172,33 @@
     'Heatproof': { m: { fire: 0.5 }, text: 'takes half damage from Fire moves' },
     'Wonder Guard': { wg: true, text: 'only super-effective moves can hit it' }
   };
+  // From Gen 5 on, these also make the Pokémon immune
+  if (GEN5) {
+    Object.assign(AB_FX, {
+      'Lightning Rod': { m: { electric: 0 }, text: 'immune to Electric moves' },
+      'Storm Drain': { m: { water: 0 }, text: 'immune to Water moves' },
+      'Sap Sipper': { m: { grass: 0 }, text: 'immune to Grass moves' }
+    });
+  }
+
+  // Gen 5 wild encounters: the method [name, icon in img/enc5, what it is], in the order the pages list them
+  const METHOD5 = {
+    grass: ['Grass', 'grass', ''], dark: ['Dark grass', 'dark_grass', 'tall grass, double battles'],
+    shake: ['Rustling grass', 'rustling_grass', 'grass that shakes'], cave: ['Cave', 'cave', ''],
+    dust: ['Dust clouds', 'dust_cloud', 'clouds of dust in the cave'], sand: ['Sand', 'deep_sand', ''],
+    walk: ['Walking', 'tower', ''], shadow: ['Flying shadows', 'bridge_shadow', 'the shadows on the bridge'],
+    surf: ['Surfing', 'surfing', ''], surf2: ['Rippling water', 'rippling_surfing', 'surf into the ripples'],
+    fish: ['Fishing', 'fishing', 'Super Rod'], fish2: ['Fishing in ripples', 'rippling_fishing', 'Super Rod, where the water ripples']
+  };
+  const METHOD5_ORDER = Object.keys(METHOD5);
+  const enc5Icon = m => `<img class="px enc5" src="img/enc5/${(METHOD5[m] || METHOD5.grass)[1]}.png" alt="">`;
+  // Seasons change every month: January is spring, February summer, March autumn, April winter, May spring again
+  const SEASONS = ['sp', 'su', 'au', 'wi'];
+  const SEASON = { sp: 'Spring', su: 'Summer', au: 'Autumn', wi: 'Winter' };
+  const SEASON_EMOJI = { sp: '🌸', su: '☀️', au: '🍂', wi: '❄️' };
+  const SEASON_MONTHS = { sp: 'January, May, September', su: 'February, June, October', au: 'March, July, November', wi: 'April, August, December' };
+  const nowSeason = () => SEASONS[new Date().getMonth() % 4];
+  const seasonText = z => (z && z.length < 4 ? z.map(s => SEASON[s]).join(', ') : '');
 
   const WALK = ['morning', 'day', 'night'];
   const RODS = ['old', 'good', 'super'];
@@ -193,6 +243,10 @@
     423: ['west', 'east'],
     493: TYPES.filter(t => t !== 'fairy')
   };
+  if (GEN5) {
+    COSMETIC[585] = COSMETIC[586] = ['spring', 'summer', 'autumn', 'winter'];
+    COSMETIC[649] = ['douse', 'shock', 'burn', 'chill'];
+  }
   const cosmeticName = (id, k) => id === 201 ? (k === 'exclamation' ? '!' : k === 'question' ? '?' : k.toUpperCase()) : cap(k);
 
   // Evolutions
@@ -212,20 +266,26 @@
     };
     const mons = [];
     l.areas.forEach((a, ai) => {
-      a.t.forEach(t => t.s.forEach(sl => {
-        const e = get(sl[0]);
-        let ar = null;
-        e.areas.forEach(x => { if (x.ai === ai) ar = x; });
-        if (!ar) { ar = { a: a, ai: ai, r: {}, lv: {} }; e.areas.push(ar); }
-        ar.r[t.m] = (ar.r[t.m] || 0) + sl[1];
-        if (sl.length > 3) {   // Platinum slots carry their own levels
-          const k = WALK.indexOf(t.m) >= 0 ? 'walk' : t.m, o = ar.lv[k];
-          ar.lv[k] = o ? [Math.min(o[0], sl[2]), Math.max(o[1], sl[3])] : [sl[2], sl[3]];
-        }
-        if (mons.indexOf(sl[0]) < 0) mons.push(sl[0]);
-      }));
+      a.t.forEach(t => {
+        // Gen 5: a table of the other version is left out once the player picked theirs.
+        // Rates are kept apart by method, version and seasons ("grass|b|sp,su").
+        if (GEN5 && !sideOk(t.v)) return;
+        const key = GEN5 ? [t.m, t.v || '', (t.z || []).join(',')].join('|') : t.m;
+        t.s.forEach(sl => {
+          const e = get(sl[0]);
+          let ar = null;
+          e.areas.forEach(x => { if (x.ai === ai) ar = x; });
+          if (!ar) { ar = { a: a, ai: ai, r: {}, lv: {} }; e.areas.push(ar); }
+          ar.r[key] = (ar.r[key] || 0) + sl[1];
+          if (sl.length > 3) {   // Platinum and Gen 5 slots carry their own levels
+            const k = GEN5 ? key : WALK.indexOf(t.m) >= 0 ? 'walk' : t.m, o = ar.lv[k];
+            ar.lv[k] = o ? [Math.min(o[0], sl[2]), Math.max(o[1], sl[3])] : [sl[2], sl[3]];
+          }
+          if (mons.indexOf(sl[0]) < 0) mons.push(sl[0]);
+        });
+      });
     });
-    (l.specials || []).forEach(s => s.mons.forEach(pid => {
+    (l.specials || []).forEach(s => (GEN5 && !sideOk(s.v) ? [] : s.mons).forEach(pid => {
       get(pid).sp.push(s);
       if (mons.indexOf(pid) < 0) mons.push(pid);
     }));
@@ -237,6 +297,7 @@
   (() => {
     const byKey = {};
     LOCS.forEach(l => (l.specials || []).forEach(s => {
+      if (GEN5 && !sideOk(s.v)) return;
       const k = s.kind + '|' + s.mons.join(',') + '|' + (s.notes || []).join('|');
       if (!byKey[k]) { byKey[k] = { s: s, locs: [] }; SPECIALS.push(byKey[k]); }
       byKey[k].locs.push(l);
@@ -272,9 +333,10 @@
   function look(p, fi, ver) {
     const f = p.forms ? p.forms[fi || 0] : null;
     const c = (ver || settings.ver) === 'classic';
-    const o = { types: p.types, abilities: p.abilities, stats: p.stats, levelup: p.levelup, form: f };
+    const o = { types: p.types, abilities: p.abilities, stats: p.stats, levelup: p.levelup, form: f, ha: p.ha || '' };
     if (f) {
       o.types = f.types || o.types; o.abilities = f.abilities || o.abilities;
+      if (f.abilities) o.ha = f.ha || '';
       o.stats = f.stats || o.stats; o.levelup = f.levelup || o.levelup;
       if (c) {
         if (f.classicTypes) o.types = f.classicTypes;
@@ -291,8 +353,19 @@
   }
   const hasClassic = p => !!(p.classic || (p.forms && p.forms.some(f => f.classicStats || f.classicAbilities || f.classicTypes)));
 
-  const spr = (id, key) => `img/pokemon/${pad3(id)}${key ? '-' + key : ''}.png`;
+  // Sprites: Platinum's for the Gen 4 games, Black and White's for the Gen 5 games
+  const SPR_DIR = GEN5 ? 'img/pokemon5/' : 'img/pokemon/';
+  const TRAINER_DIR = GEN5 ? 'img/trainer5/' : 'img/trainer/';
+  const spr = (id, key) => `${SPR_DIR}${pad3(id)}${key ? '-' + key : ''}.png`;
   const formSprite = (p, f) => (!f || (p.id === 479 && f.key === 'normal')) ? spr(p.id) : spr(p.id, f.key);
+  // A wild slot's form ([species, %, lo, hi, form]): its own form, or a look such as Shellos's East Sea
+  const slotKey = sl => {
+    const p = mon(sl[0]), fi = sl[4] || 0;
+    if (!fi) return '';
+    if (p.forms && p.forms[fi]) return p.forms[fi].key;
+    return COSMETIC[p.id] && COSMETIC[p.id][fi] ? COSMETIC[p.id][fi] : '';
+  };
+  const slotImg = sl => { const k = slotKey(sl); return k ? spr(sl[0], k) : spr(sl[0]); };
   const typePill = (t, sm) => `<span class="type t-${t}${sm ? ' sm' : ''}">${t}</span>`;
   const monLink = id => `<a href="#/dex/${id}">${esc(mon(id).name)}</a>`;
   const locLink = l => `<a href="#/loc/${l.id}">${esc(l.name)}</a>`;
@@ -500,7 +573,7 @@
   function startPage(t) {
     if (t === 'team') return `<div class="runs-page team-side">${boxSection()}</div>` + renderRuns();
     if (t === 'more') return `<div class="wnarrow"><div class="card"><div class="prose">${ABOUT}</div></div>` +
-      `<div class="version">${PT ? 'Pokémon Platinum data' : `Renegade Platinum v${esc(D.version)} data`} · app version 2.4</div></div>`;
+      `<div class="version">${esc(DATA_LINE)} · app version ${APP_VERSION}</div></div>`;
     const tip = (k, txt) => `<span class="kt"><kbd>${k}</kbd>${txt}</span>`;
     let h = '<div class="ph">';
     if (t === 'dex') {
@@ -558,18 +631,18 @@
   }
   function barInfo(r) {
     let t = APP_TITLE, sub = '', actions = '';
-    const ver = PT ? '' : ` · ${isClassic() ? 'Classic' : 'Complete'} version`;
+    const ver = RP ? ` · ${isClassic() ? 'Classic' : 'Complete'} version` : settings.side ? ` · ${VER_LABEL[settings.side]}` : '';
     if (r.root === 'dex') sub = `${MON.length} Pokémon · ${caught.size} caught` + ver;
     else if (r.root === 'loc') { t = 'Places'; sub = NUZ ? `${RUN.name} · ${Object.keys(RUN.enc).length} encounters` : GAME_NAME + ' · in story order'; }
     else if (r.root === 'boss') { t = 'Trainers'; sub = trF.seg === 'all' ? `${TRAINERS.length} battles · ${GAME_NAME}` : `${BOSSES.length} boss battles` + ver; }
     else if (r.root === 'team') { t = NUZ ? 'Nuzlocke' : 'Your team'; sub = `${RUN.name} · ${team.length} of 6`; }
     else if (r.page === 'runs') { t = 'Runs'; sub = `${runs.length} run${runs.length === 1 ? '' : 's'} · ${GAMES.order.length} games`; }
     else if (r.page === 'backup') { t = 'Backup'; sub = 'Move your runs to another device'; }
-    else if (r.root === 'calc') { t = 'Battle calculator'; sub = GAME_NAME + ' · Gen 4 damage rules'; }
+    else if (r.root === 'calc') { t = 'Battle calculator'; sub = GAME_NAME + (GEN5 ? ' · Gen 5 damage rules' : ' · Gen 4 damage rules'); }
     else if (r.root === 'more') { t = 'More'; sub = GAME_NAME; }
     else if (r.page === 'mon') {
       const p = mon(r.id);
-      t = p.name; sub = '#' + pad3(p.id) + (PT ? ' · Platinum' : '');
+      t = p.name; sub = '#' + pad3(p.id) + (BASE ? '' : ' · ' + GI.short);
       actions = (r.id > 1 ? `<button type="button" class="icon-btn" data-go="#/dex/${r.id - 1}" aria-label="Previous Pokémon">${ICON.prev}</button>` : '') +
         (r.id < MON.length ? `<button type="button" class="icon-btn" data-go="#/dex/${r.id + 1}" aria-label="Next Pokémon">${ICON.chev}</button>` : '');
     } else if (r.page === 'loc') { const l = LOC[r.id]; t = l.name; sub = LOC_KIND[l.kind].one; }
@@ -623,15 +696,24 @@
 
   // ---------------------------------------------------------------- Pokédex list
   const dexF = Object.assign({ types: [], src: 'all', caught: 'all', sort: 'num', chg: 'all' }, store.get(gk('dexf'), {}));
-  if (PT) dexF.chg = 'all';
+  if (!BASE) dexF.chg = 'all';
   dexF.types = (dexF.types || []).filter(t => TYPES.indexOf(t) >= 0);
   if (!Array.isArray(dexF.types)) dexF.types = [];
   let dexQ = '', dexRows = null, dexCount = MON.length;
   const SRC_LABEL = { wild: 'Found in the wild', event: 'Gifts & events', evo: 'Evolution only' };
   const SORT_LABEL = { name: 'Sorted by name', loc: 'Sorted by where found first' };
-  const CHG_LABEL = { any: 'Changed in RP', type: 'Type changed', stats: 'Stats changed', ab: 'Abilities changed', evo: 'Evolution changed', moves: 'Learns new moves' };
+  const CHG_LABEL = { any: 'Changed in ' + HACK_TAG, type: 'Type changed', stats: 'Stats changed', ab: 'Abilities changed', evo: 'Evolution changed', moves: 'Learns new moves' };
 
+  // Gen 5 rate keys of FIND: "method|version|seasons"
+  const key5 = k => { const x = k.split('|'); return { m: x[0], v: x[1] || '', z: x[2] ? x[2].split(',') : null }; };
+  const rank5 = m => { const i = METHOD5_ORDER.indexOf(m); return i < 0 ? 99 : i; };
   function methodLabel(areas) {
+    if (GEN5) {
+      const ms = {};
+      areas.forEach(x => Object.keys(x.r).forEach(k => { ms[key5(k).m] = 1; }));
+      const m = METHOD5_ORDER.filter(k => ms[k])[0];
+      return m ? METHOD5[m][0] : 'Wild';
+    }
     const r = {};
     areas.forEach(x => Object.keys(x.r).forEach(m => { r[m] = (r[m] || 0) + x.r[m]; }));
     const per = WALK.filter(m => r[m]);
@@ -763,7 +845,7 @@
       `<div class="typegrid">${TYPES.map(t => `<button type="button" class="t-${t}${dexF.types.indexOf(t) >= 0 ? ' on' : ''}" data-type="${t}">${t}</button>`).join('')}</div>` +
       `<h3>How to get it</h3><div class="opts">${opt('src', 'all', 'All')}${opt('src', 'wild', 'In the wild')}${opt('src', 'event', 'Gifts & events')}${opt('src', 'evo', 'Evolution only')}</div>` +
       `<h3>Caught</h3><div class="opts">${opt('caught', 'all', 'All')}${opt('caught', 'yes', 'Caught')}${opt('caught', 'no', 'Not caught yet')}</div>` +
-      (PT ? '' : `<h3>Changed in Renegade Platinum</h3><div class="opts">${opt('chg', 'all', 'All')}${opt('chg', 'any', 'Any change')}${opt('chg', 'type', 'Type')}${opt('chg', 'stats', 'Base stats')}${opt('chg', 'ab', 'Abilities')}${opt('chg', 'evo', 'Evolution')}${opt('chg', 'moves', 'New moves')}</div>`) +
+      (!BASE ? '' : `<h3>Changed in ${esc(GAME_NAME)}</h3><div class="opts">${opt('chg', 'all', 'All')}${opt('chg', 'any', 'Any change')}${opt('chg', 'type', 'Type')}${opt('chg', 'stats', 'Base stats')}${opt('chg', 'ab', 'Abilities')}${opt('chg', 'evo', 'Evolution')}${opt('chg', 'moves', 'New moves')}</div>`) +
       `<h3>Sort by</h3><div class="opts">${opt('sort', 'num', 'Number')}${opt('sort', 'name', 'Name')}${opt('sort', 'loc', 'Where found first')}</div>` +
       `<div class="actions"><button type="button" class="btn" data-act="reset">Reset</button><button type="button" class="btn primary" data-act="done">Show ${dexCount} Pokémon</button></div>`,
       ev => {
@@ -873,7 +955,7 @@
       s.mons.map(id => (tileCtx && s.kind !== 'trade' && s.kind !== 'breed')
         ? `<button type="button" data-enc="${id}" data-lv="${spLv(s)}" class="sp-mon enc-sp${RUN.enc[tileCtx.l.id] && RUN.enc[tileCtx.l.id].p === id ? ' mine' : ''}" title="${esc(mon(id).name)}"><img class="px" loading="lazy" src="${spr(id)}" alt="${esc(mon(id).name)}"></button>`
         : `<a href="#/dex/${id}" class="sp-mon${caught.has(id) ? ' got' : ''}" title="${esc(mon(id).name)}"><img class="px" loading="lazy" src="${spr(id)}" alt="${esc(mon(id).name)}"></a>`).join('') +
-      `</div><div class="sp-title">${esc(specialTitle(s))} <span class="badge ${k.cls}">${k.label}</span></div>` +
+      `</div><div class="sp-title">${esc(specialTitle(s))} <span class="badge ${k.cls}">${k.label}</span>${s.v && !settings.side ? verTag(s.v) : ''}</div>` +
       (sub.length ? `<div class="sp-sub">${sub.join(' · ')}</div>` : '') + trade +
       (notes.length ? `<details><summary>${s.kind === 'trade' ? 'Trade details' : 'How to get it'}</summary><ul>${notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul></details>` : '') +
       '</div>';
@@ -898,9 +980,16 @@
   const BSETS = D.bossSets || [];     // [pokémon, level, item, nature, ability, flags, moves, note, form]
   const BOSS = {};
   BOSSES.forEach(b => { BOSS[b.id] = b; });
-  const STARTERS = [['turtwig', 387, 'Turtwig'], ['chimchar', 390, 'Chimchar'], ['piplup', 393, 'Piplup']];
-  const HEROES = [['lucas', 'Lucas'], ['dawn', 'Dawn']];
-  const BOSS_CATS = [['all', 'All'], ['gym', 'Gym Leaders'], ['rival', 'Rivals'], ['galactic', 'Team Galactic'],
+  // The starters of each generation, grass, fire, water (games.js: gen)
+  const STARTERS_GEN = { 4: [['turtwig', 387, 'Turtwig'], ['chimchar', 390, 'Chimchar'], ['piplup', 393, 'Piplup']],
+    5: [['snivy', 495, 'Snivy'], ['tepig', 498, 'Tepig'], ['oshawott', 501, 'Oshawott']] };
+  const startersOf = g => STARTERS_GEN[(GAMES[g] || {}).gen === 5 ? 5 : 4];
+  const STARTERS = GEN5 && D.starters ? D.starters.map(x => [x[0], x[1], cap(x[0])]) : startersOf(GAME);
+  // Gen 4: Dawn's or Lucas's team depends on who you play as. Gen 5: no such battle, but the version matters.
+  const HEROES = GEN5 ? [] : [['lucas', 'Lucas'], ['dawn', 'Dawn']];
+  // The legendary on the box of each version
+  const VER_MASCOT = { b: 643, w: 644 };
+  const BOSS_CATS = [['all', 'All'], ['gym', 'Gym Leaders'], ['rival', 'Rivals'], ['galactic', 'Team Galactic'], ['plasma', 'Team Plasma'],
     ['league', 'League'], ['partner', 'Partners'], ['master', 'Type Masters'], ['other', 'Others']];
   const STAT_SHORT = ['HP', 'Atk', 'Def', 'SpA', 'SpD', 'Spe'];
   // nature -> [raised stat, lowered stat], indexes into STAT_SHORT
@@ -935,13 +1024,15 @@
     if (!s.mv.length) { s.mv = defaultMoves(p, s.fi, s.lv); s.guess = true; }
     return s;
   }
-  // The teams that match the player's starter and character (all of them while those are not set)
+  // The teams that match the player's starter, character and version (all of them while those are not set)
   function bossVariants(b) {
-    const hasS = b.v.some(v => v.s), hasW = b.v.some(v => v.w);
+    const hasS = b.v.some(v => v.s), hasW = b.v.some(v => v.w), hasV = b.v.some(v => v.ver);
     const list = b.v.filter(v => (!hasS || !settings.starter || v.s === settings.starter) &&
-      (!hasW || !settings.hero || v.w === opponentOf(settings.hero)));
-    return { list: list, hasS: hasS, hasW: hasW, needS: hasS && !settings.starter, needW: hasW && !settings.hero };
+      (!hasW || !settings.hero || v.w === opponentOf(settings.hero)) && (!hasV || !settings.side || v.ver === settings.side));
+    return { list: list, hasS: hasS, hasW: hasW, hasV: hasV, needS: hasS && !settings.starter, needW: hasW && !settings.hero, needV: hasV && !settings.side };
   }
+  // A boss whose trainer depends on the team (Striaton Gym: Chili, Cress or Cilan): the one of the player's game
+  const bossOne = b => { const l = / \/ /.test(b.name) ? bossVariants(b).list : []; return l.length === 1 && l[0].spr ? l[0].spr : ''; };
   function bossMons(b) {
     const seen = {}, out = [];
     bossVariants(b).list.forEach(v => v.m.forEach(i => {
@@ -956,17 +1047,26 @@
     return hi ? lvText([lo, hi]) : '';
   }
   const facesAssistant = b => b.v.some(v => v.w);
-  const bossName = b => (facesAssistant(b) && settings.hero ? cap(opponentOf(settings.hero)) : b.name);
-  const bossFull = b => (facesAssistant(b) && settings.hero ? 'PKMN Trainer ' + cap(opponentOf(settings.hero)) : b.full);
-  const bossImg = b => `img/trainer/${facesAssistant(b) && settings.hero ? opponentOf(settings.hero) : b.spr}.png`;
+  const bossName = b => (facesAssistant(b) && settings.hero ? cap(opponentOf(settings.hero)) : bossOne(b) ? cap(bossOne(b)) : b.name);
+  const bossFull = b => (facesAssistant(b) && settings.hero ? 'PKMN Trainer ' + cap(opponentOf(settings.hero))
+    : bossOne(b) ? b.full.split(' ')[0] + ' ' + cap(bossOne(b)) : b.full);
+  const bossImg = b => `${TRAINER_DIR}${facesAssistant(b) && settings.hero ? opponentOf(settings.hero) : bossOne(b) || b.spr}.png`;
   const bossTag = b => (b.cat === 'master' ? typePill(b.type, true) : `<span class="tag tag-${b.cat}">${esc(b.tag)}</span>`);
-  const bossSub = b => [b.cat === 'master' ? b.full : '', b.place + (b.round ? ' · ' + b.round : ''), bossLv(b)].filter(Boolean).join(' · ');
+  // Double, triple and rotation battles against one trainer (from the trainer data)
+  const TR_OF_SET = {};
+  (D.trainers || []).forEach(t => { if (t.b) TR_OF_SET[t.b + '|' + t.s.join(',')] = t; });
+  const battleKind = t => (t ? (t.d ? 'Double battle' : t.bt || '') : '');
+  const variantKind = (b, v) => battleKind(TR_OF_SET[b.id + '|' + v.m.join(',')]);
+  const bossKind = b => { const k = uniq(bossVariants(b).list.map(v => variantKind(b, v))); return k.length === 1 && !BOSS_MATE[b.id] ? k[0] : ''; };
+  const bossSub = b => [b.cat === 'master' ? b.full : '', b.place + (b.round ? ' · ' + b.round : ''), bossLv(b), bossKind(b)].filter(Boolean).join(' · ');
   const miniImgs = (list, cls) => list.map(s => `<img class="px${cls && cls(s) ? ' match' : ''}" loading="lazy" src="${s.img}" alt="">`).join('');
 
   // Gym Leaders and the League stand out in the lists: their type's color and badge
   const GYM_TYPE = { roark: 'rock', gardenia: 'grass', fantina: 'ghost', maylene: 'fighting', wake: 'water', byron: 'steel', candice: 'ice', volkner: 'electric',
-    aaron: 'bug', bertha: 'ground', flint: 'fire', lucian: 'psychic' };
-  const bossType = b => b.type || GYM_TYPE[String(b.name).toLowerCase().replace(/^crasher /, '')] || '';
+    aaron: 'bug', bertha: 'ground', flint: 'fire', lucian: 'psychic',
+    chili: 'fire', cress: 'water', cilan: 'grass', lenora: 'normal', burgh: 'bug', elesa: 'electric', clay: 'ground', skyla: 'flying',
+    brycen: 'ice', drayden: 'dragon', iris: 'dragon', 'drayden / iris': 'dragon', shauntal: 'ghost', marshal: 'fighting', grimsley: 'dark', caitlin: 'psychic' };
+  const bossType = b => b.type || GYM_TYPE[bossOne(b) || String(b.name).toLowerCase().replace(/^crasher /, '')] || '';
   const isMajor = b => (b.cat === 'gym' || b.cat === 'league') && !BOSS_MATE[b.id];
   function bossRow(b, hits) {
     const mate = BOSS_MATE[b.id] && BOSS_MATE[b.id].b;
@@ -990,8 +1090,13 @@
 
   // Starter and player character pickers (Bosses list, boss pages)
   let setupOpen = false;
-  function gamePickers(showS, showW) {
+  function gamePickers(showS, showW, showV) {
     let h = '';
+    if (showV && VERSIONS.length) {
+      h += '<div class="setup-row"><div class="lbl">Your version</div><div class="picks">' +
+        VERSIONS.map(x => `<button type="button" class="pick${settings.side === x[0] ? ' on' : ''}" data-side="${x[0]}"><img class="px" src="${spr(VER_MASCOT[x[0]])}" alt=""><span>${esc(x[1])}</span></button>`).join('') +
+        '</div></div>';
+    }
     if (showS) {
       h += '<div class="setup-row"><div class="lbl">Your starter</div><div class="picks">' +
         STARTERS.map(x => `<button type="button" class="pick${settings.starter === x[0] ? ' on' : ''}" data-starter="${x[0]}"><img class="px" src="${spr(x[1])}" alt=""><span>${x[2]}</span></button>`).join('') +
@@ -1005,19 +1110,33 @@
     return h;
   }
   function setupCard() {
-    if (settings.starter && settings.hero && !setupOpen) {
+    const needW = HEROES.length > 0, needV = VERSIONS.length > 0;
+    if (settings.starter && (settings.hero || !needW) && (settings.side || !needV) && !setupOpen) {
       const st = starterOf(settings.starter);
       return `<div class="card setup mini"><img class="px" src="${spr(st[1])}" alt="">` +
-        `<div class="t">${esc(st[2])} · playing as ${esc(cap(settings.hero))}<small>Rival teams match your game</small></div>` +
+        `<div class="t">${esc(st[2])}${needW ? ' · playing as ' + esc(cap(settings.hero)) : ''}${needV ? ' · ' + esc(VER_LABEL[settings.side]) : ''}` +
+        `<small>${GEN5 ? 'Teams match your game' : 'Rival teams match your game'}</small></div>` +
         '<button type="button" class="btn small" data-setup="open">Change</button></div>';
     }
-    return `<div class="card setup">${gamePickers(true, true)}` +
-      '<div class="help">Barry’s team depends on your starter. Dawn’s or Lucas’s team depends on your starter and on who you play as.</div>' +
+    return `<div class="card setup">${gamePickers(true, needW, needV)}` +
+      (GEN5 ? '<div class="help">Cheren’s and Bianca’s teams and the first Gym Leader depend on your starter. The last Gym Leader and N’s last team depend on your version, and so do some wild Pokémon. Picking your version hides what the other version has.</div>'
+        : '<div class="help">Barry’s team depends on your starter. Dawn’s or Lucas’s team depends on your starter and on who you play as.</div>') +
       (setupOpen ? '<div class="setup-done"><button type="button" class="btn small" data-setup="close">Done</button></div>' : '') + '</div>';
   }
+  // Gen 5: the version decides which wild Pokémon, events and battles are shown, so the page loads again
+  function setSide(v) {
+    v = VER_LABEL[v] ? v : '';
+    if (v === settings.side) { if (setupOpen) { setupOpen = false; if ($('#boss-setup')) $('#boss-setup').innerHTML = setupCard(); } return; }
+    settings.side = v;
+    saveSettings();
+    store.set('flash', v ? `Showing ${VER_LABEL[v]}: what only the other version has is hidden` : 'Showing both versions');
+    leaving = true;
+    try { location.reload(); } catch (e) { /* ignore */ }
+  }
   function pickGame(ev) {
-    const s = ev.target.closest('[data-starter]'), w = ev.target.closest('[data-hero]');
-    if (!s && !w) return false;
+    const s = ev.target.closest('[data-starter]'), w = ev.target.closest('[data-hero]'), v = ev.target.closest('[data-side]');
+    if (!s && !w && !v) return false;
+    if (v) { setSide(v.getAttribute('data-side')); return true; }
     if (s) settings.starter = s.getAttribute('data-starter');
     if (w) settings.hero = w.getAttribute('data-hero');
     saveSettings();
@@ -1080,7 +1199,7 @@
     $('#boss-list').innerHTML = html;
     $('#boss-count').textContent = `${n} battle${n === 1 ? '' : 's'}` + (q ? '' : ', in story order');
     $('#boss-empty').hidden = n > 0;
-    $('#boss-setup').hidden = ['all', 'rival', 'partner'].indexOf(bossF.cat) < 0;
+    $('#boss-setup').hidden = (GEN5 ? ['all', 'rival', 'gym', 'plasma'] : ['all', 'rival', 'partner']).indexOf(bossF.cat) < 0;
     $('[data-clear="boss-q"]').hidden = !bossF.q;
   }
   function onBossRootClick(ev) {
@@ -1107,7 +1226,8 @@
   }
 
   // ---- every trainer
-  const TRAINERS = (D.trainers || []).filter(t => !(PT && t.b && PARTNER_IDS[t.b]));
+  // Gen 5: a trainer of the other version is left out once the player picked theirs (Black City, Opelucid Gym)
+  const TRAINERS = (D.trainers || []).filter(t => !(PT && t.b && PARTNER_IDS[t.b]) && (!GEN5 || sideOk(t.v)));
   const TR = {};
   TRAINERS.forEach((t, i) => { t.idx = i; TR[t.id] = t; });
   // Double battles against two trainers at once (from the game's battle scripts). They are shown as one battle.
@@ -1182,7 +1302,7 @@
     if (a.b && b.b && BOSS[a.b] && BOSS[b.b]) { BOSS_MATE[a.b] = { b: BOSS[b.b], first: true }; BOSS_MATE[b.b] = { b: BOSS[a.b], first: false }; }
   });
   const pairOf = t => { const m = TR_MATE[t.id]; return m ? (m.first ? [t, m.t] : [m.t, t]) : [t]; };
-  const shortName = n => n.replace(/^(PKMN Trainer|Leader|Elite Four|Commander|Champion|Galactic Boss) /, '');
+  const shortName = n => n.replace(/^(PKMN Trainer|Leader|Elite Four|Commander|Champion|Galactic Boss|Team Plasma) /, '');
   const pairName = ts => (ts.length > 1 && ts[0].n === ts[1].n ? ts[0].n + ' × 2' : ts.map((x, i) => (i ? shortName(x.n) : x.n)).join(' & '));
   const trPlace = t => { const l = LOC[t.loc]; return (l ? l.name : t.loc) + (t.a ? ' · ' + t.a : ''); };
   // A boss's battle in the trainer list matches the player's starter and character
@@ -1222,7 +1342,21 @@
     'Black Belt': 'blackbelt', 'Gentleman': 'gentleman', 'Guitarist': 'guitarist', 'Scientist': 'scientist' };
   // Regular trainers: their class sprite from the game (trainer_sprites.js); bosses have their own
   const TRS = window.TRSPR || null;
+  // Gen 5 trainer classes -> img/trainer5/c/<file>.png (classes without a sprite get the person icon)
+  const TR5_CLASS = { 'Ace Trainer': 'ace_trainer', 'Artist': 'artist', 'Backpacker': 'backpacker', 'Baker': 'baker', 'Battle Girl': 'battle_girl',
+    'Biker': 'biker', 'Black Belt': 'black_belt', 'Clerk': 'clerk', 'Cyclist': 'cycling', 'Dancer': 'dancer', 'Doctor': 'doctor', 'Fisherman': 'fisherman',
+    'Gentleman': 'gentleman', 'Harlequin': 'harlequin', 'Hiker': 'hiker', 'Hooligans': 'hooligans', 'Janitor': 'janitor', 'Lady': 'lady', 'Lass': 'lass',
+    'Maid': 'maid', 'Motorcyclist': 'motorcyclist', 'Musician': 'musician', 'Nurse': 'nurse', 'Nursery Aide': 'nursery_aide', 'Parasol Lady': 'parasol_lady',
+    'Pilot': 'pilot', 'PKMN Breeder': 'pkmn_breeder', 'PKMN Ranger': 'pkmn_ranger', 'Team Plasma': 'plasma_grunt', 'Plasma Grunt': 'plasma_grunt',
+    'Pokéfan': 'pokefan', 'Policeman': 'policeman', 'Preschooler': 'preschooler', 'Psychic': 'psychic', 'Rich Boy': 'rich_boy', 'Roughneck': 'roughneck',
+    'School Kid': 'school_kid', 'Scientist': 'scientist', 'Socialite': 'socialite', 'Swimmer': 'swimmer', 'Twins': 'twins', 'Veteran': 'veteran',
+    'Waiter': 'waiter', 'Waitress': 'waitress', 'Worker': 'worker', 'Youngster': 'youngster' };
+  const TR5_KEYS = Object.keys(TR5_CLASS).sort((a, b) => b.length - a.length);
   const trSprite = t => {
+    if (GEN5) {
+      const k = TR5_KEYS.filter(c => t.n.indexOf(c + ' ') === 0)[0];
+      return k ? `img/trainer5/c/${TR5_CLASS[k]}.png` : null;
+    }
     const i = TRS && TRS[GAME] ? TRS[GAME][t.id] : null;
     if (i != null && TRS.cls[i]) return `img/trainer/c/${TRS.cls[i]}.png`;
     const k = Object.keys(TR_SPRITE).filter(c => t.n.indexOf(c + ' ') === 0)[0];
@@ -1245,6 +1379,8 @@
   function trTags(t) {
     let h = '';
     if (t.d) h += '<span class="tag tag-dbl">Double</span>';
+    else if (t.bt) h += `<span class="tag tag-dbl">${esc(t.bt.replace(/ battle$/, ''))}</span>`;
+    if (t.v && !settings.side) h += verTag(t.v);
     return h;
   }
   function trRow(g, hits, withPlace) {
@@ -1319,7 +1455,7 @@
     } else {
       h += '<div class="bh-top">' + (img ? `<img class="tr px" src="${img}" alt="">` : `<span class="tr-ic">${ICON.person}</span>`) +
         `<div class="bh-mid"><div class="bh-name">${esc(pairName(ts))}</div><div class="bh-full">${esc(trLv(t))} · ${all.length} Pokémon</div>` +
-        `<div class="bh-tags">${t.r ? `<span class="tag tag-ver">${esc(t.r)}</span>` : ''}${t.d ? '<span class="tag tag-dbl">Double battle</span>' : ''}</div></div></div>`;
+        `<div class="bh-tags">${t.r ? `<span class="tag tag-ver">${esc(t.r)}</span>` : ''}${battleKind(t) ? `<span class="tag tag-dbl">${esc(battleKind(t))}</span>` : ''}${t.v ? verTag(t.v) : ''}</div></div></div>`;
     }
     h += `<div class="bh-where">${ICON.map}<span>${l ? `<a href="#/loc/${l.id}">${esc(l.name)}</a>` : esc(t.loc)}${t.a ? ' · ' + esc(t.a) : ''}</span></div>`;
     const notes = [];
@@ -1351,7 +1487,7 @@
         xs.map((s, j) => setCard(s, ts.length === 1 && j === 0 && xs.length > 1, k0 + j, ts.length > 1 ? { name: owners[n], n: n } : null)).join('') + '</div>';
       k0 += xs.length;
     });
-    if (!PT && ts.some(x => trMons(x).some(s => !s.full))) h += '<div class="mini-note">Drayano’s documentation lists only the species and levels of most regular trainers. Held items, abilities and natures are unknown, so the stats show the range from the worst to the best nature.</div>';
+    if (RP && ts.some(x => trMons(x).some(s => !s.full))) h += '<div class="mini-note">Drayano’s documentation lists only the species and levels of most regular trainers. Held items, abilities and natures are unknown, so the stats show the range from the worst to the best nature.</div>';
     return h;
   }
   // Trainers on a place page
@@ -1392,7 +1528,7 @@
       `<div><span class="k">Ability</span><span class="v">${s.ab ? `<button type="button" class="ab-link" data-ability="${esc(s.ab)}">${esc(s.ab)}</button>` : '<span class="muted">Not listed</span>'}` +
       `${s.fl & 1 ? ' <span class="tag tag-ver">Complete only</span>' : ''}</span></div>` +
       `<div><span class="k">Nature</span><span class="v">${s.nat ? esc(s.nat) + (nat ? ` <small class="muted">+${STAT_SHORT[nat[0]]} −${STAT_SHORT[nat[1]]}</small>` : '') : '<span class="muted">Not set</span>'}</span></div>` +
-      (PT ? `<div><span class="k">IVs</span><span class="v">${s.iv} <small class="muted">in every stat</small></span></div>` : '') +
+      (!RP ? `<div><span class="k">IVs</span><span class="v">${s.iv} <small class="muted">in every stat</small></span></div>` : '') +
       '</div>';
     h += `<div class="ms-moves">${s.mv.map(mi => moveChip(mi, { two: true })).join('')}</div>`;
     h += setStats(s, lk);
@@ -1456,12 +1592,14 @@
     if (many) h += `<div class="ov-note">Numbers show how many of their ${sets.length} Pokémon.</div>`;
     return h + '</div></div>';
   }
-  function variantRow(v, sel) {
+  function variantRow(v, sel, b) {
     const label = [];
     if (v.s && sel.needS) label.push(`you picked ${starterOf(v.s)[2]}`);
     if (v.w && sel.needW) label.push(`you play as ${cap(opponentOf(v.w))}`);
-    return `<button type="button" class="variant"${v.s ? ` data-starter="${v.s}"` : ''}${v.w ? ` data-hero="${opponentOf(v.w)}"` : ''}>` +
-      `<span class="vl">${esc(cap('If ' + label.join(' and ')))}</span><span class="minis">${miniImgs(v.m.map(bset))}</span></button>`;
+    if (v.ver && sel.needV) label.push(`you play ${VER_LABEL[v.ver]}`);
+    const extra = [v.spr && / \/ /.test(b.name) ? cap(v.spr) : '', variantKind(b, v)].filter(Boolean).join(' · ');
+    return `<button type="button" class="variant"${v.s ? ` data-starter="${v.s}"` : ''}${v.w ? ` data-hero="${opponentOf(v.w)}"` : ''}${v.ver && sel.needV ? ` data-side="${v.ver}"` : ''}>` +
+      `<span class="vl">${esc(cap('If ' + label.join(' and ')))}${extra ? `<small> · ${esc(extra)}</small>` : ''}</span><span class="minis">${miniImgs(v.m.map(bset))}</span></button>`;
   }
   function renderBoss(b, e) {
     const sel = bossVariants(b);
@@ -1476,19 +1614,20 @@
         `<div class="bh-tags">${bossTag(b)}<span class="tag tag-dbl">Double battle</span>${b.sec === 'post' ? '<span class="tag tag-post">Postgame</span>' : ''}</div>`
       : '<div class="bh-top">' + `<img class="tr px" src="${bossImg(b)}" alt="">` +
       `<div class="bh-mid"><div class="bh-name">${esc(bossName(b))}</div><div class="bh-full">${esc(bossFull(b))}</div>` +
-      `<div class="bh-tags">${bossTag(b)}${BOSS_MATE[b.id] ? '<span class="tag tag-dbl">Double battle</span>' : ''}${b.sec === 'post' ? '<span class="tag tag-post">Postgame</span>' : ''}</div></div></div>`) +
+      `<div class="bh-tags">${bossTag(b)}${BOSS_MATE[b.id] ? '<span class="tag tag-dbl">Double battle</span>' : bossKind(b) ? `<span class="tag tag-dbl">${esc(bossKind(b))}</span>` : ''}${b.sec === 'post' ? '<span class="tag tag-post">Postgame</span>' : ''}</div></div></div>`) +
       `<div class="bh-where">${ICON.map}<span>${where}</span></div>` +
       (b.note.length ? `<ul class="bh-notes">${b.note.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : '') + '</div>';
-    if (sel.hasS || sel.hasW) {
-      const need = sel.needS || sel.needW;
-      const ask = sel.needS && sel.needW ? 'Pick your starter and who you play as to see the right team.'
-        : sel.needS ? 'Pick your starter to see the right team.' : 'Pick who you play as to see the right team.';
-      h += `<div class="card setup${need ? ' need' : ''}">${need ? `<div class="setup-ask">${ask}</div>` : ''}${gamePickers(sel.hasS, sel.hasW)}</div>`;
+    if (sel.hasS || sel.hasW || sel.hasV) {
+      const need = sel.needS || sel.needW || sel.needV;
+      const what = [sel.needS ? 'your starter' : '', sel.needW ? 'who you play as' : '', sel.needV ? 'your version' : ''].filter(Boolean);
+      const ask = `Pick ${what.join(' and ')} to see the right team.`;
+      h += `<div class="card setup${need ? ' need' : ''}">${need ? `<div class="setup-ask">${ask}</div>` : ''}${gamePickers(sel.hasS, sel.hasW, sel.hasV)}</div>`;
     }
-    if (sel.needS || sel.needW) {
-      const rank = v => (v.s ? STARTERS.map(x => x[0]).indexOf(v.s) * 2 : 0) + (v.w && opponentOf(v.w) === 'dawn' ? 1 : 0);
+    if (sel.needS || sel.needW || sel.needV) {
+      const rank = v => (v.s ? STARTERS.map(x => x[0]).indexOf(v.s) * 4 : 0) + (v.w && opponentOf(v.w) === 'dawn' ? 1 : 0) +
+        (v.ver ? VERSIONS.map(x => x[0]).indexOf(v.ver) * 2 : 0);
       const list = sel.list.slice().sort((a, b) => rank(a) - rank(b));
-      return h + `<div class="group-h">${list.length} possible teams</div><div class="card">${list.map(v => variantRow(v, sel)).join('')}</div>`;
+      return h + `<div class="group-h">${list.length} possible teams</div><div class="card">${list.map(v => variantRow(v, sel, b)).join('')}</div>`;
     }
     let tv = sel.list[0];
     if (b.rand) {
@@ -1532,21 +1671,26 @@
   Object.keys(D.items || {}).forEach(n => { ITEM_BY_KEY[itemKey(n)] = n; });
   const itemLink = n => `<button type="button" class="ab-link" data-item="${esc(n)}">${esc(n)}</button>`;
   // Item icons (img/item_icons.png, 32x32 cells) and the items wild Pokémon hold in this game
+  // Gen 5 items have their own atlas (img/item_icons5.png); their Black / White names map to the Platinum icon
   const ICONS = window.ITEMICON || { n: 32, i: {} };
+  const ICONS5 = window.ITEMICON5 || { n: 8, i: {}, alias: {} };
   function itIcon(n, s) {
-    const c = ICONS.i[itemKey(n)];
+    let k = itemKey(n), A = ICONS, img = '';
+    if (ICONS.i[k] == null && ICONS5.alias && ICONS5.alias[k]) k = ICONS5.alias[k];
+    if (ICONS.i[k] == null && ICONS5.i[k] != null) { A = ICONS5; img = 'background-image:url(img/item_icons5.png);'; }
+    const c = A.i[k];
     if (c == null) return '';
     s = s || 24;
-    return `<span class="iic" aria-hidden="true" style="width:${s}px;height:${s}px;background-size:${ICONS.n * s}px auto;` +
-      `background-position:-${(c % ICONS.n) * s}px -${Math.floor(c / ICONS.n) * s}px"></span>`;
+    return `<span class="iic" aria-hidden="true" style="${img}width:${s}px;height:${s}px;background-size:${A.n * s}px auto;` +
+      `background-position:-${(c % A.n) * s}px -${Math.floor(c / A.n) * s}px"></span>`;
   }
-  const HELD = ((window.HELD || {})[PT ? 'pt' : 'rp']) || {};
+  const HELD = D.held || ((window.HELD || {})[PT ? 'pt' : 'rp']) || {};
   const heldChips = id => (HELD[id] || []).map(x => `<button type="button" class="hl-item" data-item="${esc(x[0])}">${itIcon(x[0], 24)}<span>${esc(x[0])}</span><b>${x[1]}%</b></button>`).join('');
   // The Pokémon of a place that may hold an item: wild slots, then legendaries and static encounters
   function locHeld(l) {
     const ids = [];
     const add = id => { if (HELD[id] && ids.indexOf(id) < 0) ids.push(id); };
-    l.areas.forEach(a => a.t.forEach(t => t.s.forEach(s => add(s[0]))));
+    l.areas.forEach(a => a.t.forEach(t => { if (!GEN5 || sideOk(t.v)) t.s.forEach(s => add(s[0])); }));
     (l.specials || []).forEach(s => { if (s.kind === 'legendary' || s.kind === 'static') s.mons.forEach(add); });
     return ids;
   }
@@ -1555,7 +1699,8 @@
       ids.map(id => `<div class="hl-row"><a class="hl-mon" href="#/dex/${id}"><img class="px" loading="lazy" src="${spr(id)}" alt=""><span>${esc(mon(id).name)}</span></a>` +
         `<div class="hl-items">${heldChips(id)}</div></div>`).join('') +
       `</div><div class="mini-note">Wild Pokémon sometimes hold an item: catch them, or take it with Thief or Covet. Tap an item to see what it does.` +
-      (PT ? '' : ' Renegade Platinum gives wild Pokémon the items they hold in Ultra Sun and Ultra Moon (Drayano’s Pokémon Changes).') + '</div></div>';
+      (RP ? ' Renegade Platinum gives wild Pokémon the items they hold in Ultra Sun and Ultra Moon (Drayano’s Pokémon Changes).'
+        : GAME === 'bbvw' ? ' Blaze Black and Volt White change some of the items wild Pokémon hold (Drayano’s Pokémon Changes).' : '') + '</div></div>';
   }
   // "Ability · Item · Nature" with the ability and the item tappable
   const subLinks = (ab, item, rest) => [ab ? `<button type="button" class="ab-link" data-ability="${esc(ab)}">${esc(ab)}</button>` : '',
@@ -1595,7 +1740,7 @@
     return h;
   }
   function itemSheet(n) {
-    const fx = (window.ITEMFX || {})[itemKey(n)] || null, name = fx ? fx[0] : n;
+    const fx = (window.ITEMFX || {})[itemKey(n)] || null, name = fx && !GEN5 ? fx[0] : n;
     const h = `<h3>Item</h3><div class="sheet-info"><div class="si-name si-item">${itIcon(name, 32)}<span>${esc(tmName(name))}</span></div>` + itemInfo(n, false);
     openSheet(() => h + '</div><div class="actions"><button type="button" class="btn primary" data-act="close">Close</button></div>',
       ev => { if (ev.target.closest('[data-act], a')) closeSheet(); });
@@ -1671,7 +1816,9 @@
       created: +r.created || Date.now(), used: +r.used || +r.created || Date.now(),
       team: arr(r.team).slice(0, 6), box: arr(r.box).slice(0, 1000), dead: arr(r.dead).slice(0, 1000),
       enc: r.enc && typeof r.enc === 'object' && !Array.isArray(r.enc) ? r.enc : {},
-      opts: Object.assign({ ask: true, dupes: true }, r.opts && typeof r.opts === 'object' ? r.opts : {})
+      opts: Object.assign({ ask: true, dupes: true }, r.opts && typeof r.opts === 'object' ? r.opts : {}),
+      // a Nuzlocke started from another game: its starter joins the team when its game opens
+      pend: typeof r.pend === 'string' ? r.pend.slice(0, 20) : ''
     };
   }
   const runs = (() => { const a = store.get('runs', null); return Array.isArray(a) ? a : []; })().map(looseRun).filter(Boolean);
@@ -1695,6 +1842,11 @@
       if (x && x.p >= 1 && x.p <= MON.length && ENC_OUT[x.s]) e[k] = { p: x.p, s: x.s, uid: typeof x.uid === 'string' ? x.uid : '', lv: x.lv | 0 };
     });
     RUN.enc = e;
+    if (RUN.pend) {
+      const st = STARTERS.filter(x => x[0] === RUN.pend)[0];
+      if (st && RUN.team.length < 6 && MON[st[1] - 1]) { const m = newMon(st[1], 5); m.met = 'starter'; m.metLv = 5; RUN.team.push(m); }
+      RUN.pend = '';
+    }
   }
   const NUZ = RUN.kind === 'nuz';
   const team = RUN.team;
@@ -2064,13 +2216,20 @@
       '<div class="fld"><span class="fl">Game</span>' + seg2('game', rs.game, GAMES.order.map(g => [g, GAMES[g].name])) + '</div>' +
       '<div class="fld"><span class="fl">Kind of run</span>' + seg2('kind', rs.kind, [['team', 'Team'], ['nuz', 'Nuzlocke']]) +
       `<span class="fn">${rs.kind === 'nuz' ? 'Log the first Pokémon you meet on each route from the Places tab. Fainted Pokémon go to the graveyard.' : 'A plain team for the battle calculator, without Nuzlocke rules.'}</span></div>` +
-      (rs.kind === 'nuz' ? '<div class="fld"><span class="fl">Starter</span>' + seg2('starter', rs.starter, STARTERS.map(x => [x[0], x[2]]).concat([['', 'Later']])) + '</div>' +
+      (rs.kind === 'nuz' ? '<div class="fld"><span class="fl">Starter</span>' + seg2('starter', rs.starter, startersOf(rs.game).map(x => [x[0], x[2]]).concat([['', 'Later']])) + '</div>' +
         toggleRow('ask', rs.ask, 'Ask for details when logging an encounter', 'Level, ability, nature and IVs. Off: one tap logs it as caught.') +
         toggleRow('dupes', rs.dupes, 'Mark dupes', 'Shows which Pokémon on a route are in an evolution family you already have.') : '') +
       '</div><div class="actions"><button type="button" class="btn" data-act="no">Cancel</button><button type="button" class="btn primary" data-act="yes">Create &amp; play</button></div>';
     openSheet(render, ev => {
       const s = ev.target.closest('[data-rs] button');
-      if (s) { rs.name = $('#rs-name').value; rs[s.parentNode.getAttribute('data-rs')] = s.getAttribute('data-v'); refreshSheet(); return; }
+      if (s) {
+        rs.name = $('#rs-name').value;
+        const k = s.parentNode.getAttribute('data-rs'), was = rs.game;
+        rs[k] = s.getAttribute('data-v');
+        // Another game: the starter of the same type in that game
+        if (k === 'game' && rs.starter) { const i = startersOf(was).map(x => x[0]).indexOf(rs.starter); rs.starter = i >= 0 ? startersOf(rs.game)[i][0] : ''; }
+        refreshSheet(); return;
+      }
       const tg = ev.target.closest('[data-tgl]');
       if (tg) { const k = tg.getAttribute('data-tgl'); rs[k] = !rs[k]; tg.classList.toggle('on', rs[k]); return; }
       const a = ev.target.closest('[data-act]');
@@ -2079,7 +2238,15 @@
       const name = ($('#rs-name').value.trim() || $('#rs-name').getAttribute('placeholder')).slice(0, 40);
       const r = newRun(rs.game, rs.kind, name);
       r.opts = { ask: rs.ask, dupes: rs.dupes };
+      // The run's starter is also the game's starter on the Trainers page (rival teams)
       if (rs.kind === 'nuz' && rs.starter) {
+        const o = store.get('settings', {}) || {};
+        o[rs.game === 'rp' ? 'starter' : rs.game + 'Starter'] = rs.starter;
+        store.set('settings', o);
+        if (rs.game === GAME) settings.starter = rs.starter;
+      }
+      if (rs.kind === 'nuz' && rs.starter && rs.game !== GAME) r.pend = rs.starter;
+      else if (rs.kind === 'nuz' && rs.starter) {
         const st = starterOf(rs.starter), m = newMon(st[1], 5);
         m.met = 'starter'; m.metLv = 5;
         r.team.push(m);
@@ -2580,7 +2747,7 @@
   function itemSelect(cur) {
     const known = [];
     let h = `<select data-f="item"><option value=""${cur ? '' : ' selected'}>None</option>`;
-    CALC.BATTLE_ITEMS.forEach(g => {
+    (GEN5 ? CALC.BATTLE_ITEMS5 : CALC.BATTLE_ITEMS).forEach(g => {
       h += `<optgroup label="${esc(g[0])}">` + g[1].map(n => { known.push(n); return `<option${n === cur ? ' selected' : ''}>${esc(n)}</option>`; }).join('') + '</optgroup>';
     });
     if (cur && known.indexOf(cur) < 0) h += `<option selected>${esc(cur)}</option>`;
@@ -2610,7 +2777,7 @@
     const g = editTarget(r);
     if (!g) return '<div class="empty">This Pokémon is no longer there.</div>';
     const m = g.mon, p = mon(m.id), lk = look(p, m.fi);
-    const abil = uniq(lk.abilities.concat(m.ab ? [m.ab] : []));
+    const abil = uniq(lk.abilities.concat(GEN5 && lk.ha ? [lk.ha] : [], m.ab ? [m.ab] : []));
     let h = `<div class="card ed-head"><a href="#/dex/${p.id}"><img class="px" src="${monImg(m)}" alt=""></a><div class="ed-mid">` +
       `<div class="ed-name">${esc(formName(m))}</div><div class="types">${lk.types.map(t => typePill(t, true)).join('')}</div>` +
       `<div class="ed-links"><a href="#/dex/${p.id}">${ICON.dex}<span>Pokédex</span></a>` +
@@ -2878,7 +3045,8 @@
     const p = mon(m.id), lk = look(p, m.fi);
     const stats = monStats(m);
     return { id: m.id, name: monName(m), types: lk.types, lv: m.lv, stats: stats, hp: Math.max(1, Math.round(stats[0] * st.hp / 100)),
-      ability: m.ab, item: m.item, status: st.status, boosts: st.boosts, kg: p.kg || 0, iv: m.iv };
+      ability: m.ab, item: m.item, status: st.status, boosts: st.boosts, kg: p.kg || 0, iv: m.iv,
+      nfe: !!(EVO_FROM[m.id] && EVO_FROM[m.id].length), gen: GEN5 ? 5 : 4 };
   }
   const fmt1 = x => (Math.round(x * 10) / 10).toFixed(1).replace(/\.0$/, '');
   function fmtChance(p) {
@@ -2890,7 +3058,7 @@
     if (!r.ko) return '';
     if (r.ko.far) return r.ko.n ? `About ${r.ko.n} hits to KO` : 'Does almost no damage';
     const name = r.ko.n === 1 ? 'OHKO' : r.ko.n + 'HKO';
-    return (r.ko.p >= 0.9995 ? `Guaranteed ${name}` : `${fmtChance(r.ko.p)} chance to ${name}`) + (r.ko.sash ? ' (Focus Sash)' : '');
+    return (r.ko.p >= 0.9995 ? `Guaranteed ${name}` : `${fmtChance(r.ko.p)} chance to ${name}`) + (r.ko.sash ? ` (${r.ko.why || 'Focus Sash'})` : '');
   }
   function accText(r) {
     if (!r.acc) return '';
@@ -2986,13 +3154,15 @@
       line = `${esc(meFirst ? monName(me) : monName(opp))} moves first${f.trickRoom ? ' (Trick Room)' : ''}.`;
     }
     const notes = [];
-    const prio = (m, who) => m.mv.filter(mi => MOVES[mi] && MOVES[mi][7]).map(mi => `${who}: ${MOVES[mi][0]} (${MOVES[mi][7] > 0 ? '+' : ''}${MOVES[mi][7]})`);
+    const prioOf = (m, mi) => (MOVES[mi][7] || 0) + (GEN5 && m.ab === 'Prankster' && MOVES[mi][2] === 'status' ? 1 : 0);
+    const prio = (m, who) => m.mv.filter(mi => MOVES[mi] && prioOf(m, mi)).map(mi => `${who}: ${MOVES[mi][0]} (${prioOf(m, mi) > 0 ? '+' : ''}${prioOf(m, mi)})`);
     const pl = prio(me, monName(me)).concat(prio(opp, monName(opp)));
     if (pl.length) notes.push('Priority moves go first whatever the Speed: ' + pl.join(', ') + '.');
     [[A, me], [B, opp]].forEach(x => { if (x[0].item === 'Quick Claw') notes.push(`${monName(x[1])}’s Quick Claw lets it move first 20% of the time.`); });
     if (opp.ab === 'Intimidate') notes.push(`${monName(opp)}’s Intimidate lowers your Attack by one stage when it comes in. Set it under “Stat stages” above.`);
     if (me.ab === 'Intimidate') notes.push(`${monName(me)}’s Intimidate lowers their Attack by one stage when it comes in.`);
     if (opp.ab === 'Unburden' && opp.item) notes.push(`${monName(opp)}’s Speed doubles once its item is used up (Unburden).`);
+    if (GEN5) [me, opp].forEach(m => { if (m.ab === 'Prankster') notes.push(`${monName(m)}’s status moves get +1 priority from Prankster.`); });
     return `<div class="card cspeed"><div class="sp-line">${ICON.bolt}<span><b>${line}</b><small>Speed ${sA} (you) vs ${sB} (them)</small></span></div>` +
       (notes.length ? `<div class="mini-note">${notes.map(esc).join('<br>')}</div>` : '') + '</div>';
   }
@@ -3005,12 +3175,13 @@
     const fMe = Object.assign({}, base, { reflect: f.refl[1], lightScreen: f.ls[1], attackerFirst: meFirst });
     const fOpp = Object.assign({}, base, { reflect: f.refl[0], lightScreen: f.ls[0], attackerFirst: meFirst == null ? null : !meFirst });
     let h = '<div class="c-speed">' + speedHtml(A, B, me, opp) + '</div>';
-    const list = (att, def, m, fl) => (m.mv.length ? m.mv.map(mi => moveResult(mi, CALC.calcMove(att, def, MOVES[mi], fl, TCHART), def.item === 'Focus Sash' && def.hp >= def.stats[0])).join('')
+    const sashOf = (att, def, r) => def.hp >= def.stats[0] && (def.item === 'Focus Sash' || !!r.sturdy);
+    const list = (att, def, m, fl) => (m.mv.length ? m.mv.map(mi => { const r = CALC.calcMove(att, def, MOVES[mi], fl, TCHART); return moveResult(mi, r, sashOf(att, def, r)); }).join('')
       : '<div class="cr-none">No moves set.</div>');
     h += `<div class="c-meatt"><div class="group-h">${esc(monName(me))} attacks <small>vs ${esc(monName(opp))}</small></div><div class="card cres">${list(A, B, me, fMe)}</div></div>`;
     h += `<div class="c-oppatt"><div class="group-h">${esc(monName(opp))} attacks <small>vs ${esc(monName(me))}</small></div><div class="card cres">${list(B, A, opp, fOpp)}` +
       (opp.guess ? '<div class="mini-note">Its moves are a guess (last four level-up moves).</div>' : '') + '</div></div>';
-    h += '<div class="c-foot mini-note calc-foot">Damage uses Platinum’s formula (random rolls 85–100%). KO chances leave out critical hits and healing such as Leftovers or Berries. Tap a move for crits and all rolls.</div>';
+    h += `<div class="c-foot mini-note calc-foot">Damage uses ${GEN5 ? 'the Black and White' : 'Platinum’s'} formula, with random rolls from 85 to 100%. KO chances leave out critical hits and healing such as Leftovers or Berries. Tap a move for crits and all rolls.</div>`;
     return h;
   }
   function renderCalcRoot() {
@@ -3224,37 +3395,56 @@
   }
 
   // ---------------------------------------------------------------- More tab
-  const ABOUT = PT ?
-    '<p><b>Platinum mode</b> covers the original <i>Pokémon Platinum</i> (English version). It works without internet.</p>' +
-    '<p><b>Data sources</b></p><ul>' +
-    '<li>Wild Pokémon, trainers, items, TMs, gifts and events from the <a href="https://github.com/pret/pokeplatinum">pret/pokeplatinum</a> decompilation of the game.</li>' +
-    '<li>Base data (abilities, types, base stats, learnsets, evolutions, catch rates, weights) from <a href="https://pokeapi.co/">PokéAPI</a>.</li>' +
-    '<li>Sprites from FredericDlugi\'s <a href="https://github.com/FredericDlugi/platinum-renegade-wiki">Platinum Renegade wiki</a>.</li></ul>' +
-    '<p>Pokémon and all related names are trademarks of Nintendo, Game Freak and The Pokémon Company. This is a free fan project, not affiliated with them.</p>'
-    :
-    '<p><b>Renegade Platinum Dex</b> is an unofficial, offline Pokédex for Drayano\'s <i>Pokémon Renegade Platinum</i> (v1.3.0). It works without internet.</p>' +
-    '<p><b>Data sources</b></p><ul>' +
-    '<li>Drayano\'s official Renegade Platinum documentation (wild Pokémon, trainer teams, special events, trades, evolutions, item, move and Pokémon changes), from the <a href="https://github.com/zhenga8533-archive/renegade-platinum-wiki">renegade-platinum-wiki archive</a> by zhenga8533.</li>' +
-    '<li>Pokémon and trainer sprites, moves, learnsets and the Type Master teams from FredericDlugi\'s <a href="https://github.com/FredericDlugi/platinum-renegade-wiki">Platinum Renegade wiki</a>.</li>' +
-    '<li>Base data (Gen 4 abilities, types and base stats, evolution chains, catch rates, weights) from <a href="https://pokeapi.co/">PokéAPI</a>.</li>' +
-    '<li>Battle mechanics, move effects and Pokémon Center trainer days from the <a href="https://github.com/pret/pokeplatinum">pret/pokeplatinum</a> decompilation.</li></ul>' +
-    '<p>Pokémon and all related names are trademarks of Nintendo, Game Freak and The Pokémon Company. This is a free fan project, not affiliated with them or with Drayano.</p>';
+  const TM_LINE = '<p>Pokémon and all related names are trademarks of Nintendo, Game Freak and The Pokémon Company. This is a free fan project, not affiliated with them';
+  const ABOUT = {
+    pt: '<p><b>Platinum mode</b> covers the original <i>Pokémon Platinum</i>, English version. It works without internet.</p>' +
+      '<p><b>Data sources</b></p><ul>' +
+      '<li>Wild Pokémon, trainers, items, TMs, gifts and events from the <a href="https://github.com/pret/pokeplatinum">pret/pokeplatinum</a> decompilation of the game.</li>' +
+      '<li>Base data such as abilities, types, base stats, learnsets, evolutions, catch rates and weights from <a href="https://pokeapi.co/">PokéAPI</a>.</li>' +
+      '<li>Sprites from FredericDlugi\'s <a href="https://github.com/FredericDlugi/platinum-renegade-wiki">Platinum Renegade wiki</a>.</li></ul>' +
+      TM_LINE + '.</p>',
+    rp: '<p><b>Renegade Platinum Dex</b> is an unofficial, offline Pokédex for Drayano\'s <i>Pokémon Renegade Platinum</i> v1.3.0. It works without internet.</p>' +
+      '<p><b>Data sources</b></p><ul>' +
+      '<li>Drayano\'s official Renegade Platinum documentation of wild Pokémon, trainer teams, special events, trades, evolutions and item, move and Pokémon changes, from the <a href="https://github.com/zhenga8533-archive/renegade-platinum-wiki">renegade-platinum-wiki archive</a> by zhenga8533.</li>' +
+      '<li>Pokémon and trainer sprites, moves, learnsets and the Type Master teams from FredericDlugi\'s <a href="https://github.com/FredericDlugi/platinum-renegade-wiki">Platinum Renegade wiki</a>.</li>' +
+      '<li>Base data such as Gen 4 abilities, types, base stats, evolution chains, catch rates and weights from <a href="https://pokeapi.co/">PokéAPI</a>.</li>' +
+      '<li>Battle mechanics, move effects and Pokémon Center trainer days from the <a href="https://github.com/pret/pokeplatinum">pret/pokeplatinum</a> decompilation.</li></ul>' +
+      TM_LINE + ' or with Drayano.</p>',
+    bw: '<p><b>Black / White mode</b> covers the original <i>Pokémon Black</i> and <i>Pokémon White</i>, English versions. It works without internet.</p>' +
+      '<p><b>Data sources</b></p><ul>' +
+      '<li>Pokémon, moves, learnsets, wild Pokémon, trainers, items, TMs, gifts and events from the game files in the <a href="https://github.com/squiddonaut/pokeblack">squiddonaut/pokeblack</a> disassembly.</li>' +
+      '<li>Natures and abilities of trainer Pokémon from hzla\'s <a href="https://github.com/hzla/Dynamic-Calc">Dynamic Calc</a>.</li>' +
+      '<li>English names, tutor moves, gift and trade Pokémon and item texts from <a href="https://pokeapi.co/">PokéAPI</a>.</li>' +
+      '<li>Pokémon, trainer and encounter sprites from zhenga8533\'s <a href="https://github.com/zhenga8533/bbvw-wiki">Blaze Black / Volt White wiki</a>, MIT license.</li>' +
+      '<li>The battle calculator uses the Black and White damage rules as the <a href="https://github.com/smogon/damage-calc">Smogon damage calculator</a> and <a href="https://github.com/smogon/pokemon-showdown">Pokémon Showdown</a> write them.</li></ul>' +
+      TM_LINE + '.</p>',
+    bbvw: '<p><b>Blaze Black &amp; Volt White Dex</b> is an unofficial, offline Pokédex for Drayano\'s <i>Pokémon Blaze Black</i> and <i>Volt White</i>. It follows the full version of the hack, not the “clean” one. It works without internet.</p>' +
+      '<p><b>Data sources</b></p><ul>' +
+      '<li>Drayano\'s documentation of the hack, with its Pokémon changes, wild Pokémon, item and trade changes and trainer rosters, and the Pokémon, trainer and encounter sprites, from zhenga8533\'s <a href="https://github.com/zhenga8533/bbvw-wiki">Blaze Black / Volt White wiki</a>, MIT license.</li>' +
+      '<li>Base stats, types, level-up moves, TMs and every trainer team with natures, abilities, items and moves from hzla\'s <a href="https://github.com/hzla/Dynamic-Calc">Dynamic Calc</a>.</li>' +
+      '<li>Maps, events, wild levels and the places of trainers from the Black and White game files in the <a href="https://github.com/squiddonaut/pokeblack">squiddonaut/pokeblack</a> disassembly.</li>' +
+      '<li>English names and item texts from <a href="https://pokeapi.co/">PokéAPI</a>.</li>' +
+      '<li>The battle calculator uses the Black and White damage rules as the <a href="https://github.com/smogon/damage-calc">Smogon damage calculator</a> and <a href="https://github.com/smogon/pokemon-showdown">Pokémon Showdown</a> write them.</li></ul>' +
+      TM_LINE + ' or with Drayano.</p>'
+  }[GAME] || '';
   function menuLink(h, icon, title, sub) {
     return `<a href="${h}">${ICON[icon]}<span class="t">${esc(title)}<small>${esc(sub)}</small></span>${ICON.chev}</a>`;
   }
   function renderMoreRoot() {
-    const seg = (k, opts) => `<div class="seg" data-set="${k}">${opts.map(o => `<button type="button" data-v="${o[0]}" class="${settings[k] === o[0] ? 'on' : ''}">${o[1]}</button>`).join('')}</div>`;
+    const seg = (k, opts, cls) => `<div class="seg${cls ? ' ' + cls : ''}" data-set="${k}">${opts.map(o => `<button type="button" data-v="${o[0]}" class="${settings[k] === o[0] ? 'on' : ''}">${o[1]}</button>`).join('')}</div>`;
     views.more.innerHTML =
       '<div class="group-h">Game</div><div class="card">' +
-      `<div class="setting"><div class="lbl">Which game do you play?</div>${seg('game', GAMES.order.map(g => [g, GAMES[g].name]))}` +
+      `<div class="setting"><div class="lbl">Which game do you play?</div>${seg('game', GAMES.order.map(g => [g, esc(GAMES[g].name)]), 'wrap')}` +
       '<div class="help">Everything in the app (Pokémon, places, trainers, team and calculator) follows this game. Each game has its own caught list. Switching opens your last run of that game.</div></div>' +
-      (PT ? '' : `<div class="setting"><div class="lbl">Renegade Platinum version</div>${seg('ver', [['complete', 'Complete'], ['classic', 'Classic']])}` +
-        '<div class="help">Renegade Platinum comes as two patches. <b>Complete</b> is the standard one. <b>Classic</b> leaves out the base stat changes and the new type changes. Wild Pokémon, items and events are the same in both.</div></div>' +
-        `<div class="setting"><div class="lbl">Changes from Platinum on Pokémon pages</div>${seg('chg', [['btn', 'On a button'], ['always', 'Always shown']])}` +
-        '<div class="help">Pokémon pages show the Renegade Platinum data. The “Compare with Platinum” button shows what Drayano changed.</div></div>') +
+      (RP ? `<div class="setting"><div class="lbl">Renegade Platinum version</div>${seg('ver', [['complete', 'Complete'], ['classic', 'Classic']])}` +
+        '<div class="help">Renegade Platinum comes as two patches. <b>Complete</b> is the standard one. <b>Classic</b> leaves out the base stat changes and the new type changes. Wild Pokémon, items and events are the same in both.</div></div>' : '') +
+      (BASE ? `<div class="setting"><div class="lbl">Changes from ${esc(BASE_SHORT)} on Pokémon pages</div>${seg('chg', [['btn', 'On a button'], ['always', 'Always shown']])}` +
+        `<div class="help">Pokémon pages show the ${esc(GAME_NAME)} data. The “Compare with ${esc(BASE_SHORT)}” button shows what Drayano changed.</div></div>` : '') +
+      (VERSIONS.length ? `<div class="setting"><div class="lbl">Your version</div>${seg('side', [['', 'Both']].concat(VERSIONS.map(v => [v[0], esc(v[1])])))}` +
+        '<div class="help">Some wild Pokémon, events, trainers and the last Gym Leader depend on the version. Pick yours to hide what only the other version has.</div></div>' : '') +
       `<div class="setting"><div class="lbl">Your starter</div>${seg('starter', STARTERS.map(x => [x[0], x[2]]))}` +
-      `<div class="lbl sp">You play as</div>${seg('hero', HEROES)}` +
-      '<div class="help">Trainers uses this to show the teams Barry, Dawn and Lucas use in your game.</div></div>' +
+      (HEROES.length ? `<div class="lbl sp">You play as</div>${seg('hero', HEROES)}` : '') +
+      `<div class="help">${GEN5 ? 'Trainers uses this to show the teams of Cheren, Bianca and the first Gym Leader in your game.' : 'Trainers uses this to show the teams Barry, Dawn and Lucas use in your game.'}</div></div>` +
       `<div class="setting"><div class="lbl">Theme</div>${seg('theme', [['auto', 'System'], ['light', 'Light'], ['dark', 'Dark']])}</div>` +
       '</div>' +
       '<div class="group-h">Runs</div><div class="card menu">' +
@@ -3266,7 +3456,7 @@
       (OW ? menuLink('#/map', 'map', 'Item map', 'Every item ball and hidden item, on the map of Sinnoh') : '') +
       menuLink('#/more/items', 'bag', 'Item locations', PT ? 'Evolution items, held items and more' : 'Evolution stones, held items and more') +
       menuLink('#/more/tms', 'disc', 'TMs & HMs', 'Where to get every TM and HM') +
-      menuLink('#/more/notes', 'info', 'Game notes', PT ? 'Times of day, swarms, dual-slot, Honey Trees' : 'Times of day, fishing, Honey Trees, Poké Radar') +
+      menuLink('#/more/notes', 'info', 'Game notes', GEN5 ? 'Seasons, versions, rustling grass, dust clouds, ripples' : PT ? 'Times of day, swarms, dual-slot, Honey Trees' : 'Times of day, fishing, Honey Trees, Poké Radar') +
       '</div>' +
       '<div class="group-h">Your progress</div><div class="card"><div class="setting">' +
       `<div class="lbl">${caught.size} of ${MON.length} caught</div><div class="progress"><i style="width:${(caught.size / MON.length * 100).toFixed(1)}%"></i></div>` +
@@ -3274,7 +3464,7 @@
       (caught.size ? '<button type="button" class="btn small" id="reset-caught">Clear caught list</button>' : '') +
       '</div></div>' +
       `<div class="group-h">About</div><div class="card"><div class="prose">${ABOUT}</div></div>` +
-      `<div class="version">${PT ? 'Pokémon Platinum data' : `Renegade Platinum v${esc(D.version)} data`} · app version 2.4</div>`;
+      `<div class="version">${esc(DATA_LINE)} · app version ${APP_VERSION}</div>`;
   }
   // Switch game: the last run of that game becomes active, and the app starts on its Pokédex
   function switchGame(g) {
@@ -3288,6 +3478,7 @@
       const k = b.parentNode.getAttribute('data-set'), v = b.getAttribute('data-v');
       if (settings[k] === v) return;
       if (k === 'game') { switchGame(v); return; }
+      if (k === 'side') { setSide(v); return; }
       settings[k] = v;
       saveSettings();
       if (k === 'theme') applyTheme();
@@ -3411,7 +3602,29 @@
   function mrow(icon, label, lvl, val) {
     return `<div class="where-m">${icon}<span class="ml">${label}${lvl ? `<small>${lvl}</small>` : ''}</span><span class="mv">${val}</span></div>`;
   }
+  // Gen 5: one row per method, version and seasons
+  function methodRows5(ar) {
+    const own = ar.lv || {}, now = nowSeason();
+    // Seasons with the same rate and levels make one row (Deerling: a table per season, one look each)
+    const rows = [];
+    Object.keys(ar.r).forEach(k => {
+      const x = key5(k), lv = own[k] || null, r = ar.r[k];
+      const same = rows.filter(o => o.m === x.m && o.v === x.v && o.r === r && String(o.lv) === String(lv))[0];
+      if (same) same.z = same.z && x.z ? uniq(same.z.concat(x.z)) : null;
+      else rows.push({ m: x.m, v: x.v, z: x.z ? x.z.slice() : null, r: r, lv: lv });
+    });
+    rows.forEach(o => { if (o.z) o.z = o.z.length >= 4 ? null : SEASONS.filter(z => o.z.indexOf(z) >= 0); });
+    const vr = v => (v ? VERSIONS.map(x => x[0]).indexOf(v) + 1 : 0);
+    return rows.sort((a, b) => rank5(a.m) - rank5(b.m) || vr(a.v) - vr(b.v)).map(o => {
+      const M = METHOD5[o.m] || [o.m, 'grass', ''];
+      const sub = [lvText(o.lv), seasonText(o.z)].filter(Boolean).join(' · ');
+      const isNow = !!(o.z && o.z.indexOf(now) >= 0);
+      return mrow(`<span class="mi">${enc5Icon(o.m)}</span>`, esc(M[0]) + (o.v && !settings.side ? ' ' + verTag(o.v) : ''), esc(sub),
+        `<b>${o.r}%</b>${isNow ? ' <span class="badge b-now">Now</span>' : ''}`);
+    }).join('');
+  }
   function methodRows(ar) {
+    if (GEN5) return methodRows5(ar);
     const r = ar.r, lv = ar.a.lv || {}, own = ar.lv || {};
     const L = (k, fallback) => lvText(own[k] || fallback);
     let h = '';
@@ -3440,7 +3653,7 @@
     else if (s.mons.length > 1) val = `1 of ${s.mons.length}`;
     const sub = [s.level ? 'Lv. ' + s.level : '', s.spot || ''].filter(Boolean).map(esc).join(' · ');
     const notes = s.notes || [];
-    return `<div class="where-sp">${mrow(`<span class="mi kind">${ICON[k.icon]}</span>`, k.label, sub, val)}` +
+    return `<div class="where-sp">${mrow(`<span class="mi kind">${ICON[k.icon]}</span>`, k.label + (s.v && !settings.side ? ' ' + verTag(s.v) : ''), sub, val)}` +
       (notes.length ? `<details><summary>${s.kind === 'trade' ? 'Trade details' : 'How to get it'}</summary><ul>${notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul></details>` : '') +
       '</div>';
   }
@@ -3502,7 +3715,7 @@
       if (kids.length) {
         h += '<div class="evo-kids">' + kids.map(e =>
           `<div class="evo-m"><span class="arrow">↳</span><span>${esc(e.methods.join(' or '))}</span>` +
-          (e.rp ? '<span class="badge b-rp" title="Changed in Renegade Platinum">RP change</span>' : '') +
+          (e.rp ? `<span class="badge b-rp" title="Changed in ${esc(GAME_NAME)}">${esc(HACK_TAG)} change</span>` : '') +
           itemsWhere(e) + '</div>' + node(e.to, depth + 1)).join('') + '</div>';
       }
       return h;
@@ -3561,8 +3774,9 @@
       '</div>' + tbl('lv', 'Lv.', lv) + tbl('tm', 'TM', tm) + tbl('tu', '', tu) +
       '<div class="mini-note">Tap a move to see what it does.</div></div>';
   }
-  // What Renegade Platinum changed, from Drayano's Pokémon Changes document.
-  // p.rp entries: [kind, version ('' = both), form key ('' = all forms), old, new]
+  // What the hack changed (Renegade Platinum, Blaze Black / Volt White), from Drayano's Pokémon Changes document.
+  // p.rp entries: [kind, version ('' = both), form key ('' = all forms), old, new]; level-up moves add
+  // [.., level, move, star] where star 0 means the base game could already learn that move
   const VER_NAME = { complete: 'Complete', classic: 'Classic' };
   const CHG_KINDS = { type: ['type', 'gtype'], stats: ['stats', 'gstats'], ab: ['ab'], evo: ['evo'], moves: ['lv', 'tm', 'tutor'] };
   const CHG_NAME = {
@@ -3607,7 +3821,7 @@
     const lv = by('lv').sort((a, b) => a[3] - b[3]);
     const tm = by('tm').sort((a, b) => tmKey(a[3]) - tmKey(b[3]));
     const tu = by('tutor');
-    if (lv.length) row('New level-up moves', '', `<div class="mvcs">${lv.map(e => moveChip(e[4], { pre: e[3] ? 'Lv. ' + e[3] : 'Evo', star: true })).join('')}</div>`);
+    if (lv.length) row('New level-up moves', '', `<div class="mvcs">${lv.map(e => moveChip(e[4], { pre: e[3] ? 'Lv. ' + e[3] : 'Evo', star: e[5] == null ? true : !!e[5] })).join('')}</div>`);
     if (tm.length) row('New TM / HM moves', '', `<div class="mvcs">${tm.map(e => moveChip(e[4][0], { pre: e[3], star: !!e[4][1] })).join('')}</div>`);
     if (tu.length) row('New tutor moves', vt(tu[0]), `<div class="mvcs">${tu.map(e => moveChip(e[4][0], { star: !!e[4][1] })).join('')}</div>`);
     OTHER_CHG.forEach(k => by(k[0]).forEach(e => row(k[1], vt(e), `<span class="old">${esc(e[3] == null ? '—' : e[3])}</span><span class="arr">→</span><b>${esc(e[4])}</b>`)));
@@ -3618,10 +3832,10 @@
     const mineOnly = list.filter(e => e[1] === settings.ver);
     const verDiff = uniq(otherOnly.concat(mineOnly).map(e => CHG_NAME[e[0]] || e[0]));
     const formsChanged = p.forms ? p.forms.map(f => f.key).filter(k => k !== fkey && (p.rp || []).some(e => e[2] === k)) : [];
-    let h = '<div class="card" id="changes"><h2>Renegade Platinum changes</h2>';
-    h += rows.length ? rows.join('') : `<div class="chg-none">${otherOnly.length ? `No changes in the ${VER_NAME[settings.ver]} version.` : 'No changes from Pokémon Platinum.'}</div>`;
+    let h = `<div class="card" id="changes"><h2>${esc(GAME_NAME)} changes</h2>`;
+    h += rows.length ? rows.join('') : `<div class="chg-none">${otherOnly.length ? `No changes in the ${VER_NAME[settings.ver]} version.` : `No changes from ${esc(BASE_NAME)}.`}</div>`;
     const notes = [];
-    if (lv.length || tm.some(e => e[4][1]) || tu.some(e => e[4][1])) notes.push('★ = it could not learn this move at all in Platinum.');
+    if (lv.some(e => e[5] == null || e[5]) || tm.some(e => e[4][1]) || tu.some(e => e[4][1])) notes.push(`★ = it could not learn this move at all in ${BASE_SHORT}.`);
     if (by('gtype').length || by('gstats').length) notes.push('Gen 6+ update: Renegade Platinum uses the newer official types and base stats, like the Fairy type.');
     if (formsChanged.length) notes.push(`Other forms have their own changes: ${formsChanged.map(k => p.forms.filter(f => f.key === k)[0].name).join(', ')}.`);
     if (notes.length) h += `<div class="mini-note">${notes.map(esc).join('<br>')}</div>`;
@@ -3657,16 +3871,16 @@
     if (cls) h += `<button type="button" class="vchip" data-ver="1">${ICON.swap}<span>${isClassic() ? 'Classic' : 'Complete'} version · tap for ${otherName}</span></button>`;
     // Team and comparison buttons
     const inTeam = team.map((m, i) => [m, i]).filter(x => x[0].id === p.id);
-    const nChg = PT ? 0 : rpEntries(p, p.forms ? p.forms[fi].key : null).filter(x => x[0] !== 'note').length;
-    const showChg = !PT && (settings.chg === 'always' || e.cmp);
+    const nChg = !BASE ? 0 : rpEntries(p, p.forms ? p.forms[fi].key : null).filter(x => x[0] !== 'note').length;
+    const showChg = !!BASE && (settings.chg === 'always' || e.cmp);
     h += '<div class="hero-acts">' +
       (inTeam.length ? `<a class="hbtn on" href="#/team/${inTeam[0][1]}">${ICON.ball}<span>In your team</span></a>`
         : `<button type="button" class="hbtn" data-addteam="${p.id}">${ICON.add}<span>${team.length >= 6 ? 'Add to box' : 'Add to team'}</span></button>`) +
-      (PT || settings.chg === 'always' ? '' : `<button type="button" class="hbtn${showChg ? ' on' : ''}" data-cmp="1">${ICON.swap}<span>${showChg ? 'Hide changes' : 'Compare with Platinum'}${nChg ? ` <b class="n">${nChg}</b>` : ''}</span></button>`) +
+      (!BASE || settings.chg === 'always' ? '' : `<button type="button" class="hbtn${showChg ? ' on' : ''}" data-cmp="1">${ICON.swap}<span>${showChg ? 'Hide changes' : 'Compare with ' + esc(BASE_SHORT)}${nChg ? ` <b class="n">${nChg}</b>` : ''}</span></button>`) +
       '</div>';
     h += '</div>';
 
-    // What Renegade Platinum changed (on request)
+    // What the hack changed (on request)
     if (showChg) h += changesCard(p, fi);
 
     // Where to find
@@ -3690,7 +3904,8 @@
     h += '</div>';
 
     // Abilities
-    h += '<div class="card"><h2>Abilities</h2>' + lk.abilities.map(a => `<div class="ab"><b>${esc(a)}</b><span>${esc(D.abilities[a] || '')}</span></div>`).join('');
+    h += '<div class="card"><h2>Abilities</h2>' + lk.abilities.map(a => `<div class="ab"><b>${esc(a)}</b><span>${esc(D.abilities[a] || '')}</span></div>`).join('') +
+      (lk.ha ? `<div class="ab ha"><b>${esc(lk.ha)} <small>Hidden ability</small></b><span>${esc(D.abilities[lk.ha] || '')}</span></div>` : '');
     if (other && other.abilities.join() !== lk.abilities.join()) h += `<div class="mini-note">${otherName}: ${other.abilities.map(esc).join(' / ')}</div>`;
     h += '</div>';
 
@@ -3709,7 +3924,7 @@
   function tile(sl, showLv, lvr) {
     const p = mon(sl[0]);
     const rate = sl[1] ? `${sl[1]}%` : '';
-    const body = `<img class="px" loading="lazy" src="${spr(p.id)}" alt="">` +
+    const body = `<img class="px" loading="lazy" src="${slotImg(sl)}" alt="">` +
       `<span class="tn">${esc(p.name)}</span>` + (rate ? `<span class="tr">${rate}</span>` : '') +
       (showLv && sl.length > 3 ? `<span class="tl">${lvText([sl[2], sl[3]])}</span>` : '') +
       (HELD[p.id] ? `<span class="th" title="${esc('May hold ' + HELD[p.id].map(x => x[0] + ' (' + x[1] + '%)').join(', '))}">${itIcon(HELD[p.id][HELD[p.id].length - 1][0], 20)}</span>` : '');
@@ -3741,7 +3956,22 @@
       (now ? '<span class="badge b-now">Now</span>' : '') + `<span class="lv">${lvShown}</span></div><div class="tiles">${slots.map(x => tile(x, lvs.length > 1, lvl)).join('')}</div></div>`;
   }
   const GBA_ICON = '<span class="mi gba">GBA</span>';
+  // Gen 5: a block per table, with its method, version and seasons; the table of the current season is marked
+  function areaBlocks5(a) {
+    const lv = a.lv || {}, now = nowSeason();
+    const tables = a.t.filter(t => sideOk(t.v)).map((t, i) => [t, i]).sort((x, y) => rank5(x[0].m) - rank5(y[0].m) || x[1] - y[1]).map(x => x[0]);
+    let h = '';
+    tables.forEach(t => {
+      const M = METHOD5[t.m] || [t.m, 'grass', ''];
+      const sub = [M[2], seasonText(t.z)].filter(Boolean).join(' · ');
+      const isNow = !!(t.z && t.z.length < 4 && t.z.indexOf(now) >= 0);
+      h += block(enc5Icon(t.m), esc(M[0]) + (t.v && !settings.side ? ' ' + verTag(t.v) : ''), esc(sub), lv[t.m], t.s, isNow);
+    });
+    if (a.notes && a.notes.length) h += `<div class="area-note">${ICON.info}<span>${a.notes.map(esc).join('<br>')}</span></div>`;
+    return h;
+  }
   function areaBlocks(a) {
+    if (GEN5) return areaBlocks5(a);
     const T = {};
     a.t.forEach(t => { T[t.m] = t.s; });
     const lv = a.lv || {};
@@ -3817,7 +4047,12 @@
     return `<div class="search-wrap">${searchBox('it-q', 'Search an item or a place', '')}</div>` +
       `<div class="count" id="it-count">${names.length} items</div><div class="card" id="it-list">` +
       names.map(n => `<button type="button" class="kv kv-item" data-item="${esc(n)}" data-n="${esc(norm(n) + ' ' + norm(D.items[n]))}"><div class="k">${itIcon(n, 24)}<span>${esc(n)}</span></div><div class="v">${esc(D.items[n])}</div></button>`).join('') +
-      '</div><div class="mini-note">Tap an item to see what it does. “Hidden” items need the Dowsing Machine (Pokétch app). From Drayano’s Item Changes document.</div>';
+      '</div><div class="mini-note">' + ({
+        rp: 'Tap an item to see what it does. “Hidden” items need the Dowsing Machine, a Pokétch app. From Drayano’s Item Changes document.',
+        pt: 'Tap an item to see what it does. “Hidden” items need the Dowsing Machine, a Pokétch app.',
+        bw: 'Tap an item to see what it does. Item balls, gifts, Battle Subway prizes and shop items from the game files. Hidden items are not in this list.',
+        bbvw: 'Tap an item to see what it does. Black and White’s item balls and gifts, with Drayano’s Item Changes on top. Hidden items are not in this list.'
+      }[GAME] || 'Tap an item to see what it does.') + '</div>';
   }
   function renderTms() {
     const keys = Object.keys(D.tms).sort((a, b) => tmKey(a) - tmKey(b));
@@ -3833,6 +4068,7 @@
       }).join('') + '</div>';
   }
   function renderNotes() {
+    if (GEN5) return renderNotes5();
     const now = nowPeriod();
     const time = '<div class="card"><h2>Time of day</h2><div class="prose"><p>Many routes have different Pokémon in the morning, during the day and at night. The game uses the clock of your DS or emulator.</p><ul>' +
       WALK.map(m => `<li>${EMOJI[m]} <b>${PERIOD[m]}</b>: ${PERIOD_TIME[m]}${m === now ? ' <span class="badge b-now">Now</span>' : ''}</li>`).join('') +
@@ -3875,9 +4111,45 @@
       '<div class="card"><h2>Complete and Classic</h2><div class="prose"><p>Complete is the standard patch, with Drayano’s base stat buffs and new type changes. Classic leaves those out. Switch in More → Settings, or on any Pokémon page that differs.</p></div></div>';
   }
 
+  function renderNotes5() {
+    const now = nowSeason();
+    const BB = GAME === 'bbvw';
+    const v = VERSIONS.map(x => x[1]);
+    let h = '<div class="card"><h2>Seasons</h2><div class="prose"><p>The season changes at the start of every month. Some places have other wild Pokémon in some seasons, and Deerling and Sawsbuck change their look.</p><ul>' +
+      SEASONS.map(z => `<li>${SEASON_EMOJI[z]} <b>${SEASON[z]}</b>: ${SEASON_MONTHS[z]}${z === now ? ' <span class="badge b-now">Now</span>' : ''}</li>`).join('') +
+      '</ul><p>Place pages list a season under the table it applies to. The “Now” label uses your phone’s calendar.</p></div></div>';
+    h += `<div class="card"><h2>${esc(v[0])} and ${esc(v[1])}</h2><div class="prose"><ul>` +
+      `<li>Some wild Pokémon only appear in one version. Place pages mark them “${esc(v[0])}” or “${esc(v[1])}”.</li>` +
+      `<li>The Opelucid City Gym Leader is Drayden in ${esc(v[0])} and Iris in ${esc(v[1])}, and N’s last team differs too.</li>` +
+      `<li>Black City is only in ${esc(v[0])}, White Forest only in ${esc(v[1])}.</li>` +
+      '<li>Pick your version in More → Settings or on the Trainers page. The app then hides what only the other version has.</li></ul></div></div>';
+    h += '<div class="card"><h2>Rustling grass, dust clouds and ripples</h2><div class="prose"><ul>' +
+      `<li>${enc5Icon('shake')} <b>Rustling grass</b>: grass that shakes while you walk. Walk into it for a Pokémon from the “Rustling grass” list.</li>` +
+      `<li>${enc5Icon('dust')} <b>Dust clouds</b>: in caves. They hold a wild Pokémon or an item.</li>` +
+      `<li>${enc5Icon('shadow')} <b>Flying shadows</b>: shadows on the bridges. Walk into one for a flying Pokémon.</li>` +
+      `<li>${enc5Icon('surf2')} <b>Rippling water</b>: surf or fish into the ripples for the “Rippling water” and “Fishing in ripples” lists.</li>` +
+      `<li>${enc5Icon('dark')} <b>Dark grass</b>: tall, dark grass that can start a double battle.</li></ul></div></div>`;
+    h += '<div class="card"><h2>Fishing</h2><div class="prose"><p>There is one rod, the Super Rod. Fishing in rippling water has its own list.</p></div></div>';
+    h += '<div class="card"><h2>Levels and rates</h2><div class="prose"><ul>' +
+      '<li>A level range is the lowest and highest level you can meet.</li>' +
+      (BB ? '<li>Species and rates come from Drayano’s Wild Pokémon document. It does not list levels, so the levels are those of Black and White.</li>' +
+        '<li>A few lists in the document do not add up to 100%: Chargestone Cave B2F, Victory Road outside and the rustling grass on Route 12.</li>'
+        : '<li>Encounter rates and levels come from the game’s own data.</li><li>The shiny rate is 1/8192.</li>') +
+      '<li>Trade evolutions need a trade unless the evolution section says otherwise.</li></ul></div></div>';
+    if (BB) {
+      h += '<div class="card"><h2>Changes in Blaze Black and Volt White</h2><div class="prose"><ul>' +
+        '<li>Pokémon pages show the hack’s base stats, types, abilities and moves. The “Compare with Black / White” button shows what Drayano changed.</li>' +
+        '<li>Trade evolutions and some other evolutions work another way. Each one is marked “BBVW change” in the evolution section.</li>' +
+        '<li>Gym Leaders can be fought again after the Hall of Fame. Their teams are under Trainers → Gym Leaders.</li>' +
+        '<li>The hack comes as a full and a “clean” patch. The app follows the full one.</li></ul></div></div>';
+    }
+    return h;
+  }
+
   // ---------------------------------------------------------------- item map
   // Top-down pictures of the maps (tiles from tools/build_map.py) with every item ball and hidden item.
-  const MAPD = window.MAPDATA || null;
+  // Only Renegade Platinum and Platinum have the map (games.js: map: false for the others)
+  const MAPD = (GI.map !== false && window.MAPDATA) || null;
   const MAPS = MAPD ? MAPD.maps : [];
   const MAP_BY_ID = {};
   MAPS.forEach((m, i) => { m.i = i; MAP_BY_ID[m.id] = m; });
