@@ -31,7 +31,7 @@
   const VER_LABEL = {};
   VERSIONS.forEach(v => { VER_LABEL[v[0]] = v[1]; });
   const DATA_LINE = RP ? `Renegade Platinum v${D.version} data` : `${GAME_NAME} data`;
-  const APP_VERSION = '2.6';
+  const APP_VERSION = '2.7';
 
   // ---------------------------------------------------------------- helpers
   const $ = (s, r) => (r || document).querySelector(s);
@@ -202,9 +202,9 @@
 
   const WALK = ['morning', 'day', 'night'];
   const RODS = ['old', 'good', 'super'];
-  // Platinum only: dual-slot (a GBA game in the DS) and daily encounters
-  const DUAL = ['ruby', 'sapphire', 'emerald', 'firered', 'leafgreen'];
-  const DUAL_NAME = { ruby: 'Ruby', sapphire: 'Sapphire', emerald: 'Emerald', firered: 'FireRed', leafgreen: 'LeafGreen' };
+  // Dual-slot (a GBA game in the DS) and daily encounters. Renegade Platinum has the same list for every GBA game ('gba').
+  const DUAL = ['gba', 'ruby', 'sapphire', 'emerald', 'firered', 'leafgreen'];
+  const DUAL_NAME = { gba: 'any GBA game', ruby: 'Ruby', sapphire: 'Sapphire', emerald: 'Emerald', firered: 'FireRed', leafgreen: 'LeafGreen' };
   const DAILY = {
     backlot: ['Trophy Garden', 'One of these each day, after you get the National Pokédex'],
     marsh: ['Great Marsh daily', 'Six of these each day (see the binoculars)'],
@@ -1255,7 +1255,8 @@
       ['artist_ismael', 'beauty_harley'], ['cameraman_darryl', 'reporter_valerie'], ['collector_eugene', 'aroma_lady_alison'],
       ['gentleman_leonardo', 'socialite_rebecca'], ['pi_kendrick', 'beauty_gabriella'], ['rich_boy_roman', 'lady_kylie'],
       ['school_kid_esteban', 'pokefan_meredith'], ['scientist_emilio', 'breeder_kaylee'], ['veteran_emanuel', 'lass_blythe']],
-    rp: [['galactic_grunt@jubilife-city', 'galactic_grunt@jubilife-city-2'], ['team_galactic_grunt@veilstone-city', 'team_galactic_grunt@veilstone-city-2'],
+    rp: [['galactic_grunt@jubilife-city', 'galactic_grunt@jubilife-city-2'], ['galactic_grunt@floaroma-meadow', 'galactic_grunt@floaroma-meadow-2'],
+      ['galactic_grunt@route-212-4', 'galactic_grunt@route-212-5'], ['ace_trainer_aran@snowpoint-city', 'ace_trainer_nephenee@snowpoint-city'], ['team_galactic_grunt@veilstone-city', 'team_galactic_grunt@veilstone-city-2'],
       ['galactic_grunt@iron-island', 'galactic_grunt@iron-island-2'], ['galactic_grunt@spear-pillar', 'galactic_grunt@spear-pillar-2'],
       ['commander_mars@spear-pillar', 'commander_jupiter@spear-pillar'], ['leader_volkner@fight-area', 'elite_four_flint@fight-area'],
       ['commander_mars@stark-mountain', 'commander_jupiter@stark-mountain'],
@@ -1477,11 +1478,7 @@
     h += `<div class="bh-where">${ICON.map}<span>${l ? `<a href="#/loc/${l.id}">${esc(l.name)}</a>` : esc(t.loc)}${t.a ? ' · ' + esc(t.a) : ''}</span></div>`;
     const notes = [];
     if (t.note) notes.push(esc(t.note));
-    if (t.bag && t.bag.length) {
-      const cnt = {};
-      t.bag.forEach(x => { cnt[x] = (cnt[x] || 0) + 1; });
-      notes.push('Uses items in battle: ' + Object.keys(cnt).map(x => (cnt[x] > 1 ? cnt[x] + ' × ' : '') + itemLink(x)).join(', ') + '.');
-    }
+    if (t.bag && t.bag.length) notes.push(bagText(t.bag));
     if (ts.length > 1) {
       notes.push(esc(`${ts[0].n} and ${ts[1].n} fight you together in a double battle.`) +
         (TR_MATE[ts[0].id].sight ? ' ' + esc('They stand facing each other, so both spot you at once when you walk between them.') : ''));
@@ -1504,7 +1501,6 @@
         xs.map((s, j) => setCard(s, ts.length === 1 && j === 0 && xs.length > 1, k0 + j, ts.length > 1 ? { name: owners[n], n: n } : null)).join('') + '</div>';
       k0 += xs.length;
     });
-    if (RP && ts.some(x => trMons(x).some(s => !s.full))) h += '<div class="mini-note">Drayano’s documentation lists only the species and levels of most regular trainers. Held items, abilities and natures are unknown, so the stats show the range from the worst to the best nature.</div>';
     return h;
   }
   // Trainers on a place page
@@ -1545,16 +1541,14 @@
       `<div><span class="k">Ability</span><span class="v">${s.ab ? `<button type="button" class="ab-link" data-ability="${esc(s.ab)}">${esc(s.ab)}</button>` : '<span class="muted">Not listed</span>'}` +
       `${s.fl & 1 ? ' <span class="tag tag-ver">Complete only</span>' : ''}</span></div>` +
       `<div><span class="k">Nature</span><span class="v">${s.nat ? esc(s.nat) + (nat ? ` <small class="muted">+${STAT_SHORT[nat[0]]} −${STAT_SHORT[nat[1]]}</small>` : '') : '<span class="muted">Not set</span>'}</span></div>` +
-      (!RP ? `<div><span class="k">IVs</span><span class="v">${s.iv} <small class="muted">in every stat</small></span></div>` : '') +
+      `<div><span class="k">IVs</span><span class="v">${s.iv} <small class="muted">in every stat</small></span></div>` +
       '</div>';
     h += `<div class="ms-moves">${s.mv.map(mi => moveChip(mi, { two: true })).join('')}</div>`;
     h += setStats(s, lk);
     const notes = [];
     if ((s.fl & 1) && isClassic()) notes.push('This ability is only in the Complete version. In Classic it has one of its usual abilities.');
-    if (s.fl & 2) notes.push(`${p.name} cannot normally have ${s.ab}. This is how the documentation lists it.`);
     if (s.guess) notes.push('No moves are listed; these are its last four level-up moves.');
     if (s.extra) notes.push(s.extra);
-    if (s.fl & 4) notes.push('From the community wiki.');
     if (notes.length) h += `<div class="ms-note">${notes.map(esc).join('<br>')}</div>`;
     return h + '</div>';
   }
@@ -1574,6 +1568,12 @@
       `<div class="mst-row mst-base"><span>Base</span>${lk.stats.map(x => `<span>${x}</span>`).join('')}</div>` +
       `<div class="mst-row mst-val${NATURES.indexOf(s.nat) >= 0 ? '' : ' range'}"><span>Lv. ${s.lv}</span>${vals.map(x => `<span>${x}</span>`).join('')}</div>` +
       `<div class="mst-note">${[nat, `IVs ${s.iv}${s.ivGuess ? ' (assumed)' : ''}`, 'no EVs'].filter(Boolean).join(' · ')}</div></div>`;
+  }
+  // The items a trainer uses in battle
+  function bagText(bag) {
+    const cnt = {};
+    bag.forEach(x => { cnt[x] = (cnt[x] || 0) + 1; });
+    return 'Uses items in battle: ' + Object.keys(cnt).map(x => (cnt[x] > 1 ? cnt[x] + ' × ' : '') + itemLink(x)).join(', ') + '.';
   }
   function teamOverview(ids) {
     const sets = ids.map(bset);
@@ -1662,14 +1662,11 @@
     const owners = mv ? ownerNames([bossName(b), bossName(mate)]) : null;
     pageCalc = { label: (mate ? `${bossName(b)} & ${bossName(mate)}` : bossName(b)) + ' · ' + b.place + (b.round ? ' · ' + b.round : ''), link: '#/boss/' + b.id, sets: allSets.slice(),
       split: mv ? tv.m.length : 0, who: owners };
-    h += `<div class="group-h${mv ? ' owner-h o0' : ''}">${mate ? esc(bossFull(b)) : b.cat === 'partner' ? 'Their team' : 'Team'} <small>${tv.m.length} Pokémon</small></div><div class="sets">` +
+    h += `<div class="group-h${mv ? ' owner-h o0' : ''}">${mate ? esc(bossFull(b)) : b.cat === 'partner' ? 'Their team' : 'Team'} <small>${tv.m.length} Pokémon</small></div>${tv.bag ? `<div class="mini-note">${bagText(tv.bag)}</div>` : ''}<div class="sets">` +
       tv.m.map((i, j) => setCard(bset(i), !mate && j === 0 && b.cat !== 'partner' && tv.m.length > 1, j, mv ? { name: owners[0], n: 0 } : null)).join('') + '</div>';
     if (mv) {
-      h += `<div class="group-h owner-h o1"><a href="#/boss/${mate.id}">${esc(bossFull(mate))}</a> <small>${mv.m.length} Pokémon · fights together with ${esc(bossName(b))}</small></div><div class="sets">` +
+      h += `<div class="group-h owner-h o1"><a href="#/boss/${mate.id}">${esc(bossFull(mate))}</a> <small>${mv.m.length} Pokémon · fights together with ${esc(bossName(b))}</small></div>${mv.bag ? `<div class="mini-note">${bagText(mv.bag)}</div>` : ''}<div class="sets">` +
         mv.m.map((i, j) => setCard(bset(i), false, tv.m.length + j, { name: owners[1], n: 1 })).join('') + '</div>';
-    }
-    if (tv.m.some(i => (BSETS[i][5] || 0) & 4)) {
-      h += '<div class="mini-note">Sets marked “From the community wiki” come from FredericDlugi’s Platinum Renegade wiki, not from Drayano’s documentation.</div>';
     }
     return h;
   }
@@ -1716,8 +1713,7 @@
       ids.map(id => `<div class="hl-row"><a class="hl-mon" href="#/dex/${id}"><img class="px" loading="lazy" src="${spr(id)}" alt=""><span>${esc(mon(id).name)}</span></a>` +
         `<div class="hl-items">${heldChips(id)}</div></div>`).join('') +
       `</div><div class="mini-note">Wild Pokémon sometimes hold an item: catch them, or take it with Thief or Covet. Tap an item to see what it does.` +
-      (RP ? ' Renegade Platinum gives wild Pokémon the items they hold in Ultra Sun and Ultra Moon (Drayano’s Pokémon Changes).'
-        : GAME === 'bbvw' ? ' Blaze Black and Volt White change some of the items wild Pokémon hold (Drayano’s Pokémon Changes).' : '') + '</div></div>';
+      (GAME === 'bbvw' ? ' Blaze Black and Volt White change some of the items wild Pokémon hold (Drayano’s Pokémon Changes).' : '') + '</div></div>';
   }
   // "Ability · Item · Nature" with the ability and the item tappable
   const subLinks = (ab, item, rest) => [ab ? `<button type="button" class="ab-link" data-ability="${esc(ab)}">${esc(ab)}</button>` : '',
@@ -3013,17 +3009,19 @@
   }
   function loadCalc() {
     const c = store.get(gk('calc'), null) || {};
+    // The list of trainer teams changes with the data: a saved position in an older list means nothing
+    const sameSets = c.nSets == null ? !RP : c.nSets === BSETS.length;
     const f = Object.assign(freshField(), c.field || {});
     if (!Array.isArray(f.refl) || f.refl.length !== 2) f.refl = [false, false];
     if (!Array.isArray(f.ls) || f.ls.length !== 2) f.ls = [false, false];
     // calc.me is a slot of the team of a run: start from the first slot when another run is active
-    const o = { run: RUN.id, me: typeof c.me === 'number' && (c.run === RUN.id || c.run == null) ? c.me : 0, meMon: cleanMon(c.meMon), opp: null,
+    const o = { nSets: BSETS.length, run: RUN.id, me: typeof c.me === 'number' && (c.run === RUN.id || c.run == null) ? c.me : 0, meMon: cleanMon(c.meMon), opp: null,
       meBox: c.run === RUN.id && typeof c.meBox === 'string' ? c.meBox : '',
       meSt: cleanSt(c.meSt), oppSt: cleanSt(c.oppSt), field: f, ui: c.ui || {} };
     if (c.opp && c.opp.mon) {
       const mm = cleanMon(c.opp.mon);
       if (mm) {
-        o.opp = { label: String(c.opp.label || ''), link: String(c.opp.link || ''), sets: (c.opp.sets || []).filter(i => typeof i === 'number' && BSETS[i]), k: c.opp.k | 0, mon: mm,
+        o.opp = { label: String(c.opp.label || ''), link: String(c.opp.link || ''), sets: (sameSets && c.opp.sets || []).filter(i => typeof i === 'number' && BSETS[i]), k: c.opp.k | 0, mon: mm,
           split: c.opp.split | 0, who: Array.isArray(c.opp.who) && c.opp.who.length === 2 ? c.opp.who.map(String) : null };
       }
     }
@@ -3422,10 +3420,10 @@
       TM_LINE + '.</p>',
     rp: '<p><b>Renegade Platinum Dex</b> is an unofficial, offline Pokédex for Drayano\'s <i>Pokémon Renegade Platinum</i> v1.3.0. It works without internet.</p>' +
       '<p><b>Data sources</b></p><ul>' +
-      '<li>Drayano\'s official Renegade Platinum documentation of wild Pokémon, trainer teams, special events, trades, evolutions and item, move and Pokémon changes, from the <a href="https://github.com/zhenga8533-archive/renegade-platinum-wiki">renegade-platinum-wiki archive</a> by zhenga8533.</li>' +
-      '<li>The spots on the item map from the files of Renegade Platinum itself.</li>' +
-      '<li>Pokémon and trainer sprites, moves, learnsets and the Type Master teams from FredericDlugi\'s <a href="https://github.com/FredericDlugi/platinum-renegade-wiki">Platinum Renegade wiki</a>.</li>' +
-      '<li>Base data such as Gen 4 abilities, types, base stats, evolution chains, catch rates and weights from <a href="https://pokeapi.co/">PokéAPI</a>.</li>' +
+      '<li>Drayano\'s official Renegade Platinum documentation of special events, trades, honey trees, item places, the Classic version and what changed, from the <a href="https://github.com/zhenga8533-archive/renegade-platinum-wiki">renegade-platinum-wiki archive</a> by zhenga8533.</li>' +
+      '<li>The files of Renegade Platinum itself, Complete version, for trainer teams, wild Pokémon with rates and levels, held items, learnsets, TMs, tutors, catch rates, move values and the spots on the item map.</li>' +
+      '<li>Pokémon and trainer sprites and move descriptions from FredericDlugi\'s <a href="https://github.com/FredericDlugi/platinum-renegade-wiki">Platinum Renegade wiki</a>.</li>' +
+      '<li>Evolution chains and weights from <a href="https://pokeapi.co/">PokéAPI</a>.</li>' +
       '<li>Battle mechanics, move effects and Pokémon Center trainer days from the <a href="https://github.com/pret/pokeplatinum">pret/pokeplatinum</a> decompilation.</li></ul>' +
       TM_LINE + ' or with Drayano.</p>',
     bw: '<p><b>Black / White mode</b> covers the original <i>Pokémon Black</i> and <i>Pokémon White</i>, English versions. It works without internet.</p>' +
@@ -4006,7 +4004,7 @@
     if (T.swarm) h += block('<span class="emo">📺</span>', 'Swarm', 'when the TV news reports one here', lv.walk, T.swarm, false);
     if (T.radar) h += block(`<img class="px" src="img/items/poke-radar.png" alt="">`, 'Poké Radar', PT ? 'after the National Pokédex' : '', lv.walk, T.radar, false);
     DUAL.forEach(m => {
-      if (T[m]) h += block(GBA_ICON, 'Dual-slot: ' + DUAL_NAME[m], 'with Pokémon ' + DUAL_NAME[m] + ' in the DS', lv.walk, T[m], false);
+      if (T[m]) h += block(GBA_ICON, 'Dual-slot: ' + DUAL_NAME[m], (m === 'gba' ? 'with a Pokémon GBA game in the DS' : 'with Pokémon ' + DUAL_NAME[m] + ' in the DS'), lv.walk, T[m], false);
     });
     Object.keys(DAILY).forEach(m => {
       if (T[m]) h += block('<span class="emo">📅</span>', DAILY[m][0], DAILY[m][1], lv.walk, T[m], false);
@@ -4115,7 +4113,7 @@
     }
     return time +
       '<div class="card"><h2>Fishing</h2><div class="prose"><ul>' +
-      '<li>Fishing levels are fixed: Old Rod Lv. 10, Good Rod Lv. 25, Super Rod Lv. 50.</li>' +
+      '<li>Fishing levels are fixed: Old Rod Lv. 10, Good Rod Lv. 25, Super Rod Lv. 50. On Routes 225 to 230 the Super Rod gives Lv. 65.</li>' +
       '<li>Every cast gets a bite.</li>' +
       '<li>Old Rod: Route 218 (gift from a Fisherman). Good Rod: Route 209. Super Rod: Snowpoint City.</li>' +
       '<li>Resort Area: surfing and fishing give a Magikarp of any level from 1 to 100.</li></ul></div></div>' +
@@ -4123,9 +4121,9 @@
       '<div class="card"><h2>Poké Radar</h2><div class="prose"><p>Professor Rowan gives you the Poké Radar early, in Sandgem Town. Pokémon listed under “Poké Radar” only show up in grass patches with yellow sparkles (not the shiny sparkles).</p></div></div>' +
       '<div class="card"><h2>Levels and rates</h2><div class="prose"><ul>' +
       '<li>A level range is the lowest and highest level you can meet. Many Pokémon only appear at one level.</li>' +
-      '<li>Rates are copied from the official documentation. A few rod lists there do not add up to 100% (Route 203, Route 230).</li>' +
+      '<li>Encounter rates and levels come from the files of Renegade Platinum itself.</li>' +
       '<li>The shiny rate is 1/512 unless you used the normal shiny rate patch.</li></ul></div></div>' +
-      '<div class="card"><h2>Evolution changes</h2><div class="prose"><p>Trade evolutions were replaced with items or level-ups, and a few other evolutions changed. They are marked “RP change” in each Pokémon’s evolution section, with where to find the item.</p></div></div>' +
+      '<div class="card"><h2>Evolution changes</h2><div class="prose"><p>Every trade evolution also works with an item or a level-up now, and a few other evolutions changed. They are marked “RP change” in each Pokémon’s evolution section, with where to find the item.</p></div></div>' +
       '<div class="card"><h2>Complete and Classic</h2><div class="prose"><p>Complete is the standard patch, with Drayano’s base stat buffs and new type changes. Classic leaves those out. Switch in More → Settings, or on any Pokémon page that differs.</p></div></div>';
   }
 
