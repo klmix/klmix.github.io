@@ -31,7 +31,7 @@
   const VER_LABEL = {};
   VERSIONS.forEach(v => { VER_LABEL[v[0]] = v[1]; });
   const DATA_LINE = RP ? `Renegade Platinum v${D.version} data` : `${GAME_NAME} data`;
-  const APP_VERSION = '2.5';
+  const APP_VERSION = '2.6';
 
   // ---------------------------------------------------------------- helpers
   const $ = (s, r) => (r || document).querySelector(s);
@@ -903,7 +903,7 @@
     const v = views.loc;
     const kinds = [['all', 'All']].concat(Object.keys(LOC_KIND).map(k => [k, LOC_KIND[k].label]));
     v.innerHTML = `<div class="search-wrap">${searchBox('loc-q', 'Search a place or a Pokémon', locF.q)}</div>` +
-      (OW ? `<a class="map-entry" href="#/map">${ICON.map}<span><b>Item map</b><small>Every item ball and hidden item, on the map of Sinnoh</small></span>${ICON.chev}</a>` : '') +
+      (OW ? `<a class="map-entry" href="#/map">${ICON.map}<span><b>Item map</b><small>Every item ball${PT ? '' : ', gift'} and hidden item, on the map of Sinnoh</small></span>${ICON.chev}</a>` : '') +
       `<div class="chips" id="loc-kinds">${NUZ ? `<button type="button" class="chip nz${locF.open ? ' on' : ''}" data-open="1">${ICON.skull}No encounter yet</button>` : ''}` +
       `${kinds.map(k => `<button type="button" class="chip${locF.kind === k[0] ? ' on' : ''}" data-kind="${k[0]}">${esc(k[1])}</button>`).join('')}</div>` +
       '<div class="count" id="loc-count"></div><div class="list" id="loc-list"></div>' +
@@ -3423,6 +3423,7 @@
     rp: '<p><b>Renegade Platinum Dex</b> is an unofficial, offline Pokédex for Drayano\'s <i>Pokémon Renegade Platinum</i> v1.3.0. It works without internet.</p>' +
       '<p><b>Data sources</b></p><ul>' +
       '<li>Drayano\'s official Renegade Platinum documentation of wild Pokémon, trainer teams, special events, trades, evolutions and item, move and Pokémon changes, from the <a href="https://github.com/zhenga8533-archive/renegade-platinum-wiki">renegade-platinum-wiki archive</a> by zhenga8533.</li>' +
+      '<li>The spots on the item map from the files of Renegade Platinum itself.</li>' +
       '<li>Pokémon and trainer sprites, moves, learnsets and the Type Master teams from FredericDlugi\'s <a href="https://github.com/FredericDlugi/platinum-renegade-wiki">Platinum Renegade wiki</a>.</li>' +
       '<li>Base data such as Gen 4 abilities, types, base stats, evolution chains, catch rates and weights from <a href="https://pokeapi.co/">PokéAPI</a>.</li>' +
       '<li>Battle mechanics, move effects and Pokémon Center trainer days from the <a href="https://github.com/pret/pokeplatinum">pret/pokeplatinum</a> decompilation.</li></ul>' +
@@ -4172,39 +4173,28 @@
   MAPS.forEach((m, i) => { m.i = i; MAP_BY_ID[m.id] = m; });
   const OW = MAP_BY_ID.sinnoh || null;
   const tmName = n => { const t = /^[TH]M\d\d$/.test(n) && D.tms && D.tms[n]; return t ? `${n} ${t.move}` : n; };
-  // Markers of the open game. st: 'pt' (Platinum), and for Renegade Platinum: 'same' (an ordinary
-  // item, which Drayano's lists leave out), 'conf' (his lists have it here too), 'likely', 'maybe'
-  // (one of cand), 'gone' (Platinum's item moved away, the new one is not documented), 'extra'
-  // (his lists name the place but no spot: marked next to the place's name)
-  const UNSURE = { likely: 1, maybe: 1, gone: 1, extra: 1 };
+  // Markers of the open game, both read from the games' own files. kind: 0 item ball, 1 hidden item,
+  // 2 a person gives it, 3 a story event, 4 a person sells it, 5 a Type Master (Renegade Platinum).
+  // items: [[name, quantity], ...]; was: Platinum's item at this spot; room: the house or cave without a
+  // map of its own that a mark at a door stands for (k: number in the row under the door, n: its length)
+  const MK_BALL = 0, MK_HIDDEN = 1, MK_GIFT = 2, MK_EVENT = 3, MK_SELL = 4, MK_BATTLE = 5;
+  const MK_NAME = ['item ball', 'hidden', 'gift', 'story event', 'for sale', 'Type Master'];
   function mapMarks(m) {
     if (m.marks) return m.marks;
-    const out = m.items.map((it, i) => {
-      const e = { m: m, i: i, x: it[0], z: it[1], h: !!it[2], pt: it[3], q: it[4], p: it[5], name: it[3], st: 'pt', cand: null };
-      const r = it[6];
-      if (!PT) {
-        if (r === 0) e.st = 'same';
-        else if (r === 1) e.st = 'conf';
-        else if (r[0] === 'l') { e.st = 'likely'; e.name = r[1]; }
-        else if (r[0] === 'm') { e.st = 'maybe'; e.name = null; e.cand = r[1]; e.nsp = r[2] || 1; }
-        else { e.st = 'gone'; e.name = null; }
-      }
-      return e;
-    });
-    if (!PT) (m.extra || []).forEach((x, j) => out.push({ m: m, i: m.items.length + j, x: x[0], z: x[1], h: x[3] === 1, gift: x[3] === 2, pt: null, q: 0, p: x[5], name: x[2], st: 'extra', cand: null, where: x[4], k: x[6], n: x[7] }));
-    m.marks = out;
-    return out;
+    m.marks = PT ? m.items.map((it, i) => ({ m: m, i: i, x: it[0], z: it[1], kind: it[2], h: !!it[2], items: [[it[3], it[4]]], name: it[3], q: it[4], p: it[5] }))
+      : m.rp.map((it, i) => ({ m: m, i: i, x: it[0], z: it[1], kind: it[2], h: it[2] === MK_HIDDEN, items: it[3], name: it[3][0][0], q: it[3][0][1], p: it[4],
+        was: it[5] || null, row: it.length > 6, room: it[6] || '', k: it[7], n: it[8] }));
+    return m.marks;
   }
   let ALLMARKS = null;
   const allMarks = () => ALLMARKS || (ALLMARKS = MAPS.reduce((a, m) => a.concat(mapMarks(m)), []));
-  const markKeys = e => e.name ? [itemKey(e.name)] : (e.cand || []).map(itemKey);
-  const markLabel = e => e.name ? tmName(e.name) : e.cand ? 'One of ' + e.cand.length + ' items' : 'Unknown item';
+  const markKeys = e => e.items.map(x => itemKey(x[0]));
+  const markLabel = e => tmName(e.name) + (e.items.length > 1 ? ` + ${e.items.length - 1} more` : '');
   const markWhere = e => e.m === OW ? (LOC[e.p] ? LOC[e.p].name : 'Sinnoh') : e.m.name;
   const markHref = e => `#/map/${e.m.id}/${e.i}`;
   // Does the mark match the search (a key from norm())?
   function markHit(e, q) {
-    if (e.name && norm(tmName(e.name)).indexOf(q) >= 0) return true;
-    return !!(e.cand && e.cand.some(n => norm(tmName(n)).indexOf(q) >= 0));
+    return e.items.some(x => norm(tmName(x[0])).indexOf(q) >= 0);
   }
   // The map that shows a place best: the overworld when the place has its name there
   function placeMap(pid) {
@@ -4217,8 +4207,7 @@
     frame: 0, tiles: new Map(), ptr: new Map(), down: null, moved: false, pinch: null, sel: null, q: '', qk: '',
     lboxes: [], lastTap: null, ro: null };
   const MAP_BG = '#0f151c';
-  const MARK_COL = { pt: '#e53935', same: '#e53935', conf: '#e53935', likely: '#f9a825', maybe: '#f9a825', gone: '#90a4ae', extra: '#f9a825' };
-  const HIDDEN_COL = '#8e6cf0', GIFT_COL = '#43a047';
+  const MARK_COL = ['#e53935', '#8e6cf0', '#43a047', '#00897b', '#f9a825', '#3949ab'];
   const S_BIG = 0.45, S_MAX = 4;
   const DOOR_PATH = typeof Path2D === 'function' ? new Path2D('M9.5 6.5l6 5.5-6 5.5z') : null;
   let ATLAS = null;
@@ -4267,7 +4256,7 @@
       '<div class="map-zoom"><button type="button" data-mz="in" aria-label="Zoom in">' + ICON.add + '</button>' +
       '<button type="button" data-mz="out" aria-label="Zoom out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 13H5v-2h14v2z"/></svg></button>' +
       '<button type="button" data-mz="fit" aria-label="Show the whole map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15H3v4a2 2 0 0 0 2 2h4v-2H5v-4zM5 5h4V3H5a2 2 0 0 0-2 2v4h2V5zm14-2h-4v2h4v4h2V5a2 2 0 0 0-2-2zm0 16h-4v2h4a2 2 0 0 0 2-2v-4h-2v4z"/></svg></button></div>' +
-      `<button type="button" class="map-legend" data-mlegend><i class="lg-ball"></i>Item ball<i class="lg-hid"></i>Hidden${PT ? '' : '<i class="lg-unsure">?</i>Spot not exact'}</button>` +
+      `<button type="button" class="map-legend" data-mlegend><i class="lg-ball"></i>Item ball<i class="lg-hid"></i>Hidden${PT ? '' : '<i class="lg-gift"></i>Gift<i class="lg-event"></i>Event'}</button>` +
       '</div>';
   }
 
@@ -4445,10 +4434,10 @@
     }
     if (MV.entry && !MV.pending) MV.entry.mv = { id: m.id, x: Math.round(MV.x), y: Math.round(MV.y), s: +MV.s.toFixed(4) };
   }
-  // Screen position of a mark; items without a spot sit in rows under their place's name
+  // Screen position of a mark; items inside a house sit in rows under its door
   function markXY(e) {
     const px = MAPD.px, x = ((e.x + 0.5) * px - MV.x) * MV.s, y = ((e.z + 0.5) * px - MV.y) * MV.s;
-    if (e.st !== 'extra') return [x, y];
+    if (!e.row) return [x, y];
     const big = MV.s >= S_BIG, per = Math.min(e.n, 6), gap = big ? 32 : 11, row = Math.floor(e.k / per);
     const cnt = Math.min(per, e.n - row * per);
     return [x + (e.k % per - (cnt - 1) / 2) * gap, y + (big ? 28 : 11) + row * gap];
@@ -4460,7 +4449,7 @@
   }
   function drawMark(ctx, e, x, y, big, hit, atl) {
     ctx.globalAlpha = hit ? 1 : 0.25;
-    const col = e.gift ? GIFT_COL : e.h && !UNSURE[e.st] ? HIDDEN_COL : MARK_COL[e.st];
+    const col = MARK_COL[e.kind];
     if (!big) {
       ctx.beginPath(); ctx.arc(x, y, 4, 0, 6.2832);
       ctx.fillStyle = col; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = '#fff'; ctx.stroke();
@@ -4470,23 +4459,17 @@
     ctx.beginPath(); ctx.arc(x, y, 14, 0, 6.2832);
     ctx.fillStyle = e.h ? 'rgba(244,240,255,.9)' : '#fff'; ctx.fill();
     ctx.lineWidth = 3; ctx.strokeStyle = col;
-    if (e.h || (e.st === 'extra' && !e.gift)) ctx.setLineDash([4.4, 3]);
+    if (e.h) ctx.setLineDash([4.4, 3]);
     ctx.stroke();
     ctx.setLineDash([]);
-    const c = e.name ? ICONS.i[itemKey(e.name)] : null;
+    const c = ICONS.i[itemKey(e.name)];
     if (c != null && atl) ctx.drawImage(atl, (c % ICONS.n) * 32, Math.floor(c / ICONS.n) * 32, 32, 32, x - 12, y - 12, 24, 24);
     else {
       ctx.fillStyle = '#5d6470'; ctx.font = '700 15px Roboto, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText('?', x, y + 1);
     }
-    if (e.st === 'likely' || (e.st === 'extra' && !e.gift)) { // a small "?" badge: the spot is not certain
-      ctx.beginPath(); ctx.arc(x + 11, y - 11, 6.5, 0, 6.2832);
-      ctx.fillStyle = MARK_COL.likely; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = '#fff'; ctx.stroke();
-      ctx.fillStyle = '#3e2a00'; ctx.font = '800 10px Roboto, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('?', x + 11, y - 10.5);
-    }
-    if (e.q > 1 && !UNSURE[e.st]) {
-      const t = '×' + e.q;
+    if (e.q > 1 || e.items.length > 1) {
+      const t = e.items.length > 1 ? '+' + (e.items.length - 1) : '×' + e.q;
       ctx.font = '700 10px Roboto, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       const tw = ctx.measureText(t).width + 7;
       ctx.fillStyle = '#263238'; rrect(ctx, x + 6, y + 5, tw, 13, 6.5); ctx.fill();
@@ -4676,16 +4659,15 @@
     const hits = allMarks().filter(e => markHit(e, q));
     const by = new Map();
     hits.forEach(e => { if (!by.has(e.m)) by.set(e.m, []); by.get(e.m).push(e); });
+    const hitItem = e => e.items.map(x => x[0]).find(n => norm(tmName(n)).indexOf(q) >= 0);
     const rows = [...by.entries()].map(([m, list]) =>
       `<div class="si-h">${esc(m === OW ? 'Sinnoh' : m.name)}</div><ul class="si-list map-res">` + list.map(e =>
-        `<li><button type="button" class="linkbtn" data-go="${markHref(e)}">${e.name ? itIcon(e.name, 24) : ''}<span>${esc(markLabel(e))}</span></button> ` +
-        `<small class="muted">${esc([e.m === OW ? markWhere(e) : '', spotKind(e)].filter(Boolean).join(' · '))}</small></li>`).join('') + '</ul>').join('');
+        `<li><button type="button" class="linkbtn" data-go="${markHref(e)}">${itIcon(hitItem(e), 24)}<span>${esc(tmName(hitItem(e)))}</span></button> ` +
+        `<small class="muted">${esc([e.m === OW ? markWhere(e) : '', e.room, e.kind ? MK_NAME[e.kind] : ''].filter(Boolean).join(' · '))}</small></li>`).join('') + '</ul>').join('');
     openSheet(() => `<h3>“${esc(MV.q)}” on the map</h3><div class="sheet-info">${rows}</div>` +
       '<div class="actions"><button type="button" class="btn primary" data-act="close">Close</button></div>',
     ev => { if (ev.target.closest('[data-act], [data-go]')) closeSheet(); });
   }
-  const spotKind = e => e.gift ? 'gift' : e.st === 'extra' ? 'spot not documented' : e.st === 'maybe' ? 'one of several' : e.st === 'likely' ? 'likely' :
-    e.st === 'gone' ? 'unknown' : e.h ? 'hidden' : '';
 
   // ---- sheets
   function mapPicker() {
@@ -4709,24 +4691,21 @@
   }
   function mapLegend() {
     const n = allMarks().length;
-    let h = `<h3>About the map</h3><div class="sheet-info"><p>${n} items: every item ball and hidden item of ${PT ? 'Pokémon Platinum' : 'Renegade Platinum'}, on the maps of the game seen from above. ` +
+    let h = `<h3>About the map</h3><div class="sheet-info"><p>${n} spots: every item ball and hidden item of ${PT ? 'Pokémon Platinum' : 'Renegade Platinum, and the items people give you or sell you'}, on the maps of the game seen from above. ` +
       'Drag to move, pinch, scroll or double-tap to zoom. Tap an item to see what it is.</p>' +
       '<ul class="si-list map-leg"><li><i class="lg-ball"></i>Item ball: a Poké Ball on the ground</li>' +
       '<li><i class="lg-hid"></i>Hidden item: find it with the Dowsing MCHN, or press A on the spot</li>' +
-      '<li><i class="lg-door"></i>Entrance: tap it to open the map inside</li>' +
-      (PT ? '' : '<li><i class="lg-gift"></i>Gift: someone here gives it to you</li>');
-    if (!PT) {
-      h += '<li><i class="lg-unsure">?</i>Renegade Platinum item whose exact spot is not certain</li></ul>' +
-        '<p>Drayano’s documentation lists where Renegade Platinum’s items are by place, not by spot. So the map starts from Platinum’s spots:</p>' +
-        '<ul class="si-list"><li>Items his lists still name at that place keep their Platinum spot. So do ordinary items (Potions, Poké Balls, …), which his lists leave out.</li>' +
-        '<li>Where Platinum’s item is gone, the item he newly lists at that place is the likely one (with a “?”). With several new items and spots there, the spot shows all of them.</li>' +
-        '<li>New items with no spot left are marked next to the place’s name, with a dashed ring.</li></ul>';
-    } else h += '</ul>';
+      (PT ? '' : '<li><i class="lg-gift"></i>Gift: someone here gives it to you</li>' +
+        '<li><i class="lg-event"></i>Story event: you get it in a scene, or by checking something here</li>' +
+        '<li><i class="lg-battle"></i>Type Master: beat them for their Plate</li>' +
+        '<li><i class="lg-sell"></i>Someone here sells it</li>') +
+      '<li><i class="lg-door"></i>Entrance: tap it to open the map inside</li></ul>' +
+      (PT ? '' : '<p>All spots come from the files of Renegade Platinum itself. Items inside a house are marked at its door. Some people and events only appear later in the story.</p>');
     if (CAN_SAVE_MAP) {
       h += `<p>The website keeps the map pictures you have looked at for offline use. To keep all of them:</p>` +
         `<button type="button" class="btn small" data-msave>${ICON.download}Save all map pictures (${(MAPD.bytes / 1048576).toFixed(1)} MB)</button>`;
     }
-    h += '<p class="muted">Map pictures and spots: drawn from the pret/pokeplatinum decompilation.</p></div>';
+    h += `<p class="muted">Map pictures${PT ? ' and spots' : ''}: drawn from the pret/pokeplatinum decompilation.</p></div>`;
     openSheet(() => h + '<div class="actions"><button type="button" class="btn primary" data-act="close">Close</button></div>',
       ev => {
         const b = ev.target.closest('[data-msave]');
@@ -4758,21 +4737,19 @@
   // The sheet of one item on the map
   function spotSheet(e) {
     const where = markWhere(e), l = LOC[e.p];
-    let h = `<h3>${e.gift ? 'Gift' : e.h ? 'Hidden item' : e.st === 'extra' ? 'Item' : 'Item ball'}</h3><div class="sheet-info">`;
-    if (e.name) h += `<div class="si-name si-item">${itIcon(e.name, 32)}<span>${esc(tmName(e.name))}${e.q > 1 && !UNSURE[e.st] ? ' ×' + e.q : ''}</span></div>`;
-    else h += `<div class="si-name si-item"><span class="iic iq" aria-hidden="true">?</span><span>${e.cand ? 'One of these items' : 'Not documented'}</span></div>`;
-    h += `<p class="si-spot">${esc(e.st === 'extra' ? (e.gift ? 'From someone at ' : 'Somewhere at ') + e.where : where + (e.m !== OW && l && e.m.name.indexOf(l.name) < 0 ? ' (' + l.name + ')' : ''))}</p>`;
-    const ptn = e.pt ? tmName(e.pt) : '';
-    if (e.st === 'likely') h += `<p class="si-rp">Platinum has ${esc(ptn)} here. Renegade Platinum moved it, and ${esc(tmName(e.name))} is the only new item Drayano lists at ${esc(l ? l.name : where)} that fits this spot, so it is most likely this one. His lists give places, not exact spots.</p>`;
-    else if (e.st === 'maybe') h += `<p class="si-rp">Platinum has ${esc(ptn)} here. Renegade Platinum moved it. ` +
-      (e.nsp > 1 ? `${e.nsp} spots at ${esc(l ? l.name : where)} changed like this, and Drayano lists these new items there without saying which is where. This one is likely one of them:</p>`
-        : `Drayano lists these new items at ${esc(l ? l.name : where)} without their spots. This one is likely one of them:</p>`) +
-      `<div class="hl-items">${e.cand.map(n => `<button type="button" class="hl-item" data-item="${esc(n)}">${itIcon(n, 24)}<span>${esc(tmName(n))}</span></button>`).join('')}</div>`;
-    else if (e.st === 'gone') h += `<p class="si-rp">Platinum has ${esc(ptn)} here. Renegade Platinum moved that item away (it is not in Drayano’s lists for this place any more), and his lists do not say what is here now.</p>`;
-    else if (e.gift) h += `<p class="si-rp ok">In Platinum, someone at ${esc(l ? l.name : e.where)} gives you this item, and Drayano still lists it there: talk to the people around.</p>`;
-    else if (e.st === 'extra') h += `<p class="si-rp">Drayano’s documentation lists ${esc(tmName(e.name))} at ${esc(e.where)}${e.h ? ' (hidden)' : ''}, without its spot or how you get it, and no Platinum spot there is free for it. So it is marked next to the place’s name.</p>`;
-    else if (e.st === 'conf') h += '<p class="si-rp ok">Also in Drayano’s item lists for this place.</p>';
-    if (e.name) h += itemInfo(e.name, true);
+    const one = e.items.length === 1;
+    let h = `<h3>${['Item ball', 'Hidden item', 'Gift', 'Story event', 'For sale', 'Type Master'][e.kind]}</h3><div class="sheet-info">`;
+    if (one) h += `<div class="si-name si-item">${itIcon(e.name, 32)}<span>${esc(tmName(e.name))}${e.q > 1 ? ' ×' + e.q : ''}</span></div>`;
+    h += `<p class="si-spot">${esc((!e.room ? where : e.room.indexOf(where) >= 0 ? e.room : e.room + ', ' + where) + (e.m !== OW && l && e.m.name.indexOf(l.name) < 0 ? ' (' + l.name + ')' : ''))}</p>`;
+    const it = one ? 'it' : 'these items', at = e.room ? 'Someone inside' : 'Someone here';
+    if (e.kind === MK_GIFT) h += `<p class="si-rp">${at} ${one ? 'gives you this item' : 'gives you one or more of these items'}.</p>`;
+    else if (e.kind === MK_SELL) h += `<p class="si-rp">${at} sells ${it}.</p>`;
+    else if (e.kind === MK_BATTLE) h += `<p class="si-rp">Beat the Type Master ${e.room ? 'inside' : 'here'} to get this Plate.</p>`;
+    else if (e.kind === MK_EVENT) h += `<p class="si-rp">You get ${it} in a scene of the story ${e.room ? 'inside' : 'here'}, or by checking something ${e.room ? 'there' : 'on this spot'}.</p>`;
+    else if (!one) h += '<p class="si-rp">You get one of these items here.</p>';
+    if (e.was) h += `<p class="si-rp">In Platinum: ${esc(tmName(e.was))}.</p>`;
+    if (one) h += itemInfo(e.name, true);
+    else h += `<div class="hl-items">${e.items.map(x => `<button type="button" class="hl-item" data-item="${esc(x[0])}">${itIcon(x[0], 24)}<span>${esc(tmName(x[0]))}${x[1] > 1 ? ' ×' + x[1] : ''}</span></button>`).join('')}</div>`;
     h += '</div><div class="actions">' + (l ? `<a class="btn" href="#/loc/${e.p}">${esc(l.name)}</a>` : '') +
       '<button type="button" class="btn primary" data-act="close">Close</button></div>';
     openSheet(() => h, ev => {
@@ -4785,15 +4762,16 @@
     const marks = placeMarks(l.id);
     const pm = placeMap(l.id);
     if (!marks.length && !pm) return '';
-    const chip = e => `<a class="hl-item${UNSURE[e.st] ? ' unsure' : ''}" href="${markHref(e)}">${e.name ? itIcon(e.name, 24) : '<span class="iic iq" aria-hidden="true">?</span>'}` +
-      `<span>${esc(markLabel(e))}</span>${e.h ? '<b class="hid">hidden</b>' : ''}${UNSURE[e.st] ? '<b>?</b>' : ''}</a>`;
-    const vis = marks.filter(e => !e.h), hid = marks.filter(e => e.h);
+    const chip = e => `<a class="hl-item" href="${markHref(e)}">${itIcon(e.name, 24)}<span>${esc(markLabel(e))}</span>` +
+      (e.h ? '<b class="hid">hidden</b>' : e.kind > MK_GIFT ? `<b>${MK_NAME[e.kind]}</b>` : '') + '</a>';
+    const vis = marks.filter(e => e.kind === MK_BALL), hid = marks.filter(e => e.h), ppl = marks.filter(e => e.kind > MK_HIDDEN);
     let h = `<div class="area" id="area-items"><div class="area-h">Items <small class="muted">&nbsp;${marks.length} on the map</small></div><div class="card it-card">`;
     if (vis.length) h += `<div class="it-h">Item balls</div><div class="hl-items">${vis.map(chip).join('')}</div>`;
     if (hid.length) h += `<div class="it-h">Hidden items</div><div class="hl-items">${hid.map(chip).join('')}</div>`;
+    if (ppl.length) h += `<div class="it-h">From people and events</div><div class="hl-items">${ppl.map(chip).join('')}</div>`;
     if (!marks.length) h += '<div class="it-h">No item balls or hidden items here.</div>';
     if (pm) h += `<a class="btn small it-map" href="#/map/${pm.id}/${l.id}">${ICON.map}Show on the map</a>`;
-    h += '</div>' + (PT ? '' : '<div class="mini-note">Tap an item to see its spot. “?”: Drayano’s documentation lists the item at this place, not its exact spot.</div>') + '</div>';
+    h += '</div></div>';
     return h;
   }
   // Item sheet: where the item is on the map
@@ -4801,7 +4779,7 @@
     const k = itemKey(n), list = allMarks().filter(e => markKeys(e).indexOf(k) >= 0);
     if (!list.length) return '';
     return '<div class="si-h">On the map</div><ul class="si-list">' + list.slice(0, 12).map(e =>
-      `<li><a href="${markHref(e)}">${esc(markWhere(e))}</a> <small class="muted">${esc([e.h ? 'hidden' : 'item ball', UNSURE[e.st] ? spotKind(e) : ''].filter(Boolean).join(' · '))}</small></li>`).join('') +
+      `<li><a href="${markHref(e)}">${esc(markWhere(e))}</a> <small class="muted">${esc([e.room, MK_NAME[e.kind]].filter(Boolean).join(' · '))}</small></li>`).join('') +
       (list.length > 12 ? `<li class="muted">and ${list.length - 12} more</li>` : '') + '</ul>';
   }
 

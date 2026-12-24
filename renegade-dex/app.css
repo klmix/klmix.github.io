@@ -1417,12 +1417,15 @@ html.dark { --own0: #6aa6ff; --own1: #ff8a50; }
 }
 .map-legend i { margin-left: 4px; }
 .map-legend i:first-child { margin-left: 0; }
-.lg-ball, .lg-hid, .lg-unsure, .lg-door {
+.lg-ball, .lg-hid, .lg-gift, .lg-event, .lg-battle, .lg-sell, .lg-door {
   display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; border-radius: 50%; background: #fff;
   border: 3px solid #e53935; flex: 0 0 auto; box-sizing: border-box; font-style: normal;
 }
 .lg-hid { border-color: #8e6cf0; border-style: dashed; }
-.lg-unsure { border-color: #f9a825; font: 800 9px/1 Roboto, system-ui, sans-serif; color: #3e2a00; }
+.lg-gift { border-color: #43a047; }
+.lg-event { border-color: #00897b; }
+.lg-battle { border-color: #3949ab; }
+.lg-sell { border-color: #f9a825; }
 .lg-door { border-radius: 4px; background: #101822; border-color: #4fc3f7; border-width: 2px; }
 .map-leg li { list-style: none; display: flex; align-items: center; gap: 8px; margin-left: -18px; }
 .map-list { display: flex; flex-direction: column; margin-top: 6px; }
@@ -1439,17 +1442,10 @@ html.dark { --own0: #6aa6ff; --own1: #ff8a50; }
 .sheet-info .si-rp { background: rgba(249, 168, 37, .13); border-left: 3px solid #f9a825; padding: 8px 10px; border-radius: 6px; font-size: 14px; }
 .sheet-info .si-rp.ok { background: rgba(46, 125, 50, .1); border-left-color: var(--ok); }
 .sheet-info .si-rp + .hl-items { margin-top: 8px; }
-.iic.iq {
-  display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; background: none; border: 2px dashed #f9a825;
-  border-radius: 50%; color: #f9a825; font-weight: 800; font-size: 13px; box-sizing: border-box;
-}
-.sheet-info .si-name .iic.iq { width: 32px; height: 32px; font-size: 18px; }
 .sheet-info .si-name.si-item { display: flex; align-items: center; gap: 8px; }
 a.hl-item { color: var(--text); text-decoration: none; }
 .hl-item .hid { color: #8e6cf0; font-size: 11px; font-weight: 700; }
 html.dark .hl-item .hid { color: #b39dff; }
-.hl-item.unsure { box-shadow: inset 0 0 0 1.5px rgba(249, 168, 37, .7); }
-.hl-item.unsure b:last-child { color: #c88400; }
 .it-card { padding: 10px 14px 14px; }
 .it-h { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 6px 0 6px; }
 .it-card .hl-items + .it-h { margin-top: 12px; }
@@ -1468,7 +1464,6 @@ body.web .view.pane-f.v-map > * { max-width: none; margin: 0; }
 body.web .map-top { left: 16px; top: 14px; right: auto; width: min(640px, calc(100% - 32px)); }
 body.web .map-pick { max-width: 300px; }
 body.web .pane-l .map-entry { margin: 4px 16px 10px; }
-.lg-gift { display: inline-flex; width: 15px; height: 15px; border-radius: 50%; background: #fff; border: 3px solid #43a047; box-sizing: border-box; flex: 0 0 auto; }
 /* v2.4: a TM's move on its item sheet */
 .sheet-info .si-move { display: block; margin: 4px 0 10px; }
 .sheet-info .si-move .si-tags { margin-top: 0; }
