@@ -1417,7 +1417,7 @@ html.dark { --own0: #6aa6ff; --own1: #ff8a50; }
 }
 .map-legend i { margin-left: 4px; }
 .map-legend i:first-child { margin-left: 0; }
-.lg-ball, .lg-hid, .lg-gift, .lg-event, .lg-battle, .lg-sell, .lg-door {
+.lg-ball, .lg-hid, .lg-gift, .lg-event, .lg-battle, .lg-sell, .lg-berry, .lg-door {
   display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; border-radius: 50%; background: #fff;
   border: 3px solid #e53935; flex: 0 0 auto; box-sizing: border-box; font-style: normal;
 }
@@ -1426,6 +1426,7 @@ html.dark { --own0: #6aa6ff; --own1: #ff8a50; }
 .lg-event { border-color: #00897b; }
 .lg-battle { border-color: #3949ab; }
 .lg-sell { border-color: #f9a825; }
+.lg-berry { border-color: #d81b60; }
 .lg-door { border-radius: 4px; background: #101822; border-color: #4fc3f7; border-width: 2px; }
 .map-leg li { list-style: none; display: flex; align-items: center; gap: 8px; margin-left: -18px; }
 .map-list { display: flex; flex-direction: column; margin-top: 6px; }
@@ -1480,6 +1481,18 @@ html.dark .tag-v.v-b { background: #0d1418; color: #eceff1; box-shadow: inset 0 
 html.dark .tag-v.v-w { background: #eceff1; color: #1b252b; box-shadow: none; }
 .tag-plasma { background: #e3eaf3; color: #2c4a6e; }
 html.dark .tag-plasma { background: #1d2a3a; color: #a7c3e6; }
+.tag-v.v-f { background: #d84315; color: #fff; }
+.tag-v.v-l { background: #2e7d32; color: #fff; }
+.tag-aqua { background: #e0ecfb; color: #174a8c; }
+.tag-magma { background: #fde4e1; color: #9a1f12; }
+.tag-rocket { background: #e8e6ea; color: #3b3340; }
+.tag-frontier { background: #fbefd2; color: #6f5200; }
+html.dark .tag-aqua { background: #1b2c47; color: #a5c8f7; } html.dark .tag-magma { background: #45201b; color: #f7b0a6; }
+html.dark .tag-rocket { background: #353039; color: #d3cad9; } html.dark .tag-frontier { background: #3d3216; color: #f0d186; }
+.mi.cave { color: #8a5a2b; background: rgba(160, 103, 46, .14); }
+html.dark .mi.cave { color: #d9a878; }
+.prose li .mi { display: inline-flex; vertical-align: -7px; }
+.cf-note { padding: 6px 0 0; }
 img.enc5 { width: 26px; height: 26px; object-fit: contain; }
 .blk-h .bi img.enc5 { width: 28px; height: 28px; }
 .prose li img.enc5 { width: 22px; height: 22px; vertical-align: -6px; margin-right: 2px; }

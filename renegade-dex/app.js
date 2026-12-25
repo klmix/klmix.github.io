@@ -21,17 +21,22 @@
   const ANDROID = !!window.RPAndroid;
   // Generation 5 (Black / White and Blaze Black / Volt White): versions, seasons, their own sprites
   const GEN5 = D.gen === 5;
+  // Generation 3 (Emerald and FireRed / LeafGreen): no time of day in the wild tables, their own sprites and items
+  const GEN3 = D.gen === 3;
+  // Wild tables with a method, version, seasons and their own levels: Gen 3 and Gen 5
+  const TABLES = GEN5 || GEN3;
+  const EM = GAME === 'em', FR = GAME === 'fr';
   // A ROM hack and the game it changes (Renegade Platinum: Platinum). The original games have no base.
   const BASE = GI.base && GAMES[GI.base] ? GAMES[GI.base] : null;
   const BASE_NAME = BASE ? BASE.name : '';
   const BASE_SHORT = BASE ? BASE.short : '';
   const HACK_TAG = GI.tag || GI.badge || '';
-  // The two versions of a Gen 5 game: [['b', 'Black'], ['w', 'White']]
+  // The two versions of a game: [['b', 'Black'], ['w', 'White']], [['f', 'FireRed'], ['l', 'LeafGreen']]
   const VERSIONS = D.versions || [];
   const VER_LABEL = {};
   VERSIONS.forEach(v => { VER_LABEL[v[0]] = v[1]; });
   const DATA_LINE = RP ? `Renegade Platinum v${D.version} data` : `${GAME_NAME} data`;
-  const APP_VERSION = '2.8';
+  const APP_VERSION = '2.9';
 
   // ---------------------------------------------------------------- helpers
   const $ = (s, r) => (r || document).querySelector(s);
@@ -64,7 +69,7 @@
   const savedSettings = store.get('settings', {}) || {};
   const settings = Object.assign({ ver: 'complete', theme: 'auto', starter: '', hero: '', game: 'rp', chg: 'btn' }, savedSettings);
   settings.game = GAME;
-  // Starter, player character and version (Gen 5: Black or White) are remembered per game
+  // Starter, player character and version (Black or White, FireRed or LeafGreen) are remembered per game
   // (rp: starter/hero, pt: ptStarter/ptHero, bw: bwStarter/bwHero/bwSide, ...)
   if (GAME !== 'rp') { settings.starter = savedSettings[GAME + 'Starter'] || ''; settings.hero = savedSettings[GAME + 'Hero'] || ''; }
   settings.side = VER_LABEL[savedSettings[GAME + 'Side']] ? savedSettings[GAME + 'Side'] : '';
@@ -78,7 +83,7 @@
     delete o.side;
     store.set('settings', o);
   };
-  // Gen 5: the version the player has ('' while not picked: both versions are shown)
+  // The version the player has ('' while not picked: both versions are shown)
   const sideOk = v => !v || !settings.side || v === settings.side;
   const verTag = v => (v && VER_LABEL[v] ? `<span class="tag tag-v v-${v}">${esc(VER_LABEL[v])}</span>` : '');
   const caught = new Set(store.get(gk('caught'), []).filter(n => typeof n === 'number'));
@@ -181,8 +186,16 @@
     });
   }
 
-  // Gen 5 wild encounters: the method [name, icon in img/enc5, what it is], in the order the pages list them
-  const METHOD5 = {
+  // Wild encounters: the method [name, icon, what it is], in the order the pages list them.
+  // The icon is a file in img/enc5 (Gen 5) or [class, the icon itself] (Gen 3)
+  const rodPic = k => ['', `<img class="px" src="img/items/${k}-rod.png" alt="">`];
+  const METHOD = GEN3 ? {
+    grass: ['Grass', ['grass', ICON.grass], ''], cave: ['Cave', ['cave', ICON.cave], ''], sand: ['Desert', ['cave', ICON.park], 'in the sand'],
+    walk: ['Walking', ['cave', ICON.route], ''], surf: ['Surfing', ['surf', ICON.surf], ''], dive: ['Diving', ['surf', ICON.down], 'in the seaweed underwater'],
+    rock: ['Rock Smash', ['cave', ICON.alert], 'in the rocks you break'], old: ['Old Rod', rodPic('old'), ''], good: ['Good Rod', rodPic('good'), ''],
+    super: ['Super Rod', rodPic('super'), ''], feebas: ['Feebas spots', rodPic('old'), 'any rod, on six tiles of the river'],
+    swarm: ['Mass outbreak', ['kind', '📺'], 'on some days, when the TV reports it']
+  } : {
     grass: ['Grass', 'grass', ''], dark: ['Dark grass', 'dark_grass', 'tall grass, double battles'],
     shake: ['Rustling grass', 'rustling_grass', 'grass that shakes'], cave: ['Cave', 'cave', ''],
     dust: ['Dust clouds', 'dust_cloud', 'clouds of dust in the cave'], sand: ['Sand', 'deep_sand', ''],
@@ -191,8 +204,11 @@
     fish: ['Fishing', 'fishing', 'Super Rod'], fish2: ['Fishing in ripples', 'rippling_fishing', 'Super Rod, where the water ripples'],
     swarm: ['Mass outbreak', 'grass', 'some days, after you get the National Pokédex']
   };
-  const METHOD5_ORDER = Object.keys(METHOD5);
-  const enc5Icon = m => `<img class="px enc5" src="img/enc5/${(METHOD5[m] || METHOD5.grass)[1]}.png" alt="">`;
+  const METHOD_ORDER = Object.keys(METHOD);
+  const encIcon = m => {
+    const ic = (METHOD[m] || METHOD.grass)[1];
+    return GEN3 ? `<span class="mi ${ic[0]}">${ic[1]}</span>` : `<img class="px enc5" src="img/enc5/${ic}.png" alt="">`;
+  };
   // Seasons change every month: January is spring, February summer, March autumn, April winter, May spring again
   const SEASONS = ['sp', 'su', 'au', 'wi'];
   const SEASON = { sp: 'Spring', su: 'Summer', au: 'Autumn', wi: 'Winter' };
@@ -269,25 +285,25 @@
     const mons = [];
     l.areas.forEach((a, ai) => {
       a.t.forEach(t => {
-        // Gen 5: a table of the other version is left out once the player picked theirs.
+        // Gen 3 and 5: a table of the other version is left out once the player picked theirs.
         // Rates are kept apart by method, version and seasons ("grass|b|sp,su").
-        if (GEN5 && !sideOk(t.v)) return;
-        const key = GEN5 ? [t.m, t.v || '', (t.z || []).join(',')].join('|') : t.m;
+        if (TABLES && !sideOk(t.v)) return;
+        const key = TABLES ? [t.m, t.v || '', (t.z || []).join(',')].join('|') : t.m;
         t.s.forEach(sl => {
           const e = get(sl[0]);
           let ar = null;
           e.areas.forEach(x => { if (x.ai === ai) ar = x; });
           if (!ar) { ar = { a: a, ai: ai, r: {}, lv: {} }; e.areas.push(ar); }
           ar.r[key] = (ar.r[key] || 0) + sl[1];
-          if (sl.length > 3) {   // Platinum and Gen 5 slots carry their own levels
-            const k = GEN5 ? key : WALK.indexOf(t.m) >= 0 ? 'walk' : t.m, o = ar.lv[k];
+          if (sl.length > 3) {   // Platinum, Gen 3 and Gen 5 slots carry their own levels
+            const k = TABLES ? key : WALK.indexOf(t.m) >= 0 ? 'walk' : t.m, o = ar.lv[k];
             ar.lv[k] = o ? [Math.min(o[0], sl[2]), Math.max(o[1], sl[3])] : [sl[2], sl[3]];
           }
           if (mons.indexOf(sl[0]) < 0) mons.push(sl[0]);
         });
       });
     });
-    (l.specials || []).forEach(s => (GEN5 && !sideOk(s.v) ? [] : s.mons).forEach(pid => {
+    (l.specials || []).forEach(s => (TABLES && !sideOk(s.v) ? [] : s.mons).forEach(pid => {
       get(pid).sp.push(s);
       if (mons.indexOf(pid) < 0) mons.push(pid);
     }));
@@ -299,7 +315,7 @@
   (() => {
     const byKey = {};
     LOCS.forEach(l => (l.specials || []).forEach(s => {
-      if (GEN5 && !sideOk(s.v)) return;
+      if (TABLES && !sideOk(s.v)) return;
       const k = s.kind + '|' + s.mons.join(',') + '|' + (s.notes || []).join('|');
       if (!byKey[k]) { byKey[k] = { s: s, locs: [] }; SPECIALS.push(byKey[k]); }
       byKey[k].locs.push(l);
@@ -355,10 +371,13 @@
   }
   const hasClassic = p => !!(p.classic || (p.forms && p.forms.some(f => f.classicStats || f.classicAbilities || f.classicTypes)));
 
-  // Sprites: Platinum's for the Gen 4 games, Black and White's for the Gen 5 games
-  const SPR_DIR = GEN5 ? 'img/pokemon5/' : 'img/pokemon/';
-  const TRAINER_DIR = GEN5 ? 'img/trainer5/' : 'img/trainer/';
-  const spr = (id, key) => `${SPR_DIR}${pad3(id)}${key ? '-' + key : ''}.png`;
+  // Sprites: Platinum's for the Gen 4 games, Black and White's for the Gen 5 games, Emerald's for the Gen 3 games.
+  // FireRed and LeafGreen drew some Pokémon in another way (items3.js: SPR3F): those are in pokemon3/f
+  const SPR_DIR = GEN5 ? 'img/pokemon5/' : GEN3 ? 'img/pokemon3/' : 'img/pokemon/';
+  const TRAINER_DIR = GEN5 ? 'img/trainer5/' : GEN3 ? `img/trainer3/${GAME}/` : 'img/trainer/';
+  const SPR_F = {};
+  if (FR) (window.SPR3F || []).forEach(n => { SPR_F[n] = 1; });
+  const spr = (id, key) => { const n = pad3(id) + (key ? '-' + key : ''); return `${SPR_DIR}${SPR_F[n] ? 'f/' : ''}${n}.png`; };
   const formSprite = (p, f) => (!f || (p.id === 479 && f.key === 'normal')) ? spr(p.id) : spr(p.id, f.key);
   // A wild slot's form ([species, %, lo, hi, form]): its own form, or a look such as Shellos's East Sea
   const slotKey = sl => {
@@ -657,7 +676,7 @@
     else if (r.root === 'team') { t = NUZ ? 'Nuzlocke' : 'Your team'; sub = `${RUN.name} · ${team.length} of 6`; }
     else if (r.page === 'runs') { t = 'Runs'; sub = `${runs.length} run${runs.length === 1 ? '' : 's'} · ${GAMES.order.length} games`; }
     else if (r.page === 'backup') { t = 'Backup'; sub = 'Move your runs to another device'; }
-    else if (r.root === 'calc') { t = 'Battle calculator'; sub = GAME_NAME + (GEN5 ? ' · Gen 5 damage rules' : ' · Gen 4 damage rules'); }
+    else if (r.root === 'calc') { t = 'Battle calculator'; sub = GAME_NAME + ` · Gen ${D.gen || 4} damage rules`; }
     else if (r.root === 'more') { t = 'More'; sub = GAME_NAME; }
     else if (r.page === 'mon') {
       const p = mon(r.id);
@@ -723,15 +742,15 @@
   const SORT_LABEL = { name: 'Sorted by name', loc: 'Sorted by where found first' };
   const CHG_LABEL = { any: 'Changed in ' + HACK_TAG, type: 'Type changed', stats: 'Stats changed', ab: 'Abilities changed', evo: 'Evolution changed', moves: 'Learns new moves' };
 
-  // Gen 5 rate keys of FIND: "method|version|seasons"
-  const key5 = k => { const x = k.split('|'); return { m: x[0], v: x[1] || '', z: x[2] ? x[2].split(',') : null }; };
-  const rank5 = m => { const i = METHOD5_ORDER.indexOf(m); return i < 0 ? 99 : i; };
+  // Rate keys of FIND in Gen 3 and 5: "method|version|seasons"
+  const rateKey = k => { const x = k.split('|'); return { m: x[0], v: x[1] || '', z: x[2] ? x[2].split(',') : null }; };
+  const methodRank = m => { const i = METHOD_ORDER.indexOf(m); return i < 0 ? 99 : i; };
   function methodLabel(areas) {
-    if (GEN5) {
+    if (TABLES) {
       const ms = {};
-      areas.forEach(x => Object.keys(x.r).forEach(k => { ms[key5(k).m] = 1; }));
-      const m = METHOD5_ORDER.filter(k => ms[k])[0];
-      return m ? METHOD5[m][0] : 'Wild';
+      areas.forEach(x => Object.keys(x.r).forEach(k => { ms[rateKey(k).m] = 1; }));
+      const m = METHOD_ORDER.filter(k => ms[k])[0];
+      return m ? METHOD[m][0] : 'Wild';
     }
     const r = {};
     areas.forEach(x => Object.keys(x.r).forEach(m => { r[m] = (r[m] || 0) + x.r[m]; }));
@@ -1001,15 +1020,18 @@
   BOSSES.forEach(b => { BOSS[b.id] = b; });
   // The starters of each generation, grass, fire, water (games.js: gen)
   const STARTERS_GEN = { 4: [['turtwig', 387, 'Turtwig'], ['chimchar', 390, 'Chimchar'], ['piplup', 393, 'Piplup']],
-    5: [['snivy', 495, 'Snivy'], ['tepig', 498, 'Tepig'], ['oshawott', 501, 'Oshawott']] };
-  const startersOf = g => STARTERS_GEN[(GAMES[g] || {}).gen === 5 ? 5 : 4];
-  const STARTERS = GEN5 && D.starters ? D.starters.map(x => [x[0], x[1], cap(x[0])]) : startersOf(GAME);
-  // Gen 4: Dawn's or Lucas's team depends on who you play as. Gen 5: no such battle, but the version matters.
-  const HEROES = GEN5 ? [] : [['lucas', 'Lucas'], ['dawn', 'Dawn']];
+    5: [['snivy', 495, 'Snivy'], ['tepig', 498, 'Tepig'], ['oshawott', 501, 'Oshawott']],
+    em: [['treecko', 252, 'Treecko'], ['torchic', 255, 'Torchic'], ['mudkip', 258, 'Mudkip']],
+    fr: [['bulbasaur', 1, 'Bulbasaur'], ['charmander', 4, 'Charmander'], ['squirtle', 7, 'Squirtle']] };
+  const startersOf = g => STARTERS_GEN[g] || STARTERS_GEN[(GAMES[g] || {}).gen === 5 ? 5 : 4];
+  const STARTERS = TABLES && D.starters ? D.starters.map(x => [x[0], x[1], cap(x[0])]) : startersOf(GAME);
+  // Gen 4: Dawn's or Lucas's team depends on who you play as. Emerald: the same with Brendan and May.
+  // Gen 5 and FireRed / LeafGreen: no such battle, but the version matters.
+  const HEROES = EM ? [['brendan', 'Brendan'], ['may', 'May']] : TABLES ? [] : [['lucas', 'Lucas'], ['dawn', 'Dawn']];
   // The legendary on the box of each version
-  const VER_MASCOT = { b: 643, w: 644 };
+  const VER_MASCOT = { b: 643, w: 644, f: 6, l: 3 };
   const BOSS_CATS = [['all', 'All'], ['gym', 'Gym Leaders'], ['rival', 'Rivals'], ['galactic', 'Team Galactic'], ['plasma', 'Team Plasma'],
-    ['league', 'League'], ['partner', 'Partners'], ['master', 'Type Masters'], ['other', 'Others']];
+    ['aqua', 'Team Aqua'], ['magma', 'Team Magma'], ['rocket', 'Team Rocket'], ['league', 'League'], ['partner', 'Partners'], ['frontier', 'Battle Frontier'], ['master', 'Type Masters'], ['other', 'Others']];
   const STAT_SHORT = ['HP', 'Atk', 'Def', 'SpA', 'SpD', 'Spe'];
   // nature -> [raised stat, lowered stat], indexes into STAT_SHORT
   const NATURE = {
@@ -1017,8 +1039,8 @@
     Timid: [5, 1], Hasty: [5, 2], Jolly: [5, 3], Naive: [5, 4], Modest: [3, 1], Mild: [3, 2], Quiet: [3, 5], Rash: [3, 4],
     Calm: [4, 1], Gentle: [4, 2], Sassy: [4, 5], Careful: [4, 3]
   };
-  const opponentOf = hero => (hero === 'lucas' ? 'dawn' : 'lucas');
-  const starterOf = k => STARTERS.filter(x => x[0] === k)[0] || ['', 387, cap(k)];
+  const opponentOf = hero => (HEROES.filter(x => x[0] !== hero)[0] || [''])[0];
+  const starterOf = k => STARTERS.filter(x => x[0] === k)[0] || ['', STARTERS[0][1], cap(k)];
 
   // Moves a Pokémon knows when it is created at a level: the last four level-up moves (as the game does it)
   function defaultMoves(p, fi, lv) {
@@ -1123,7 +1145,7 @@
     }
     if (showW) {
       h += '<div class="setup-row"><div class="lbl">You play as</div><div class="picks">' +
-        HEROES.map(x => `<button type="button" class="pick${settings.hero === x[0] ? ' on' : ''}" data-hero="${x[0]}"><img class="px" src="img/trainer/${x[0]}.png" alt=""><span>${x[1]}</span></button>`).join('') +
+        HEROES.map(x => `<button type="button" class="pick${settings.hero === x[0] ? ' on' : ''}" data-hero="${x[0]}"><img class="px" src="${TRAINER_DIR}${x[0]}.png" alt=""><span>${x[1]}</span></button>`).join('') +
         '</div></div>';
     }
     return h;
@@ -1134,15 +1156,17 @@
       const st = starterOf(settings.starter);
       return `<div class="card setup mini"><img class="px" src="${spr(st[1])}" alt="">` +
         `<div class="t">${esc(st[2])}${needW ? ' · playing as ' + esc(cap(settings.hero)) : ''}${needV ? ' · ' + esc(VER_LABEL[settings.side]) : ''}` +
-        `<small>${GEN5 ? 'Teams match your game' : 'Rival teams match your game'}</small></div>` +
+        `<small>${VERSIONS.length ? 'Teams match your game' : 'Rival teams match your game'}</small></div>` +
         '<button type="button" class="btn small" data-setup="open">Change</button></div>';
     }
     return `<div class="card setup">${gamePickers(true, needW, needV)}` +
       (GEN5 ? '<div class="help">Cheren’s and Bianca’s teams and the first Gym Leader depend on your starter. The last Gym Leader and N’s last team depend on your version, and so do some wild Pokémon. Picking your version hides what the other version has.</div>'
+        : EM ? '<div class="help">Your rival’s team depends on your starter. You battle May if you play as Brendan, and Brendan if you play as May.</div>'
+        : FR ? '<div class="help">Your rival’s team depends on your starter. Some wild Pokémon, gifts and trades are only in one version. Picking yours hides what the other version has.</div>'
         : '<div class="help">Barry’s team depends on your starter. Dawn’s or Lucas’s team depends on your starter and on who you play as.</div>') +
       (setupOpen ? '<div class="setup-done"><button type="button" class="btn small" data-setup="close">Done</button></div>' : '') + '</div>';
   }
-  // Gen 5: the version decides which wild Pokémon, events and battles are shown, so the page loads again
+  // The version decides which wild Pokémon, events and battles are shown, so the page loads again
   function setSide(v) {
     v = VER_LABEL[v] ? v : '';
     if (v === settings.side) { if (setupOpen) { setupOpen = false; if ($('#boss-setup')) $('#boss-setup').innerHTML = setupCard(); } return; }
@@ -1218,7 +1242,7 @@
     $('#boss-list').innerHTML = html;
     $('#boss-count').textContent = `${n} battle${n === 1 ? '' : 's'}` + (q ? '' : ', in story order');
     $('#boss-empty').hidden = n > 0;
-    $('#boss-setup').hidden = (GEN5 ? ['all', 'rival', 'gym', 'plasma'] : ['all', 'rival', 'partner']).indexOf(bossF.cat) < 0;
+    $('#boss-setup').hidden = (GEN5 ? ['all', 'rival', 'gym', 'plasma'] : FR ? ['all', 'rival', 'league'] : ['all', 'rival', 'partner']).indexOf(bossF.cat) < 0;
     $('[data-clear="boss-q"]').hidden = !bossF.q;
   }
   function onBossRootClick(ev) {
@@ -1246,7 +1270,7 @@
 
   // ---- every trainer
   // Gen 5: a trainer of the other version is left out once the player picked theirs (Black City, Opelucid Gym)
-  const TRAINERS = (D.trainers || []).filter(t => !(PT && t.b && PARTNER_IDS[t.b]) && (!GEN5 || sideOk(t.v)));
+  const TRAINERS = (D.trainers || []).filter(t => !(PT && t.b && PARTNER_IDS[t.b]) && (!TABLES || sideOk(t.v)));
   const TR = {};
   TRAINERS.forEach((t, i) => { t.idx = i; TR[t.id] = t; });
   // Double battles against two trainers at once (from the game's battle scripts). They are shown as one battle.
@@ -1373,6 +1397,7 @@
     'Waiter': 'waiter', 'Waitress': 'waitress', 'Worker': 'worker', 'Youngster': 'youngster' };
   const TR5_KEYS = Object.keys(TR5_CLASS).sort((a, b) => b.length - a.length);
   const trSprite = t => {
+    if (GEN3) return t.p ? `${TRAINER_DIR}${t.p}.png` : null;   // the picture the game itself gives this trainer
     if (GEN5) {
       const k = TR5_KEYS.filter(c => t.n.indexOf(c + ' ') === 0)[0];
       return k ? `img/trainer5/c/${TR5_CLASS[k]}.png` : null;
@@ -1643,7 +1668,7 @@
       h += `<div class="card setup${need ? ' need' : ''}">${need ? `<div class="setup-ask">${ask}</div>` : ''}${gamePickers(sel.hasS, sel.hasW, sel.hasV)}</div>`;
     }
     if (sel.needS || sel.needW || sel.needV) {
-      const rank = v => (v.s ? STARTERS.map(x => x[0]).indexOf(v.s) * 4 : 0) + (v.w && opponentOf(v.w) === 'dawn' ? 1 : 0) +
+      const rank = v => (v.s ? STARTERS.map(x => x[0]).indexOf(v.s) * 4 : 0) + (v.w && HEROES.length && opponentOf(v.w) === HEROES[1][0] ? 1 : 0) +
         (v.ver ? VERSIONS.map(x => x[0]).indexOf(v.ver) * 2 : 0);
       const list = sel.list.slice().sort((a, b) => rank(a) - rank(b));
       return h + `<div class="group-h">${list.length} possible teams</div><div class="card">${list.map(v => variantRow(v, sel, b)).join('')}</div>`;
@@ -1690,11 +1715,15 @@
   // Gen 5 items have their own atlas (img/item_icons5.png); their Black / White names map to the Platinum icon
   const ICONS = window.ITEMICON || { n: 32, i: {} };
   const ICONS5 = window.ITEMICON5 || { n: 8, i: {}, alias: {} };
-  // Gen 5 TMs teach other moves than in Platinum: the disc with the color of the move's type
+  // Items only the Gen 3 games have (img/item_icons3.png, items3.js), and what items do in those games
+  const ICONS3 = window.ITEMICON3 || { n: 8, i: {} };
+  const ICON_SETS = [[ICONS, 'img/item_icons.png']].concat(GEN5 ? [[ICONS5, 'img/item_icons5.png']] : GEN3 ? [[ICONS3, 'img/item_icons3.png']] : []);
+  const ITEMFX = Object.assign({}, window.ITEMFX, GEN3 ? window.ITEMFX3 : null);
+  // Gen 3 and 5 TMs teach other moves than in Platinum: the disc with the color of the move's type
   const DISC = { dragon: 'tm02', psychic: 'tm04', poison: 'tm06', fighting: 'tm08', ice: 'tm14', normal: 'tm15', water: 'tm03', grass: 'tm22',
     electric: 'tm24', ground: 'tm26', ghost: 'tm30', fire: 'tm35', rock: 'tm39', flying: 'tm40', dark: 'tm41', steel: 'tm47', bug: 'tm62' };
   function iconKey(n) {
-    const k = itemKey(n), t = GEN5 && /^[th]m\d\d$/.test(k) && D.tms ? D.tms[k.toUpperCase()] : null;
+    const k = itemKey(n), t = TABLES && /^[th]m\d\d$/.test(k) && D.tms ? D.tms[k.toUpperCase()] : null;
     if (t) {
       const mv = MOVES[MOVE_BY_NAME[t.move]], d = mv && DISC[mv[1]];
       return k[0] === 'h' && mv && mv[1] === 'water' ? 'hm03' : k[0] === 't' && d ? d : k;
@@ -1702,11 +1731,9 @@
     return ICONS.i[k] == null && ICONS5.alias && ICONS5.alias[k] ? ICONS5.alias[k] : k;
   }
   function itIcon(n, s) {
-    let A = ICONS, img = '';
-    const k = iconKey(n);
-    if (ICONS.i[k] == null && ICONS5.i[k] != null) { A = ICONS5; img = 'background-image:url(img/item_icons5.png);'; }
-    const c = A.i[k];
-    if (c == null) return '';
+    const k = iconKey(n), set = ICON_SETS.filter(a => a[0].i[k] != null)[0];
+    if (!set) return '';
+    const A = set[0], c = A.i[k], img = A === ICONS ? '' : `background-image:url(${set[1]});`;
     s = s || 24;
     return `<span class="iic" aria-hidden="true" style="${img}width:${s}px;height:${s}px;background-size:${A.n * s}px auto;` +
       `background-position:-${(c % A.n) * s}px -${Math.floor(c / A.n) * s}px"></span>`;
@@ -1717,7 +1744,7 @@
   function locHeld(l) {
     const ids = [];
     const add = id => { if (HELD[id] && ids.indexOf(id) < 0) ids.push(id); };
-    l.areas.forEach(a => a.t.forEach(t => { if (!GEN5 || sideOk(t.v)) t.s.forEach(s => add(s[0])); }));
+    l.areas.forEach(a => a.t.forEach(t => { if (!TABLES || sideOk(t.v)) t.s.forEach(s => add(s[0])); }));
     (l.specials || []).forEach(s => { if (s.kind === 'legendary' || s.kind === 'static') s.mons.forEach(add); });
     return ids;
   }
@@ -1733,7 +1760,7 @@
     item ? itemLink(item) : '', esc(rest || '')].filter(Boolean).join(' · ');
   // What an item does, where to find it and who holds it (the body of its sheet)
   function itemInfo(n, onMap) {
-    const k = itemKey(n), fx = (window.ITEMFX || {})[k] || null;
+    const k = itemKey(n), fx = ITEMFX[k] || null;
     const tm = /^[TH]M\d\d$/.test(n) && D.tms ? D.tms[n] : null;
     const evos = tm ? [] : (D.evolutions || []).filter(e => e.methods.some(m => itemKey(m).indexOf(k) >= 0));
     // A TM or HM: the move of this game (Renegade Platinum changed some), not the item's own texts
@@ -1766,7 +1793,7 @@
     return h;
   }
   function itemSheet(n) {
-    const fx = (window.ITEMFX || {})[itemKey(n)] || null, name = fx && !GEN5 ? fx[0] : n;
+    const fx = ITEMFX[itemKey(n)] || null, name = fx && !TABLES ? fx[0] : n;
     const h = `<h3>Item</h3><div class="sheet-info"><div class="si-name si-item">${itIcon(name, 32)}<span>${esc(tmName(name))}</span></div>` + itemInfo(n, false);
     openSheet(() => h + '</div><div class="actions"><button type="button" class="btn primary" data-act="close">Close</button></div>',
       ev => { if (ev.target.closest('[data-act], a')) closeSheet(); });
@@ -2773,7 +2800,7 @@
   function itemSelect(cur) {
     const known = [];
     let h = `<select data-f="item"><option value=""${cur ? '' : ' selected'}>None</option>`;
-    (GEN5 ? CALC.BATTLE_ITEMS5 : CALC.BATTLE_ITEMS).forEach(g => {
+    (GEN5 ? CALC.BATTLE_ITEMS5 : GEN3 ? CALC.BATTLE_ITEMS3 : CALC.BATTLE_ITEMS).forEach(g => {
       h += `<optgroup label="${esc(g[0])}">` + g[1].map(n => { known.push(n); return `<option${n === cur ? ' selected' : ''}>${esc(n)}</option>`; }).join('') + '</optgroup>';
     });
     if (cur && known.indexOf(cur) < 0) h += `<option selected>${esc(cur)}</option>`;
@@ -3010,8 +3037,10 @@
   const STATUSES = [['', 'None'], ['brn', 'Burn'], ['par', 'Paralysis'], ['psn', 'Poison'], ['tox', 'Bad poison'], ['slp', 'Sleep'], ['frz', 'Freeze']];
   const BOOSTS = ['Atk', 'Def', 'SpA', 'SpD', 'Spe', 'Accuracy', 'Evasion'];
   const WEATHERS = [['', 'None'], ['sun', 'Sun'], ['rain', 'Rain'], ['sand', 'Sand'], ['hail', 'Hail']];
+  // Gen 3: the Badges that raise the stats of your Pokémon (each step holds until the next one)
+  const BADGE_STEPS = [[0, 'None'], [1, '1 or 2'], [3, '3 or 4'], [5, '5 or 6'], [7, '7 or 8']];
   const freshSt = () => ({ hp: 100, status: '', boosts: [0, 0, 0, 0, 0, 0, 0] });
-  const freshField = () => ({ weather: '', double: false, refl: [false, false], ls: [false, false], trickRoom: false, gravity: false });
+  const freshField = () => ({ weather: '', double: false, refl: [false, false], ls: [false, false], trickRoom: false, gravity: false, badges: 0 });
   function cleanSt(st) {
     const o = freshSt();
     if (!st || typeof st !== 'object') return o;
@@ -3027,6 +3056,7 @@
     const f = Object.assign(freshField(), c.field || {});
     if (!Array.isArray(f.refl) || f.refl.length !== 2) f.refl = [false, false];
     if (!Array.isArray(f.ls) || f.ls.length !== 2) f.ls = [false, false];
+    f.badges = clampInt(f.badges, 0, 8, 0);
     // calc.me is a slot of the team of a run: start from the first slot when another run is active
     const o = { nSets: BSETS.length, run: RUN.id, me: typeof c.me === 'number' && (c.run === RUN.id || c.run == null) ? c.me : 0, meMon: cleanMon(c.meMon), opp: null,
       meBox: c.run === RUN.id && typeof c.meBox === 'string' ? c.meBox : '',
@@ -3074,7 +3104,7 @@
     const stats = monStats(m);
     return { id: m.id, name: monName(m), types: lk.types, lv: m.lv, stats: stats, hp: Math.max(1, Math.round(stats[0] * st.hp / 100)),
       ability: m.ab, item: m.item, status: st.status, boosts: st.boosts, kg: p.kg || 0, iv: m.iv,
-      nfe: !!(EVO_FROM[m.id] && EVO_FROM[m.id].length), gen: GEN5 ? 5 : 4 };
+      nfe: !!(EVO_FROM[m.id] && EVO_FROM[m.id].length), gen: D.gen || 4 };
   }
   const fmt1 = x => (Math.round(x * 10) / 10).toFixed(1).replace(/\.0$/, '');
   function fmtChance(p) {
@@ -3170,7 +3200,9 @@
       `<div class="seg" data-cwseg="1">${WEATHERS.map(w => `<button type="button" data-cw="${w[0]}" class="${f.weather === w[0] ? 'on' : ''}">${w[1]}</button>`).join('')}</div>` +
       '<div class="cf-tg">' + tg('refl0', 'Your Reflect', f.refl[0]) + tg('ls0', 'Your Light Screen', f.ls[0]) +
       tg('refl1', 'Their Reflect', f.refl[1]) + tg('ls1', 'Their Light Screen', f.ls[1]) +
-      tg('double', 'Double battle', f.double) + tg('trickRoom', 'Trick Room', f.trickRoom) + tg('gravity', 'Gravity', f.gravity) + '</div></div>';
+      tg('double', 'Double battle', f.double) + (GEN3 ? '' : tg('trickRoom', 'Trick Room', f.trickRoom) + tg('gravity', 'Gravity', f.gravity)) + '</div>' +
+      (GEN3 ? `<div class="cs-lbl">Your Badges</div><div class="cf-tg">${BADGE_STEPS.map(x => `<button type="button" class="chip${f.badges === x[0] ? ' on' : ''}" data-cbadge="${x[0]}">${x[1]}</button>`).join('')}</div>` +
+        '<div class="mini-note cf-note">Badges raise the stats of your own Pokémon by 10%: Attack with the 1st Badge, Speed with the 3rd, Defense with the 5th, Sp. Atk and Sp. Def with the 7th.' + (EM ? ' They do not count in the Battle Frontier.' : ' They do not count in the Trainer Tower.') + '</div>' : '') + '</div>';
   }
   function speedHtml(A, B, me, opp) {
     const f = calc.field;
@@ -3197,6 +3229,7 @@
   function resultsHtml(me, opp) {
     const f = calc.field;
     const A = battler(me, calc.meSt), B = battler(opp, calc.oppSt);
+    if (GEN3) A.badges = f.badges;
     const sA = CALC.speedOf(A, f), sB = CALC.speedOf(B, f);
     const meFirst = sA === sB ? null : ((sA > sB) !== !!f.trickRoom);
     const base = { weather: f.weather, double: f.double, gravity: f.gravity, trickRoom: f.trickRoom };
@@ -3209,7 +3242,7 @@
     h += `<div class="c-meatt"><div class="group-h">${esc(monName(me))} attacks <small>vs ${esc(monName(opp))}</small></div><div class="card cres">${list(A, B, me, fMe)}</div></div>`;
     h += `<div class="c-oppatt"><div class="group-h">${esc(monName(opp))} attacks <small>vs ${esc(monName(me))}</small></div><div class="card cres">${list(B, A, opp, fOpp)}` +
       (opp.guess ? '<div class="mini-note">Its moves are a guess (last four level-up moves).</div>' : '') + '</div></div>';
-    h += `<div class="c-foot mini-note calc-foot">Damage uses ${GEN5 ? 'the Black and White' : 'Platinum’s'} formula, with random rolls from 85 to 100%. KO chances leave out critical hits and healing such as Leftovers or Berries. Tap a move for crits and all rolls.</div>`;
+    h += `<div class="c-foot mini-note calc-foot">Damage uses ${GEN5 ? 'the Black and White' : EM ? 'Emerald’s' : FR ? 'the FireRed and LeafGreen' : 'Platinum’s'} formula, with random rolls from 85 to 100%. KO chances leave out critical hits and healing such as Leftovers or Berries. Tap a move for crits and all rolls.</div>`;
     return h;
   }
   function renderCalcRoot() {
@@ -3393,6 +3426,8 @@
       rerenderCalc();
       return;
     }
+    const cbg = t.closest('[data-cbadge]');
+    if (cbg) { calc.field.badges = +cbg.getAttribute('data-cbadge'); rerenderCalc(); return; }
     const cr = t.closest('[data-creset]');
     if (cr) {
       const k = cr.getAttribute('data-creset');
@@ -3447,6 +3482,18 @@
       '<li>Pokémon, trainer and encounter sprites from zhenga8533\'s <a href="https://github.com/zhenga8533/bbvw-wiki">Blaze Black / Volt White wiki</a>, MIT license.</li>' +
       '<li>The battle calculator uses the Black and White damage rules as the <a href="https://github.com/smogon/damage-calc">Smogon damage calculator</a> and <a href="https://github.com/smogon/pokemon-showdown">Pokémon Showdown</a> write them.</li></ul>' +
       TM_LINE + '.</p>',
+    em: '<p><b>Emerald mode</b> covers the original <i>Pokémon Emerald</i>, English version. It works without internet.</p>' +
+      '<p><b>Data sources</b></p><ul>' +
+      '<li>Pokémon, moves, learnsets, wild Pokémon, trainers, items, shops, sprites and the item map from the files of the Emerald cartridge.</li>' +
+      '<li>The names of places and people, story events, gifts and the battle rules from the <a href="https://github.com/pret/pokeemerald">pret/pokeemerald</a> decompilation of the game.</li>' +
+      '<li>Spelling of names and evolution texts from <a href="https://pokeapi.co/">PokéAPI</a>.</li></ul>' +
+      TM_LINE + '.</p>',
+    fr: '<p><b>FireRed / LeafGreen mode</b> covers the original <i>Pokémon FireRed</i> and <i>Pokémon LeafGreen</i>, English versions. It works without internet.</p>' +
+      '<p><b>Data sources</b></p><ul>' +
+      '<li>Pokémon, moves, learnsets, wild Pokémon, trainers, items, shops, sprites and the item map from the files of the FireRed cartridge, revision 1.</li>' +
+      '<li>What is different in LeafGreen, the names of places and people, story events, gifts and the battle rules from the <a href="https://github.com/pret/pokefirered">pret/pokefirered</a> decompilation, which covers both versions.</li>' +
+      '<li>Spelling of names and evolution texts from <a href="https://pokeapi.co/">PokéAPI</a>.</li></ul>' +
+      TM_LINE + '.</p>',
     bbvw: '<p><b>Blaze Black &amp; Volt White Dex</b> is an unofficial, offline Pokédex for Drayano\'s <i>Pokémon Blaze Black</i> and <i>Volt White</i>. It follows the full version of the hack, not the “clean” one. It works without internet.</p>' +
       '<p><b>Data sources</b></p><ul>' +
       '<li>Drayano\'s documentation of the hack, with its Pokémon changes, wild Pokémon, item and trade changes and trainer rosters, and the Pokémon, trainer and encounter sprites, from zhenga8533\'s <a href="https://github.com/zhenga8533/bbvw-wiki">Blaze Black / Volt White wiki</a>, MIT license.</li>' +
@@ -3470,10 +3517,10 @@
       (BASE ? `<div class="setting"><div class="lbl">Changes from ${esc(BASE_SHORT)} on Pokémon pages</div>${seg('chg', [['btn', 'On a button'], ['always', 'Always shown']])}` +
         `<div class="help">Pokémon pages show the ${esc(GAME_NAME)} data. The “Compare with ${esc(BASE_SHORT)}” button shows what Drayano changed.</div></div>` : '') +
       (VERSIONS.length ? `<div class="setting"><div class="lbl">Your version</div>${seg('side', [['', 'Both']].concat(VERSIONS.map(v => [v[0], esc(v[1])])))}` +
-        '<div class="help">Some wild Pokémon, events, trainers and the last Gym Leader depend on the version. Pick yours to hide what only the other version has.</div></div>' : '') +
+        '<div class="help">' + (FR ? 'Some wild Pokémon, gifts and trades' : 'Some wild Pokémon, events, trainers and the last Gym Leader') + ' depend on the version. Pick yours to hide what only the other version has.</div></div>' : '') +
       `<div class="setting"><div class="lbl">Your starter</div>${seg('starter', STARTERS.map(x => [x[0], x[2]]))}` +
       (HEROES.length ? `<div class="lbl sp">You play as</div>${seg('hero', HEROES)}` : '') +
-      `<div class="help">${GEN5 ? 'Trainers uses this to show the teams of Cheren, Bianca and the first Gym Leader in your game.' : 'Trainers uses this to show the teams Barry, Dawn and Lucas use in your game.'}</div></div>` +
+      `<div class="help">${GEN5 ? 'Trainers uses this to show the teams of Cheren, Bianca and the first Gym Leader in your game.' : GEN3 ? 'Trainers uses this to show the teams of your rival in your game.' : 'Trainers uses this to show the teams Barry, Dawn and Lucas use in your game.'}</div></div>` +
       `<div class="setting"><div class="lbl">Theme</div>${seg('theme', [['auto', 'System'], ['light', 'Light'], ['dark', 'Dark']])}</div>` +
       '</div>' +
       '<div class="group-h">Runs</div><div class="card menu">' +
@@ -3483,9 +3530,9 @@
       '<div class="group-h">Guides</div><div class="card menu">' +
       menuLink('#/more/events', 'gift', 'Gifts & events', 'Gift Pokémon, legendaries, trades') +
       (OW ? menuLink('#/map', 'map', 'Item map', 'Every item ball and hidden item, on the map of ' + REGION) : '') +
-      menuLink('#/more/items', 'bag', 'Item locations', PT ? 'Evolution items, held items and more' : 'Evolution stones, held items and more') +
+      menuLink('#/more/items', 'bag', 'Item locations', PT || GEN3 ? 'Evolution items, held items and more' : 'Evolution stones, held items and more') +
       menuLink('#/more/tms', 'disc', 'TMs & HMs', 'Where to get every TM and HM') +
-      menuLink('#/more/notes', 'info', 'Game notes', GEN5 ? 'Seasons, versions, rustling grass, dust clouds, ripples' : PT ? 'Times of day, swarms, dual-slot, Honey Trees' : 'Times of day, fishing, Honey Trees, Poké Radar') +
+      menuLink('#/more/notes', 'info', 'Game notes', EM ? 'Tides, outbreaks, Feebas, fishing, rematches' : FR ? 'Versions, fishing, hidden items, the Sevii Islands' : GEN5 ? 'Seasons, versions, rustling grass, dust clouds, ripples' : PT ? 'Times of day, swarms, dual-slot, Honey Trees' : 'Times of day, fishing, Honey Trees, Poké Radar') +
       '</div>' +
       '<div class="group-h">Your progress</div><div class="card"><div class="setting">' +
       `<div class="lbl">${caught.size} of ${MON.length} caught</div><div class="progress"><i style="width:${(caught.size / MON.length * 100).toFixed(1)}%"></i></div>` +
@@ -3631,29 +3678,29 @@
   function mrow(icon, label, lvl, val) {
     return `<div class="where-m">${icon}<span class="ml">${label}${lvl ? `<small>${lvl}</small>` : ''}</span><span class="mv">${val}</span></div>`;
   }
-  // Gen 5: one row per method, version and seasons
-  function methodRows5(ar) {
+  // Gen 3 and 5: one row per method, version and seasons
+  function tableRows(ar) {
     const own = ar.lv || {}, now = nowSeason();
     // Seasons with the same rate and levels make one row (Deerling: a table per season, one look each)
     const rows = [];
     Object.keys(ar.r).forEach(k => {
-      const x = key5(k), lv = own[k] || null, r = ar.r[k];
+      const x = rateKey(k), lv = own[k] || null, r = ar.r[k];
       const same = rows.filter(o => o.m === x.m && o.v === x.v && o.r === r && String(o.lv) === String(lv))[0];
       if (same) same.z = same.z && x.z ? uniq(same.z.concat(x.z)) : null;
       else rows.push({ m: x.m, v: x.v, z: x.z ? x.z.slice() : null, r: r, lv: lv });
     });
     rows.forEach(o => { if (o.z) o.z = o.z.length >= 4 ? null : SEASONS.filter(z => o.z.indexOf(z) >= 0); });
     const vr = v => (v ? VERSIONS.map(x => x[0]).indexOf(v) + 1 : 0);
-    return rows.sort((a, b) => rank5(a.m) - rank5(b.m) || vr(a.v) - vr(b.v)).map(o => {
-      const M = METHOD5[o.m] || [o.m, 'grass', ''];
+    return rows.sort((a, b) => methodRank(a.m) - methodRank(b.m) || vr(a.v) - vr(b.v)).map(o => {
+      const M = METHOD[o.m] || [o.m, 'grass', ''];
       const sub = [lvText(o.lv), seasonText(o.z)].filter(Boolean).join(' · ');
       const isNow = !!(o.z && o.z.indexOf(now) >= 0);
-      return mrow(`<span class="mi">${enc5Icon(o.m)}</span>`, esc(M[0]) + (o.v && !settings.side ? ' ' + verTag(o.v) : ''), esc(sub),
+      return mrow(GEN3 ? encIcon(o.m) : `<span class="mi">${encIcon(o.m)}</span>`, esc(M[0]) + (o.v && !settings.side ? ' ' + verTag(o.v) : ''), esc(sub),
         `<b>${o.r}%</b>${isNow ? ' <span class="badge b-now">Now</span>' : ''}`);
     }).join('');
   }
   function methodRows(ar) {
-    if (GEN5) return methodRows5(ar);
+    if (TABLES) return tableRows(ar);
     const r = ar.r, lv = ar.a.lv || {}, own = ar.lv || {};
     const L = (k, fallback) => lvText(own[k] || fallback);
     let h = '';
@@ -3985,22 +4032,22 @@
       (now ? '<span class="badge b-now">Now</span>' : '') + `<span class="lv">${lvShown}</span></div><div class="tiles">${slots.map(x => tile(x, lvs.length > 1, lvl)).join('')}</div></div>`;
   }
   const GBA_ICON = '<span class="mi gba">GBA</span>';
-  // Gen 5: a block per table, with its method, version and seasons; the table of the current season is marked
-  function areaBlocks5(a) {
+  // Gen 3 and 5: a block per table, with its method, version and seasons; the table of the current season is marked
+  function tableBlocks(a) {
     const lv = a.lv || {}, now = nowSeason();
-    const tables = a.t.filter(t => sideOk(t.v)).map((t, i) => [t, i]).sort((x, y) => rank5(x[0].m) - rank5(y[0].m) || x[1] - y[1]).map(x => x[0]);
+    const tables = a.t.filter(t => sideOk(t.v)).map((t, i) => [t, i]).sort((x, y) => methodRank(x[0].m) - methodRank(y[0].m) || x[1] - y[1]).map(x => x[0]);
     let h = '';
     tables.forEach(t => {
-      const M = METHOD5[t.m] || [t.m, 'grass', ''];
+      const M = METHOD[t.m] || [t.m, 'grass', ''];
       const sub = [M[2], seasonText(t.z)].filter(Boolean).join(' · ');
       const isNow = !!(t.z && t.z.length < 4 && t.z.indexOf(now) >= 0);
-      h += block(enc5Icon(t.m), esc(M[0]) + (t.v && !settings.side ? ' ' + verTag(t.v) : ''), esc(sub), lv[t.m], t.s, isNow);
+      h += block(encIcon(t.m), esc(M[0]) + (t.v && !settings.side ? ' ' + verTag(t.v) : ''), esc(sub), lv[t.m], t.s, isNow);
     });
     if (a.notes && a.notes.length) h += `<div class="area-note">${ICON.info}<span>${a.notes.map(esc).join('<br>')}</span></div>`;
     return h;
   }
   function areaBlocks(a) {
-    if (GEN5) return areaBlocks5(a);
+    if (TABLES) return tableBlocks(a);
     const T = {};
     a.t.forEach(t => { T[t.m] = t.s; });
     const lv = a.lv || {};
@@ -4080,7 +4127,9 @@
         rp: 'Tap an item to see what it does. “Hidden” items need the Dowsing Machine, a Pokétch app. From Drayano’s Item Changes document.',
         pt: 'Tap an item to see what it does. “Hidden” items need the Dowsing Machine, a Pokétch app.',
         bw: 'Tap an item to see what it does. It lists item balls, hidden items, gifts, Battle Subway prizes and shop items, all from the game files.',
-        bbvw: 'Tap an item to see what it does. Black and White’s item balls and gifts, with Drayano’s Item Changes on top. Hidden items and prices are those of Black and White.'
+        bbvw: 'Tap an item to see what it does. Black and White’s item balls and gifts, with Drayano’s Item Changes on top. Hidden items and prices are those of Black and White.',
+        em: 'Tap an item to see what it does. Hidden items need the Itemfinder, or you press A on the spot. From the game files.',
+        fr: 'Tap an item to see what it does. Hidden items need the Itemfinder, or you press A on the spot. From the game files.'
       }[GAME] || 'Tap an item to see what it does.') + '</div>';
   }
   function renderTms() {
@@ -4098,6 +4147,7 @@
   }
   function renderNotes() {
     if (GEN5) return renderNotes5();
+    if (GEN3) return renderNotes3();
     const now = nowPeriod();
     const time = '<div class="card"><h2>Time of day</h2><div class="prose"><p>Many routes have different Pokémon in the morning, during the day and at night. The game uses the clock of your DS or emulator.</p><ul>' +
       WALK.map(m => `<li>${EMOJI[m]} <b>${PERIOD[m]}</b>: ${PERIOD_TIME[m]}${m === now ? ' <span class="badge b-now">Now</span>' : ''}</li>`).join('') +
@@ -4140,6 +4190,42 @@
       '<div class="card"><h2>Complete and Classic</h2><div class="prose"><p>Complete is the standard patch, with Drayano’s base stat buffs and new type changes. Classic leaves those out. Switch in More → Settings, or on any Pokémon page that differs.</p></div></div>';
   }
 
+  const noteCard = (title, items) => `<div class="card"><h2>${title}</h2><div class="prose">` +
+    (Array.isArray(items) ? `<ul>${items.map(x => `<li>${x}</li>`).join('')}</ul>` : `<p>${items}</p>`) + '</div></div>';
+  function renderNotes3() {
+    const rates = ['Encounter rates and levels come from the game’s own data.', 'A level range is the lowest and highest level you can meet.',
+      'The shiny rate is 1/8192.', 'Trade evolutions need a trade. Each Pokémon’s evolution section says how it evolves.'];
+    const moves = 'In these games the type decides if a move is physical or special. Normal, Fighting, Flying, Poison, Ground, Rock, Bug, Ghost and Steel moves are physical. All others are special.';
+    if (EM) {
+      return noteCard('The clock', ['Wild Pokémon are the same at any time of day.',
+        'Eevee evolves into Espeon from 12:00 to 23:59 and into Umbreon from 0:00 to 11:59.',
+        'Shoal Cave has high tide from 9:00 to 14:59 and from 21:00 to 2:59. The rest of the time it has low tide.',
+        'If the battery in your cartridge is empty, the clock stands still. An emulator has its own clock.']) +
+        noteCard('Fishing', [`${encIcon('old')} Old Rod: a Fisherman in Dewford Town.`, `${encIcon('good')} Good Rod: a Fisherman on Route 118.`, `${encIcon('super')} Super Rod: a house in Mossdeep City.`]
+          .map(x => x.replace(/<\/span> /, '</span><span>') + '</span>')) +
+        noteCard('Feebas', 'Feebas only bites on six water tiles of Route 119, with any rod. On those tiles every second bite is a Feebas. The tiles change when the trendy phrase in Dewford Town changes.') +
+        noteCard('Mass outbreaks', 'Some days the TV reports an outbreak. On that route every second wild Pokémon in the grass is then the outbreak Pokémon. Place pages list it as “Mass outbreak”.') +
+        noteCard('Places that come and go', ['Mirage Tower on Route 111 is only there on some visits. It falls down for good once you take a fossil.',
+          'Mirage Island on Route 130 is only there on some days.', 'Marine Cave and Terra Cave move to another place each time. The Weather Institute on Route 119 tells you where.']) +
+        noteCard('Trainers', ['Many trainers want a rematch later in the story, with stronger teams. Their page lists each team.',
+          'Gym Leaders have rematches after you beat the Champion. Their teams are under Trainers → Gym Leaders.',
+          'Two trainers who see you at the same time fight you together in a double battle. The app does not mark those pairs.']) +
+        noteCard('Physical and special', moves) + noteCard('Levels and rates', rates);
+    }
+    const v = VERSIONS.map(x => esc(x[1]));
+    return noteCard(`${v[0]} and ${v[1]}`, [`Some wild Pokémon only appear in one version. Place pages mark them “${v[0]}” or “${v[1]}”.`,
+      'The prizes of the Game Corner and three trades differ too.', 'Deoxys has its Attack Forme in FireRed and its Defense Forme in LeafGreen.',
+      'Trainers, items and maps are the same in both.', 'Pick your version in More → Settings or on the Trainers page. The app then hides what only the other version has.']) +
+      noteCard('Fishing', ['Old Rod: a house in Vermilion City.', 'Good Rod: a house in Fuchsia City.', 'Super Rod: a house on Route 12.'].map((x, i) => `${encIcon(['old', 'good', 'super'][i])}<span>${x}</span>`)) +
+      noteCard('Hidden items', ['An aide in the gate east of Vermilion City gives you the Itemfinder once you have caught 30 Pokémon.',
+        'Some items only the Itemfinder can find, when you stand right on them. The map says so.']) +
+      noteCard('No clock', 'FireRed and LeafGreen have no clock. Wild Pokémon are always the same, and Eevee cannot evolve into Espeon or Umbreon there.') +
+      noteCard('Sevii Islands', ['You go to the first three islands after you beat the Gym in Cinnabar.', 'The other islands open after the Hall of Fame, once you have the National Pokédex.',
+        'Navel Rock and Birth Island need tickets that Nintendo gave out at events.']) +
+      noteCard('Rematches', 'With the Vs. Seeker from Vermilion City you can battle many trainers again. Their page lists each team.') +
+      noteCard('Physical and special', moves) + noteCard('Levels and rates', rates);
+  }
+
   function renderNotes5() {
     const now = nowSeason();
     const BB = GAME === 'bbvw';
@@ -4153,11 +4239,11 @@
       `<li>Black City is only in ${esc(v[0])}, White Forest only in ${esc(v[1])}.</li>` +
       '<li>Pick your version in More → Settings or on the Trainers page. The app then hides what only the other version has.</li></ul></div></div>';
     h += '<div class="card"><h2>Rustling grass, dust clouds and ripples</h2><div class="prose"><ul>' +
-      `<li>${enc5Icon('shake')} <b>Rustling grass</b>: grass that shakes while you walk. Walk into it for a Pokémon from the “Rustling grass” list.</li>` +
-      `<li>${enc5Icon('dust')} <b>Dust clouds</b>: in caves. They hold a wild Pokémon or an item.</li>` +
-      `<li>${enc5Icon('shadow')} <b>Flying shadows</b>: shadows on the bridges. Walk into one for a flying Pokémon.</li>` +
-      `<li>${enc5Icon('surf2')} <b>Rippling water</b>: surf or fish into the ripples for the “Rippling water” and “Fishing in ripples” lists.</li>` +
-      `<li>${enc5Icon('dark')} <b>Dark grass</b>: tall, dark grass that can start a double battle.</li></ul></div></div>`;
+      `<li>${encIcon('shake')} <b>Rustling grass</b>: grass that shakes while you walk. Walk into it for a Pokémon from the “Rustling grass” list.</li>` +
+      `<li>${encIcon('dust')} <b>Dust clouds</b>: in caves. They hold a wild Pokémon or an item.</li>` +
+      `<li>${encIcon('shadow')} <b>Flying shadows</b>: shadows on the bridges. Walk into one for a flying Pokémon.</li>` +
+      `<li>${encIcon('surf2')} <b>Rippling water</b>: surf or fish into the ripples for the “Rippling water” and “Fishing in ripples” lists.</li>` +
+      `<li>${encIcon('dark')} <b>Dark grass</b>: tall, dark grass that can start a double battle.</li></ul></div></div>`;
     if (!BB) {
       h += '<div class="card"><h2>Mass outbreaks</h2><div class="prose"><ul>' +
         '<li>After you get the National Pokédex, the signs in the route gates tell you when a route has an outbreak.</li>' +
@@ -4190,20 +4276,20 @@
   const MAP_BY_ID = {};
   MAPS.forEach((m, i) => { m.i = i; MAP_BY_ID[m.id] = m; });
   const OW = (MAPD && MAP_BY_ID[MAPD.main || 'sinnoh']) || null;
-  const OW_LONG = GEN5 ? REGION + ' (cities, routes, sea)' : REGION + ' (towns, routes, lakes)';
+  const OW_LONG = TABLES ? REGION + ' (cities, routes, sea)' : REGION + ' (towns, routes, lakes)';
   // Black City and the White Forest: only one of them is in the player's version
   const mapsNow = () => MAPS.filter(m => sideOk(m.v));
   const doorTo = d => { const a = [].concat(d[2]), b = a.filter(i => sideOk(MAPS[i].v)); return b.length ? b : a; };
   const money = n => '$' + String(n).replace(/\B(?=(\d{3})+$)/g, ',');
-  const itemPrice = (e, x) => x[2] == null ? '' : e.ex.g === 'bp' ? x[2] + ' BP' : money(x[2]) + (x[3] ? ` with ${x[3]} Badge${x[3] === 1 ? '' : 's'}` : '');
+  const itemPrice = (e, x) => x[2] == null ? '' : e.ex.g === 'bp' ? x[2] + ' BP' : e.ex.g === 'coin' ? x[2] + ' Coins' : e.ex.g === 'powder' ? x[2] + ' Berry Powder' : money(x[2]) + (x[3] ? ` with ${x[3]} Badge${x[3] === 1 ? '' : 's'}` : '');
   const tmName = n => { const t = /^[TH]M\d\d$/.test(n) && D.tms && D.tms[n]; return t ? `${n} ${t.move}` : n; };
   // Markers of the open game, both read from the games' own files. kind: 0 item ball, 1 hidden item,
-  // 2 a person gives it, 3 a story event, 4 a person sells it, 5 a Type Master (Renegade Platinum).
+  // 2 a person gives it, 3 a story event, 4 a person sells it, 5 a Type Master (Renegade Platinum), 6 a Berry tree (Emerald).
   // items: [[name, quantity], ...]; was: Platinum's item at this spot; room: the house or cave without a
   // map of its own that a mark at a door stands for (k: number in the row under the door, n: its length).
   // For sale: [name, quantity, price, Badges needed]; ex: { g: kind of shop or gift, t: a note, v: version }
-  const MK_BALL = 0, MK_HIDDEN = 1, MK_GIFT = 2, MK_EVENT = 3, MK_SELL = 4, MK_BATTLE = 5;
-  const MK_NAME = ['item ball', 'hidden', 'gift', 'story event', 'for sale', 'Type Master'];
+  const MK_BALL = 0, MK_HIDDEN = 1, MK_GIFT = 2, MK_EVENT = 3, MK_SELL = 4, MK_BATTLE = 5, MK_BERRY = 6;
+  const MK_NAME = ['item ball', 'hidden', 'gift', 'story event', 'for sale', 'Type Master', 'Berry tree'];
   function mapMarks(m) {
     if (m.marks) return m.marks;
     m.marks = PT ? m.items.map((it, i) => ({ m: m, i: i, x: it[0], z: it[1], kind: it[2], h: !!it[2], ex: {}, items: [[it[3], it[4]]], name: it[3], q: it[4], p: it[5] }))
@@ -4233,13 +4319,13 @@
     frame: 0, tiles: new Map(), ptr: new Map(), down: null, moved: false, pinch: null, sel: null, q: '', qk: '',
     lboxes: [], lastTap: null, ro: null };
   const MAP_BG = '#0f151c';
-  const MARK_COL = ['#e53935', '#8e6cf0', '#43a047', '#00897b', '#f9a825', '#3949ab'];
+  const MARK_COL = ['#e53935', '#8e6cf0', '#43a047', '#00897b', '#f9a825', '#3949ab', '#d81b60'];
   const S_BIG = 0.45, S_MAX = 4;
   const DOOR_PATH = typeof Path2D === 'function' ? new Path2D('M9.5 6.5l6 5.5-6 5.5z') : null;
   let ATLAS = null;
   function atlas() {
     if (!ATLAS) {
-      ATLAS = [[ICONS, 'img/item_icons.png']].concat(GEN5 ? [[ICONS5, 'img/item_icons5.png']] : []).map(a => {
+      ATLAS = ICON_SETS.map(a => {
         const g = new Image();
         g.onload = mapDirty; g.src = a[1];
         return [a[0], g];
@@ -4288,7 +4374,7 @@
       '<div class="map-zoom"><button type="button" data-mz="in" aria-label="Zoom in">' + ICON.add + '</button>' +
       '<button type="button" data-mz="out" aria-label="Zoom out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 13H5v-2h14v2z"/></svg></button>' +
       '<button type="button" data-mz="fit" aria-label="Show the whole map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15H3v4a2 2 0 0 0 2 2h4v-2H5v-4zM5 5h4V3H5a2 2 0 0 0-2 2v4h2V5zm14-2h-4v2h4v4h2V5a2 2 0 0 0-2-2zm0 16h-4v2h4a2 2 0 0 0 2-2v-4h-2v4z"/></svg></button></div>' +
-      `<button type="button" class="map-legend" data-mlegend><i class="lg-ball"></i>Item ball<i class="lg-hid"></i>Hidden${PT ? '' : '<i class="lg-gift"></i>Gift<i class="lg-event"></i>Event' + (GEN5 ? '<i class="lg-sell"></i>Sale' : '')}</button>` +
+      `<button type="button" class="map-legend" data-mlegend><i class="lg-ball"></i>Item ball<i class="lg-hid"></i>Hidden${PT ? '' : '<i class="lg-gift"></i>Gift<i class="lg-event"></i>Event' + (TABLES ? '<i class="lg-sell"></i>Sale' : '') + (EM ? '<i class="lg-berry"></i>Berry' : '')}</button>` +
       '</div>';
   }
 
@@ -4637,6 +4723,9 @@
     const to = doorTo(d);
     if (to.length === 1) return MAPS[to[0]] === OW ? REGION + ' map' : MAPS[to[0]].name;
     const ns = to.map(i => MAPS[i] === OW ? REGION : MAPS[i].name.split(' · ')[0]);
+    // Trick House on Route 110: a door on the route, with one map per puzzle
+    if (/^Route/.test(ns[0]) && ns.every(n => n === ns[0])) return MAPS[to[0]].name.split(' · ').pop().split(',')[0];
+    if (GEN3 && uniq(ns).length > 3) return 'Boat';
     return ns.every(n => n === ns[0]) ? ns[0] : ns.filter((n, i) => ns.indexOf(n) === i).join(' / ');
   }
   // The short label of a door on map m: from outside, the place it leads into ("Hotel Grand Lake");
@@ -4652,9 +4741,10 @@
       const t = MAPS[i], n = mapMarks(t).length;
       return `<button type="button" class="map-row" data-door="${i}"><span>${esc(t === OW ? OW_LONG : t.name)}</span><small>${n} item${n === 1 ? '' : 's'}</small></button>`;
     }).join('');
-    const name = doorName(d), versions = !GEN5 && d[2].some(i => MAPS[i].name === name);
+    const name = doorName(d), versions = !TABLES && d[2].some(i => MAPS[i].name === name);
     const why = doorTo(d).some(i => MAPS[i].v) ? 'Black City is in Black, the White Forest is in White.' : versions ? 'This place changes during the game. Pick the one to open.' : 'This entrance leads to more than one map. Pick the one to open.';
-    openSheet(() => `<h3>${esc(name)}</h3><div class="sheet-info"><p>${why}</p><div class="map-list">${rows}</div></div>` +
+    const why3 = !GEN3 ? why : name === 'Boat' ? 'The boat goes to these places. Some need a ticket or come later in the story.' : name === 'Shoal Cave' ? 'The cave looks different at high tide and at low tide.' : why;
+    openSheet(() => `<h3>${esc(name)}</h3><div class="sheet-info"><p>${why3}</p><div class="map-list">${rows}</div></div>` +
       '<div class="actions"><button type="button" class="btn primary" data-act="close">Close</button></div>',
     ev => {
       const r = ev.target.closest('[data-door]');
@@ -4728,21 +4818,24 @@
   }
   function mapLegend() {
     const n = allMarks().length, BW = GAME === 'bw';
-    let h = `<h3>About the map</h3><div class="sheet-info"><p>${n} spots: every item ball and hidden item of ${PT ? 'Pokémon Platinum' : (BW ? 'Pokémon Black and White' : 'Renegade Platinum') + ', and the items people give you or sell you'}, on the maps of the game seen from above. ` +
+    const own = BW ? 'Black and White themselves' : EM ? 'Emerald itself' : FR ? 'FireRed itself' : 'Renegade Platinum itself';
+    let h = `<h3>About the map</h3><div class="sheet-info"><p>${n} spots: every item ball and hidden item of ${PT ? 'Pokémon Platinum' : (BW || GEN3 ? GAME_NAME.replace(' / ', ' and ') : 'Renegade Platinum') + ', and the items people give you or sell you' + (EM ? ', and every Berry tree' : '')}, on the maps of the game seen from above. ` +
       'Drag to move, pinch, scroll or double-tap to zoom. Tap an item to see what it is.</p>' +
       '<ul class="si-list map-leg"><li><i class="lg-ball"></i>Item ball: a Poké Ball on the ground</li>' +
-      `<li><i class="lg-hid"></i>Hidden item: find it with the ${BW ? 'Dowsing Machine' : 'Dowsing MCHN'}, or press A on the spot</li>` +
+      `<li><i class="lg-hid"></i>Hidden item: find it with the ${BW ? 'Dowsing Machine' : GEN3 ? 'Itemfinder' : 'Dowsing MCHN'}, or press A on the spot</li>` +
       (PT ? '' : '<li><i class="lg-gift"></i>Gift: someone here gives it to you</li>' +
         '<li><i class="lg-event"></i>Story event: you get it in a scene, or by checking something here</li>' +
-        (BW ? '' : '<li><i class="lg-battle"></i>Type Master: beat them for their Plate</li>') +
+        (RP ? '<li><i class="lg-battle"></i>Type Master: beat them for their Plate</li>' : '') +
+        (EM ? '<li><i class="lg-berry"></i>Berry tree: the Berry that grows there when you start the game</li>' : '') +
         '<li><i class="lg-sell"></i>Someone here sells it</li>') +
       '<li><i class="lg-door"></i>Entrance: tap it to open the map inside</li></ul>' +
-      (PT ? '' : `<p>All spots come from the files of ${BW ? 'Black and White themselves' : 'Renegade Platinum itself'}. Items inside a house are marked at its door. Some people and events only appear later in the story.${BW ? ' The harbor of Castelia City and Skyarrow Bridge have no picture, because the game only shows them from the side.' : ''}</p>`);
+      (PT ? '' : `<p>All spots come from the files of ${own}. Items inside a house are marked at its door. Some people and events only appear later in the story.${BW ? ' The harbor of Castelia City and Skyarrow Bridge have no picture, because the game only shows them from the side.' : FR ? ' LeafGreen has the same maps and items.' : ''}</p>`);
     if (CAN_SAVE_MAP) {
       h += `<p>The website keeps the map pictures you have looked at for offline use. To keep all of them:</p>` +
         `<button type="button" class="btn small" data-msave>${ICON.download}Save all map pictures (${(MAPD.bytes / 1048576).toFixed(1)} MB)</button>`;
     }
     h += (BW ? '<p class="muted">Map pictures: drawn from the 3D maps in the game files.</p></div>'
+      : GEN3 ? '<p class="muted">Map pictures: drawn from the maps in the game files.</p></div>'
       : `<p class="muted">Map pictures${PT ? ' and spots' : ''}: drawn from the pret/pokeplatinum decompilation.</p></div>`);
     openSheet(() => h + '<div class="actions"><button type="button" class="btn primary" data-act="close">Close</button></div>',
       ev => {
@@ -4777,7 +4870,7 @@
   function spotSheet(e) {
     const where = markWhere(e), l = LOC[e.p];
     const one = e.items.length === 1;
-    let h = `<h3>${['Item ball', 'Hidden item', 'Gift', 'Story event', 'For sale', 'Type Master'][e.kind]}</h3><div class="sheet-info">`;
+    let h = `<h3>${['Item ball', 'Hidden item', 'Gift', 'Story event', 'For sale', 'Type Master', 'Berry tree'][e.kind]}</h3><div class="sheet-info">`;
     if (one) h += `<div class="si-name si-item">${itIcon(e.name, 32)}<span>${esc(tmName(e.name))}${e.q > 1 ? ' ×' + e.q : ''}</span></div>`;
     h += `<p class="si-spot">${esc((!e.room ? where : e.room.indexOf(where) >= 0 ? e.room : e.room + ', ' + where) + (e.m !== OW && l && e.m.name.indexOf(l.name) < 0 ? ' (' + l.name + ')' : ''))}</p>`;
     const it = one ? 'it' : 'these items', at = e.room ? 'Someone inside' : 'Someone here';
@@ -4787,7 +4880,10 @@
     else if (e.ex.g === 'forest') h += '<p class="si-rp">Each person who lives in the White Forest leaves one of these items. The list shows the item of every person who can live there.</p>';
     else if (e.ex.g === 'mart') h += '<p class="si-rp">Every Poké Mart sells these. You can buy more once you have more Badges.</p>';
     else if (e.ex.g === 'market') h += '<p class="si-rp">The Black Market. What it sells depends on who lives in Black City.</p>';
-    else if (e.ex.g === 'bp') h += '<p class="si-rp">You trade Battle Points from the Battle Subway for these.</p>';
+    else if (e.ex.g === 'bp') h += `<p class="si-rp">You trade Battle Points from the ${EM ? 'Battle Frontier' : 'Battle Subway'} for these.</p>`;
+    else if (e.ex.g === 'coin') h += '<p class="si-rp">You trade Coins from the Game Corner for these.</p>';
+    else if (e.ex.g === 'powder') h += '<p class="si-rp">You trade Berry Powder from Berry Crush for these.</p>';
+    else if (e.kind === MK_BERRY) h += '<p class="si-rp">This Berry grows here when you start the game. You can plant any other Berry after you picked it.</p>';
     else if (e.kind === MK_GIFT) h += `<p class="si-rp">${at} ${one ? 'gives you this item' : 'gives you one or more of these items'}.</p>`;
     else if (e.kind === MK_SELL) h += `<p class="si-rp">${at} sells ${it}${one && itemPrice(e, e.items[0]) ? ' for ' + itemPrice(e, e.items[0]) : ''}.</p>`;
     else if (e.kind === MK_BATTLE) h += `<p class="si-rp">Beat the Type Master ${e.room ? 'inside' : 'here'} to get this Plate.</p>`;
@@ -4810,11 +4906,16 @@
     if (!marks.length && !pm) return '';
     const chip = e => `<a class="hl-item" href="${markHref(e)}">${itIcon(e.name, 24)}<span>${esc(markLabel(e))}</span>` +
       (e.h ? '<b class="hid">hidden</b>' : e.kind > MK_GIFT ? `<b>${MK_NAME[e.kind]}</b>` : '') + '</a>';
-    const vis = marks.filter(e => e.kind === MK_BALL), hid = marks.filter(e => e.h), ppl = marks.filter(e => e.kind > MK_HIDDEN);
+    const vis = marks.filter(e => e.kind === MK_BALL), hid = marks.filter(e => e.h), ppl = marks.filter(e => e.kind > MK_HIDDEN && e.kind !== MK_BERRY), bry = marks.filter(e => e.kind === MK_BERRY);
     let h = `<div class="area" id="area-items"><div class="area-h">Items <small class="muted">&nbsp;${marks.length} on the map</small></div><div class="card it-card">`;
     if (vis.length) h += `<div class="it-h">Item balls</div><div class="hl-items">${vis.map(chip).join('')}</div>`;
     if (hid.length) h += `<div class="it-h">Hidden items</div><div class="hl-items">${hid.map(chip).join('')}</div>`;
     if (ppl.length) h += `<div class="it-h">From people and events</div><div class="hl-items">${ppl.map(chip).join('')}</div>`;
+    if (bry.length) {
+      const seen = {};                       // one chip per kind of Berry
+      bry.forEach(e => { (seen[e.name] = seen[e.name] || []).push(e); });
+      h += `<div class="it-h">Berry trees</div><div class="hl-items">${Object.keys(seen).map(n => `<a class="hl-item" href="${markHref(seen[n][0])}">${itIcon(n, 24)}<span>${esc(n)}</span>${seen[n].length > 1 ? `<b>×${seen[n].length}</b>` : ''}</a>`).join('')}</div>`;
+    }
     if (!marks.length) h += '<div class="it-h">No item balls or hidden items here.</div>';
     if (pm) h += `<a class="btn small it-map" href="#/map/${pm.id}/${l.id}">${ICON.map}Show on the map</a>`;
     h += '</div></div>';
