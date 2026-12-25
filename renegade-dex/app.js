@@ -36,7 +36,7 @@
   const VER_LABEL = {};
   VERSIONS.forEach(v => { VER_LABEL[v[0]] = v[1]; });
   const DATA_LINE = RP ? `Renegade Platinum v${D.version} data` : `${GAME_NAME} data`;
-  const APP_VERSION = '2.9';
+  const APP_VERSION = '3.0';
 
   // ---------------------------------------------------------------- helpers
   const $ = (s, r) => (r || document).querySelector(s);
@@ -1844,6 +1844,7 @@
     ['guess', 'natUnknown', 'abUnknown', 'ivGuess'].forEach(k => { if (m[k]) o[k] = true; });
     // Runs: an id (links a Nuzlocke encounter to its Pokémon), where it was met, IV ranges, how it fainted
     o.uid = typeof m.uid === 'string' && m.uid ? m.uid.slice(0, 24) : newUid();
+    if (typeof m.sv === 'string' && m.sv) o.sv = m.sv.slice(0, 20);      // read from a save file: which Pokémon there it is
     if (typeof m.met === 'string' && m.met) o.met = m.met.slice(0, 80);
     if (m.metLv) o.metLv = clampInt(m.metLv, 1, 100, 5);
     if (Array.isArray(m.ivr) && m.ivr.length === 6 && m.ivr.every(x => Array.isArray(x) && x.length === 2)) o.ivr = m.ivr.map(x => [clampInt(x[0], 0, 31, 0), clampInt(x[1], 0, 31, 31)]);
@@ -2109,6 +2110,126 @@
     }
     return h;
   }
+  // ---------------------------------------------------------------- save files (save.js reads them)
+  // Only for the games whose ROM was at hand to check the numbers with: not for Blaze Black / Volt White
+  const SAVE_BTN = window.RPSAVE && GAME !== 'bbvw' ? `<button type="button" class="btn block" data-savefile="1">${ICON.upload}<span>Load team from a save file</span></button>` : '';
+  const SPR_OF = { 3: 'img/pokemon3/', 4: 'img/pokemon/', 5: 'img/pokemon5/' };
+  function pickSaveFile() {
+    let f = $('#save-file');
+    if (!f) {
+      f = document.createElement('input');
+      f.type = 'file'; f.id = 'save-file'; f.hidden = true;
+      document.body.appendChild(f);
+      f.onchange = () => {
+        const file = f.files && f.files[0];
+        if (!file) return;
+        if (file.size > 4 << 20) { saveError('This file is too big for a save file. Pick the save, not the ROM.'); f.value = ''; return; }
+        const rd = new FileReader();
+        rd.onload = () => {
+          let r;
+          try { r = window.RPSAVE.read(new Uint8Array(rd.result)); } catch (e) { r = { err: 'This file could not be read.' }; }
+          f.value = '';
+          if (r.err) saveError(r.err); else saveSheet(r);
+        };
+        rd.onerror = () => { f.value = ''; saveError('This file could not be opened.'); };
+        rd.readAsArrayBuffer(file);
+      };
+    }
+    f.click();
+  }
+  function saveError(text) {
+    openSheet(() => `<h3>Save file</h3><div class="sheet-info"><p>${esc(text)}</p></div><div class="actions"><button type="button" class="btn" data-savefile="1">Pick another file</button><button type="button" class="btn primary" data-act="close">Close</button></div>`,
+      ev => { if (ev.target.closest('[data-act]')) closeSheet(); else if (ev.target.closest('[data-savefile]')) { closeSheet(); pickSaveFile(); } });
+  }
+  function saveSheet(r) {
+    const of = g => runs.filter(x => x.game === g).sort(byUsed);
+    // Platinum and Renegade Platinum write the same file: take the game that is played here
+    const last = of('pt').concat(of('rp')).sort(byUsed)[0];
+    const st = { game: r.game !== 'pt' ? r.game : GAME === 'pt' || GAME === 'rp' ? GAME : last ? last.game : 'rp', run: '' };
+    const first = () => { const l = of(st.game); st.run = st.game === GAME ? RUN.id : l.length ? l[0].id : 'new'; };
+    first();
+    const who = r.trainer ? ` · Trainer ${r.trainer}` : '';
+    const name = m => { const n = window.SAVEIDS.sp[m.id] || '#' + m.id; return n + (m.nick && m.nick.toLowerCase() !== n.toLowerCase() ? ` “${m.nick}”` : ''); };
+    const render = () => {
+      const l = of(st.game).slice(0, 5);
+      return `<h3>Team from your save<small>${esc((r.game === 'pt' ? 'Platinum save' : r.ver ? SAVE_VER[r.ver] : GAMES[r.game].name) + who)}</small></h3><div class="ns">` +
+        `<div class="sv-list">${r.mons.map(m => `<div class="sv-mon"><img class="px" src="${SPR_OF[GAMES[st.game].gen]}${pad3(m.id)}.png" alt=""><span>${esc(name(m))}</span><small>Lv. ${m.lv}</small></div>`).join('')}</div>` +
+        (r.eggs || r.bad ? `<div class="mini-note">${r.eggs ? `${r.eggs === 1 ? 'An Egg was' : r.eggs + ' Eggs were'} left out. ` : ''}${r.bad ? `${r.bad} Pokémon could not be read.` : ''}</div>` : '') +
+        (r.game === 'pt' ? '<div class="fld"><span class="fl">Which game is it?</span>' + seg2('game', st.game, [['rp', GAMES.rp.name], ['pt', GAMES.pt.name]]) + '<span class="fn">Both games write the same kind of file.</span></div>' : '') +
+        '<div class="fld"><span class="fl">Add to</span>' + seg2('run', st.run, l.map(x => [x.id, x.name]).concat([['new', 'New run']])).replace('class="seg"', `class="seg${l.length > 1 ? ' wrap' : ''}"`) +
+        `<span class="fn">${st.run === 'new' ? 'A new run starts with this team.' : 'These become your team. Pokémon that are already in the run get their new level, moves and stats. Team members that are not in the save go to the box.'}</span></div>` +
+        '</div><div class="actions"><button type="button" class="btn" data-act="no">Cancel</button><button type="button" class="btn primary" data-act="yes">Add team</button></div>';
+    };
+    openSheet(render, ev => {
+      const s = ev.target.closest('[data-rs] button');
+      if (s) {
+        const k = s.parentNode.getAttribute('data-rs');
+        st[k] = s.getAttribute('data-v');
+        if (k === 'game') first();
+        refreshSheet(); return;
+      }
+      const a = ev.target.closest('[data-act]');
+      if (!a) return;
+      closeSheet();
+      if (a.getAttribute('data-act') !== 'yes') return;
+      let run = runs.filter(x => x.id === st.run)[0];
+      if (!run) { run = newRun(st.game, 'team', r.trainer ? `${r.trainer}’s team` : 'My team'); runs.push(run); }
+      // The save says which version it is
+      if (r.ver) { const o = store.get('settings', {}) || {}; o[st.game + 'Side'] = r.ver; store.set('settings', o); }
+      // The page of the run's game opens and takes the team from here (applySave)
+      store.set('saveTeam', { run: run.id, ver: r.ver, mons: r.mons });
+      activateRun(run, 'Team added', '#/team');
+    });
+  }
+  const SAVE_VER = { f: 'Pokémon FireRed', l: 'Pokémon LeafGreen', b: 'Pokémon Black', w: 'Pokémon White' };
+  function monOfSave(x, ver) {
+    const p = mon(x.id);
+    if (!p) return null;
+    const S = window.RPSAVE, m = newMon(x.id, clampInt(x.lv, 1, 100, 5));
+    // Gen 3: Deoxys has the one form of its game
+    m.fi = !p.forms ? 0 : GEN3 ? (ver === 'l' ? Math.min(1, p.forms.length - 1) : 0) : clampInt(x.form, 0, p.forms.length - 1, 0);
+    const abs = look(p, m.fi).abilities, ab = x.slot != null ? abs[x.slot] : S.abilityName(x.ab);
+    m.ab = Object.keys(D.abilities).filter(a => ab && itemKey(a) === itemKey(ab))[0] || abs[0] || '';
+    const it = x.item ? S.itemName(GAME, x.item) : '', ik = itemKey(it);
+    m.item = !it ? '' : ITEM_BY_KEY[ik] || (!TABLES && ITEMFX[ik] ? ITEMFX[ik][0] : it);
+    const mk = x.mv.map(i => itemKey(S.moveName(GAME, i)));
+    m.mv = mk.map(k => MOVES.map(v => itemKey(v[0])).indexOf(k)).filter(i => i >= 0);
+    m.nat = NATURES[x.nat] || 'Hardy'; m.iv = x.iv; m.ev = x.ev;
+    const plain = s => s.toUpperCase().replace(/[’']/g, '');
+    m.nick = x.nick && plain(x.nick) !== plain(p.name) ? x.nick : '';
+    m.sv = x.key;
+    return cleanMon(m);
+  }
+  // A team read from a save file: it becomes the team of the active run
+  function applySave() {
+    const s = store.get('saveTeam', null);
+    if (!s) return;
+    store.set('saveTeam', null);
+    if (s.run !== RUN.id || !Array.isArray(s.mons)) return;
+    let fresh = 0, upd = 0, dead = 0;
+    const now = [];
+    s.mons.map(x => monOfSave(x, s.ver)).filter(Boolean).forEach(m => {
+      if (RUN.dead.some(d => d.sv === m.sv)) { dead++; return; }
+      const all = RUN.team.map(o => [RUN.team, o]).concat(RUN.box.map(o => [RUN.box, o]));
+      // The same Pokémon, or one that was typed in by hand and is of the same evolution family
+      const hit = all.filter(x => x[1].sv === m.sv)[0] ||
+        all.filter(x => !x[1].sv && famRoot(x[1].id) === famRoot(m.id) && !s.mons.some(y => y.key !== m.sv && y.id === x[1].id && y.id !== m.id))[0];
+      if (hit) {
+        const o = hit[1];
+        hit[0].splice(hit[0].indexOf(o), 1);
+        m.uid = o.uid;
+        if (!m.nick && o.nick) m.nick = o.nick;
+        ['met', 'metLv'].forEach(k => { if (o[k]) m[k] = o[k]; });
+        upd++;
+      } else fresh++;
+      now.push(m);
+    });
+    RUN.box = RUN.team.splice(0).concat(RUN.box);
+    now.forEach(m => RUN.team.push(m));
+    if (calc.me >= 0) calc.me = 0;
+    saveTeam(); saveCalc();
+    store.set('flash', 'Team loaded: ' + [[fresh, 'new'], [upd, 'updated'], [dead, 'stayed in the graveyard']].filter(x => x[0]).map(x => x.join(' ')).join(', '));
+  }
   function renderTeamRoot() {
     const v = views.team;
     let h = runHead();
@@ -2117,15 +2238,16 @@
         ? `<div class="empty-state">${ICON.skull}<p class="es-t">No Pokémon in your team</p>` +
           '<p>Open a place on the Places tab and tap the first Pokémon you meet there. It goes straight into your team.</p>' +
           `<button type="button" class="btn primary" data-tabgo="loc">${ICON.map}<span>Go to Places</span></button>` +
-          `<p class="muted small">A gift or your starter? <button type="button" class="linkbtn" data-addmon="1">Add a Pokémon</button></p></div>`
+          `<p class="muted small">A gift or your starter? <button type="button" class="linkbtn" data-addmon="1">Add a Pokémon</button>${SAVE_BTN ? ' or <button type="button" class="linkbtn" data-savefile="1">load your save file</button>' : ''}</p></div>`
         : `<div class="empty-state">${ICON.ball}<p class="es-t">Track your team</p>` +
           '<p>Add the Pokémon you use. You can open their Pokédex pages from here, see the team’s weaknesses and use them in the battle calculator.</p>' +
           `<button type="button" class="btn primary" data-addmon="1">${ICON.add}<span>Add a Pokémon</span></button>` +
+          SAVE_BTN +
           '<p class="muted small">Tip: “Add to team” is also on every Pokémon’s page. For a Nuzlocke, start a new run from Runs above.</p></div>';
     } else {
       h += `<div class="group-h">Team <small>${team.length} of 6</small></div>`;
       team.forEach((m, i) => { h += teamCard(m, i); });
-      h += `<div class="pad-btn"><button type="button" class="btn block" data-addmon="1">${ICON.add}<span>${team.length >= 6 ? 'Add a Pokémon to the box' : 'Add a Pokémon'}</span></button></div>`;
+      h += `<div class="pad-btn"><button type="button" class="btn block" data-addmon="1">${ICON.add}<span>${team.length >= 6 ? 'Add a Pokémon to the box' : 'Add a Pokémon'}</span></button></div>` + (SAVE_BTN ? `<div class="pad-btn">${SAVE_BTN}</div>` : '');
     }
     if (!WIDE) h += boxSection();
     if (team.length) h += teamDefense();
@@ -2148,6 +2270,7 @@
     if (ab) { abilitySheet(ab.getAttribute('data-ability')); return; }
     const tg = ev.target.closest('[data-tabgo]');
     if (tg) { switchTab(tg.getAttribute('data-tabgo')); return; }
+    if (ev.target.closest('[data-savefile]')) { pickSaveFile(); return; }
     if (ev.target.closest('[data-addmon]')) {
       speciesPicker(team.length >= 6 ? 'Add a Pokémon to the box' : 'Add a Pokémon', id => {
         const i = addToTeam(id);
@@ -2205,7 +2328,8 @@
     const n = Math.round(d / 86400);
     return n === 1 ? 'yesterday' : n + ' days ago';
   };
-  const runMonImg = m => spr(m.id >= 1 && m.id <= 493 ? m.id : 0);
+  // A run of another game shows that game's pictures
+  const runMonImg = (r, m) => (r.game === GAME ? spr(m.id) : `${SPR_OF[(GAMES[r.game] || {}).gen] || SPR_OF[4]}${pad3(m.id)}.png`);
   function nuzStats(r) {
     const e = Object.keys(r.enc).map(k => r.enc[k]);
     return { enc: e.length, caught: e.filter(x => x.s === 'caught').length, alive: r.team.length + r.box.length, dead: r.dead.length };
@@ -2221,7 +2345,7 @@
   const gameBadge = g => { const G = GAMES[g] || {}; return `<span class="gbadge" style="--gc:${G.color || '#607d8b'}" title="${esc(G.name || g)}">${esc(G.badge || String(g).toUpperCase())}</span>`; };
   function runCard(r) {
     const on = r.id === RUN.id;
-    const mons = r.team.slice(0, 6).map(m => `<img class="px" loading="lazy" src="${runMonImg(m)}" alt="">`).join('');
+    const mons = r.team.slice(0, 6).map(m => `<img class="px" loading="lazy" src="${runMonImg(r, m)}" alt="">`).join('');
     return `<div class="card run-row${on ? ' on' : ''}"><button type="button" class="rr-main" data-run="${esc(r.id)}">` +
       `<span class="rr-mid"><span class="rc-top"><span class="rc-name">${esc(r.name)}</span>` +
       `<span class="badge ${r.kind === 'nuz' ? 'b-nuz' : 'b-team'}">${RUN_KIND[r.kind]}</span>${on ? '<span class="badge b-now">Active</span>' : ''}</span>` +
@@ -3594,11 +3718,10 @@
       `<div class="bk"><textarea id="bk-out" readonly rows="4">${esc(backupText())}</textarea><div class="ed-row">` +
       `<button type="button" class="btn" data-bk="copy">${ICON.dex}<span>Copy</span></button>` +
       (ANDROID ? '' : `<button type="button" class="btn" data-bk="dl">${ICON.download}<span>Download file</span></button>`) + '</div></div></div>' +
-      '<div class="card"><h2>Import</h2><div class="prose"><p>Paste a backup' + (ANDROID ? '' : ' or open a backup file') +
-      '. Its runs are added here; a run that is already here is replaced if the backup has the newer copy. Caught lists are merged.</p></div>' +
+      '<div class="card"><h2>Import</h2><div class="prose"><p>Paste a backup or open a backup file. Its runs are added here; a run that is already here is replaced if the backup has the newer copy. Caught lists are merged.</p></div>' +
       '<div class="bk"><textarea id="bk-in" rows="4" placeholder="Paste the backup text here" spellcheck="false"></textarea>' +
-      (ANDROID ? '' : '<input type="file" id="bk-file" accept=".json,.txt,application/json,text/plain" hidden>') +
-      '<div class="ed-row">' + (ANDROID ? '' : `<button type="button" class="btn" data-bk="file">${ICON.upload}<span>Open file</span></button>`) +
+      '<input type="file" id="bk-file" accept=".json,.txt,application/json,text/plain" hidden>' +
+      `<div class="ed-row"><button type="button" class="btn" data-bk="file">${ICON.upload}<span>Open file</span></button>` +
       `<button type="button" class="btn primary" data-bk="import">${ICON.download}<span>Import</span></button></div></div></div>`;
   }
   function copyText(text, ta) {
@@ -5232,6 +5355,7 @@
       if (h > maxH) maxH = h;
       document.body.classList.toggle('kb', h < maxH * 0.75);
     });
+    applySave();
     restoreNav();
     if (WIDE) setWide(true); else show();
     // Website: the browser's back button (and the back gesture or mouse button) works like the app's.
