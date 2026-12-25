@@ -43,6 +43,7 @@
     window.RPDEX_GAME = g;
     document.title = 'RunDex · ' + G[g].name;
     document.write('<script src="' + G[g].file + '"><\/script>');
+    if (G[g].base) document.write('<script src="base_moves.js"><\/script>');
     if (G[g].map) document.write('<script src="' + G[g].map + '"><\/script>');
     // Installable website (not used inside the Android app or when opened as a file)
     if (/^https?:$/.test(location.protocol) && !window.RPAndroid) {

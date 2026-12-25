@@ -36,7 +36,7 @@
   const VER_LABEL = {};
   VERSIONS.forEach(v => { VER_LABEL[v[0]] = v[1]; });
   const DATA_LINE = RP ? `Renegade Platinum v${D.version} data` : `${GAME_NAME} data`;
-  const APP_VERSION = '3.1';
+  const APP_VERSION = '3.2';
 
   // ---------------------------------------------------------------- helpers
   const $ = (s, r) => (r || document).querySelector(s);
@@ -4021,6 +4021,49 @@
     const fmt = (list, other, cls) => list.map(a => `<button type="button" class="ab-link${other.indexOf(a) < 0 ? ' ' + cls : ''}" data-ability="${esc(a)}">${esc(a)}</button>`).join('<span class="sl">/</span>');
     return `<span class="abs">${fmt(oo, nn, 'gone')}</span><span class="arr">→</span><span class="abs">${fmt(nn, oo, 'added')}</span>`;
   }
+  // The level-up moves in the order the hack teaches them, next to the level in the original game (base_moves.js).
+  // Returns null when nothing changed. A move that is listed twice is paired with the nearest listing of the original.
+  function levelupDiff(p, fi) {
+    const all = (window.BASEMV || {})[GAME] || {}, b = all[p.forms ? `${p.id}:${p.forms[fi].key}` : p.id] || (p.forms ? null : all[p.id]);
+    if (!b) return null;
+    const now = look(p, fi).levelup.slice().sort((x, y) => x[0] - y[0]).map(x => ({ lv: x[0], m: x[1], was: null }));
+    const left = b.l.map(x => ({ lv: x[0], m: x[1] }));
+    const pair = same => now.forEach(r => {
+      if (r.was) return;
+      const c = left.filter(x => x.m === r.m && (!same || x.lv === r.lv)).sort((x, y) => Math.abs(x.lv - r.lv) - Math.abs(y.lv - r.lv))[0];
+      if (c) { r.was = [c.lv]; left.splice(left.indexOf(c), 1); }
+    });
+    pair(true); pair(false);
+    // the original teaches the move once more: show those levels in the same row
+    const gone = left.filter(x => {
+      const r = now.find(n => n.m === x.m && n.was);
+      if (r) r.was.push(x.lv);
+      return !r;
+    });
+    now.forEach(r => {
+      r.kind = r.was ? (r.was.indexOf(r.lv) >= 0 ? (r.was.length > 1 ? 'less' : 'same') : 'moved') : b.l.some(x => x[1] === r.m) ? 'more' : 'new';
+      r.via = b.v && b.v[r.m];
+      if (r.was) r.was.sort((x, y) => x - y);
+    });
+    return { now: now, gone: gone };
+  }
+  function levelupHtml(d) {
+    const L = n => (n ? 'Lv. ' + n : 'Evo');
+    const n = k => d.now.filter(r => r.kind === k).length;
+    const sum = [[n('new'), 'new'], [n('moved'), 'at another level'], [d.gone.length, 'gone']].filter(x => x[0]).map(x => x.join(' ')).join(' · ');
+    const tag = r => {
+      if (r.kind === 'new') return '<i class="lt new">New</i>';
+      if (r.kind === 'more') return '<i class="lt new">Once more</i>';
+      if (r.kind !== 'moved' || r.was.length > 1 || !r.lv || !r.was[0]) return '';
+      const k = r.was[0] - r.lv;
+      return `<i class="lt ${k > 0 ? 'up' : 'down'}">${Math.abs(k)} ${k > 0 ? 'earlier' : 'later'}</i>`;
+    };
+    const was = r => (r.was ? r.was.map((x, i) => (i ? (x || 'Evo') : L(x))).join(', ') : r.via ? (r.via === 'tutor' ? 'Tutor' : r.via) : '—');
+    return (sum ? `<div class="lvd-sum">${sum}</div>` : '') +
+      `<div class="lvd"><div class="lvd-r lvd-h"><span>Now</span><span>Move</span><span>${esc(BASE_SHORT)}</span></div>` +
+      d.now.map(r => `<button type="button" class="lvd-r k-${r.kind}" data-move="${r.m}"><span>${L(r.lv)}</span><span class="lvd-m" style="--tc:${TC[MOVES[r.m][1]] || '#888'}">${esc(MOVES[r.m][0])}</span><span>${was(r)}${tag(r)}</span></button>`).join('') + '</div>' +
+      (d.gone.length ? `<div class="lvd-gone"><div class="lvd-sum">No longer learned by level</div><div class="mvcs">${d.gone.map(x => moveChip(x.m, { pre: L(x.lv) })).join('')}</div></div>` : '');
+  }
   function changesCard(p, fi) {
     const fkey = p.forms ? p.forms[fi].key : null;
     const list = rpEntries(p, fkey);
@@ -4035,14 +4078,14 @@
     by('gstats').forEach(e => row('Base stats', gen, statDiff(e[3], e[4])));
     by('stats').forEach(e => row('Base stats', vt(e), statDiff(e[3], e[4])));
     by('evo').forEach(e => row('Evolution', vt(e), `<span>${esc(e[4])}</span>`));
-    const lv = by('lv').sort((a, b) => a[3] - b[3]);
     const tm = by('tm').sort((a, b) => tmKey(a[3]) - tmKey(b[3]));
     const tu = by('tutor');
-    if (lv.length) row('New level-up moves', '', `<div class="mvcs">${lv.map(e => moveChip(e[4], { pre: e[3] ? 'Lv. ' + e[3] : 'Evo', star: e[5] == null ? true : !!e[5] })).join('')}</div>`);
     if (tm.length) row('New TM / HM moves', '', `<div class="mvcs">${tm.map(e => moveChip(e[4][0], { pre: e[3], star: !!e[4][1] })).join('')}</div>`);
     if (tu.length) row('New tutor moves', vt(tu[0]), `<div class="mvcs">${tu.map(e => moveChip(e[4][0], { star: !!e[4][1] })).join('')}</div>`);
     OTHER_CHG.forEach(k => by(k[0]).forEach(e => row(k[1], vt(e), `<span class="old">${esc(e[3] == null ? '—' : e[3])}</span><span class="arr">→</span><b>${esc(e[4])}</b>`)));
     by('note').forEach(e => row('Note', vt(e), `<span>${esc(e[4])}</span>`));
+    const ld = levelupDiff(p, fi);
+    if (ld) row('Level-up moves', '', `<div class="lvd-box">${levelupHtml(ld)}</div>`);
 
     const other = isClassic() ? 'complete' : 'classic';
     const otherOnly = rpEntries(p, fkey, other).filter(e => e[1] === other);
@@ -4052,7 +4095,7 @@
     let h = `<div class="card" id="changes"><h2>${esc(GAME_NAME)} changes</h2>`;
     h += rows.length ? rows.join('') : `<div class="chg-none">${otherOnly.length ? `No changes in the ${VER_NAME[settings.ver]} version.` : `No changes from ${esc(BASE_NAME)}.`}</div>`;
     const notes = [];
-    if (lv.some(e => e[5] == null || e[5]) || tm.some(e => e[4][1]) || tu.some(e => e[4][1])) notes.push(`★ = it could not learn this move at all in ${BASE_SHORT}.`);
+    if (tm.some(e => e[4][1]) || tu.some(e => e[4][1])) notes.push(`★ = it could not learn this move at all in ${BASE_SHORT}.`);
     if (by('gtype').length || by('gstats').length) notes.push('Gen 6+ update: Renegade Platinum uses the newer official types and base stats, like the Fairy type.');
     if (formsChanged.length) notes.push(`Other forms have their own changes: ${formsChanged.map(k => p.forms.filter(f => f.key === k)[0].name).join(', ')}.`);
     if (notes.length) h += `<div class="mini-note">${notes.map(esc).join('<br>')}</div>`;

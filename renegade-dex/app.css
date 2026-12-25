@@ -628,6 +628,24 @@ html.dark .sd .down { color: #ff8a65; }
 .sd.tot { background: var(--hl); }
 .mvcs { display: flex; flex-wrap: wrap; }
 .mvcs .mvc { margin: 0 6px 6px 0; max-width: 100%; }
+/* level-up moves, now and in the original game */
+.lvd-box { flex: 1; min-width: 0; }
+.lvd-sum { font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+.lvd { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; max-width: 560px; }
+.lvd-r { display: grid; grid-template-columns: 54px minmax(0, 1fr) minmax(112px, 40%); align-items: center; width: 100%; border: 0; border-top: 1px solid var(--line); background: transparent; color: var(--text); font: inherit; font-size: 14px; text-align: left; padding: 6px 10px; min-height: 36px; font-variant-numeric: tabular-nums; }
+button.lvd-r { cursor: pointer; }
+button.lvd-r:active { background: var(--card2); }
+.lvd-h { border-top: 0; background: var(--card2); font-size: 12px; font-weight: 700; color: var(--muted); min-height: 0; }
+.lvd-m { font-weight: 600; border-left: 4px solid var(--tc); padding-left: 8px; line-height: 1.25; overflow-wrap: anywhere; }
+.lvd-r > span:last-child { display: flex; flex-wrap: wrap; align-items: center; color: var(--muted); }
+.k-same > span:first-child, .k-same .lvd-m { color: var(--muted); font-weight: 400; }
+.lt { font-style: normal; font-size: 12px; font-weight: 700; margin-left: 8px; }
+.lt.new { color: var(--accent); }
+.lt.up { color: var(--ok); }
+.lt.down { color: #d84315; }
+html.dark .lt.down { color: #ff8a65; }
+.lvd-gone { margin-top: 10px; }
+body.web button.lvd-r:hover { background: var(--card2); }
 .chg-none { padding: 0 16px 14px; color: var(--muted); font-size: 14px; }
 .ver-note {
   display: flex; align-items: center; width: calc(100% - 24px); margin: 0 12px 12px; border: 0; background: var(--card2); border-radius: 10px;
