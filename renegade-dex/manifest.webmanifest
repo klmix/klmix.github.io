@@ -1,7 +1,7 @@
 {
-  "name": "Renegade Platinum Dex",
-  "short_name": "RP Dex",
-  "description": "Offline Pokédex, trainer teams, battle calculator and Nuzlocke tracker for Pokémon Renegade Platinum, Pokémon Platinum, Pokémon Black and White, and Blaze Black and Volt White.",
+  "name": "RunDex",
+  "short_name": "RunDex",
+  "description": "Offline Pokédex, trainer teams, battle calculator and Nuzlocke tracker for Pokémon Renegade Platinum, Pokémon Platinum, Pokémon Black and White, Blaze Black and Volt White, Pokémon Emerald, and Pokémon FireRed and LeafGreen.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

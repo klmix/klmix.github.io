@@ -1105,10 +1105,9 @@ body.web #tabs a.on::before { display: none; }
 body.web #tabs .tl { display: none; }
 body.web #tabs .tw { display: inline; }
 #ctl { display: flex; align-items: center; flex: 0 0 auto; margin-left: 12px; }
-.gsel { display: flex; align-items: center; background: rgba(0, 0, 0, .16); border-radius: 10px; padding: 0 4px 0 12px; height: 38px; margin-right: 10px; font-size: 13px; }
-.gsel span { opacity: .8; margin-right: 6px; }
-.gsel select { background: transparent; color: #fff; border: 0; font: inherit; font-weight: 700; height: 36px; cursor: pointer; outline: 0; padding-right: 4px; }
-.gsel select option { color: #1b1c20; }
+.gsel { display: flex; align-items: center; border: 0; background: rgba(255, 255, 255, .16); color: #fff; border-radius: 10px; padding: 0 8px 0 6px; height: 38px; margin-right: 8px; cursor: pointer; }
+.gsel span { font-weight: 700; font-size: 13px; white-space: nowrap; }
+.gsel svg { width: 20px; height: 20px; fill: currentColor; margin-left: 4px; }
 .runchip {
   display: flex; align-items: center; border: 0; background: rgba(255, 255, 255, .16); color: #fff; border-radius: 10px; height: 38px;
   padding: 0 14px 0 10px; cursor: pointer; text-align: left; max-width: 240px; margin-right: 6px;
@@ -1122,8 +1121,7 @@ body.web #top .icon-btn { color: #fff; width: 40px; height: 40px; }
 body.web #top.t1 #brand { margin-right: 12px; }
 body.web #top.t1 #brand span { display: none; }
 body.web #top.t1 #brand img { margin-right: 0; }
-body.web #top.t2 .gsel { padding-left: 8px; }
-body.web #top.t2 .gsel > span { display: none; }
+body.web #top.t2 .gsel > span:not(.gbadge) { display: none; }
 body.web #top.t2 .runchip { max-width: 150px; }
 body.web #top.t3 #tabs a { padding: 0 13px; }
 body.web #top.t3 #tabs a svg { margin: 0; }
@@ -1247,6 +1245,29 @@ body.web .pane-r .run-card, body.web .pane-r .runs-intro { max-width: none; }
   background: var(--gc); color: #fff; font-weight: 800; font-size: 16px; letter-spacing: .3px;
   box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .22), inset 0 0 0 2px rgba(255, 255, 255, .18); text-shadow: 0 1px 1px rgba(0, 0, 0, .3);
 }
+/* choosing the game: a small badge in the bar, a list by generation, tiles in forms */
+.gsel .gbadge, .gbtn .gbadge { width: 28px; height: 28px; border-radius: 8px; font-size: 11px; margin: 0; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .55); }
+.gsel .gbadge { margin-right: 8px; }
+.gbtn { display: flex; align-items: center; align-self: center; border: 0; background: rgba(255, 255, 255, .16); color: #fff; border-radius: 12px; height: 40px; padding: 0 6px; margin-right: 8px; cursor: pointer; }
+.gbtn:active { background: rgba(255, 255, 255, .28); }
+.gbtn svg { width: 20px; height: 20px; fill: currentColor; margin-left: 3px; }
+.glist { padding: 0 10px 8px; }
+.gl-gen { font-size: 12px; font-weight: 700; color: var(--muted); padding: 10px 8px 4px; }
+.glist button, .gnow { display: flex; align-items: center; width: 100%; border: 0; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; border-radius: 14px; padding: 8px; }
+.glist button.on { background: var(--hl); }
+.glist button:active, .gnow:active { background: var(--card2); }
+.glist .gbadge, .gnow .gbadge { width: 42px; height: 42px; margin: 0 12px 0 0; font-size: 15px; }
+.gl-t { flex: 1; min-width: 0; font-weight: 700; font-size: 15px; line-height: 1.25; }
+.gl-t small { display: block; font-weight: 400; font-size: 13px; color: var(--muted); margin-top: 1px; }
+.glist svg { width: 24px; height: 24px; fill: var(--accent); flex: 0 0 auto; margin: 0 6px; }
+.gnow { padding: 12px 16px; border-radius: 0; border-bottom: 1px solid var(--line); }
+.gnow b { color: var(--link); font-size: 14px; margin-left: 10px; }
+.ggrid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.ggrid button { display: flex; align-items: center; min-width: 0; border: 2px solid transparent; background: var(--card2); color: var(--text); font: inherit; font-size: 13px; font-weight: 600; line-height: 1.2; text-align: left; border-radius: 12px; padding: 6px; cursor: pointer; }
+.ggrid button.on { border-color: var(--accent); background: var(--hl); }
+.ggrid .gbadge { width: 30px; height: 30px; border-radius: 8px; font-size: 11px; margin: 0 8px 0 0; box-shadow: none; }
+.ggrid button span:last-child { min-width: 0; overflow-wrap: anywhere; }
+body.web .glist button:hover, body.web .gnow:hover { background: var(--card2); }
 .rr-menu { align-self: center; color: var(--muted); width: 40px; margin-right: 4px; }
 .rr-menu svg { transform: rotate(90deg); }
 body.web .rr-main:hover, body.web .rr-menu:hover { background: var(--card2); }

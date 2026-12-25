@@ -1,4 +1,4 @@
-/* Renegade Platinum Dex: offline Pokédex for Pokémon Renegade Platinum v1.3.0, Pokémon Platinum,
+/* RunDex: offline Pokédex for Pokémon Renegade Platinum v1.3.0, Pokémon Platinum,
    Pokémon Black / White and Blaze Black / Volt White.
    Plain JavaScript, no dependencies. Data comes from data.js (window.RPDEX, Renegade Platinum),
    data_pt.js (window.PTDEX, Pokémon Platinum), data_bw.js (window.BWDEX, Black / White) or
@@ -8,7 +8,7 @@
   'use strict';
 
   // The games are listed in games.js (window.RPGAMES); index.html loads the data file of the active one
-  const GAMES = window.RPGAMES || { order: ['rp'], rp: { name: 'Renegade Platinum', short: 'Renegade', app: 'Renegade Platinum Dex', file: 'data.js', global: 'RPDEX' } };
+  const GAMES = window.RPGAMES || { order: ['rp'], rp: { name: 'Renegade Platinum', short: 'Renegade', file: 'data.js', global: 'RPDEX' } };
   const GAME = GAMES[window.RPDEX_GAME] && window[GAMES[window.RPDEX_GAME].global] ? window.RPDEX_GAME : 'rp';
   const GI = GAMES[GAME];
   const PT = GAME === 'pt';
@@ -17,7 +17,7 @@
   const CALC = window.RPCalc;
   if (!D || !CALC) { document.body.textContent = 'The Pokédex data could not be loaded.'; return; }
   const GAME_NAME = GI.name;
-  const APP_TITLE = GI.app;
+  const APP_TITLE = 'RunDex';
   const ANDROID = !!window.RPAndroid;
   // Generation 5 (Black / White and Blaze Black / Volt White): versions, seasons, their own sprites
   const GEN5 = D.gen === 5;
@@ -36,7 +36,7 @@
   const VER_LABEL = {};
   VERSIONS.forEach(v => { VER_LABEL[v[0]] = v[1]; });
   const DATA_LINE = RP ? `Renegade Platinum v${D.version} data` : `${GAME_NAME} data`;
-  const APP_VERSION = '3.0';
+  const APP_VERSION = '3.1';
 
   // ---------------------------------------------------------------- helpers
   const $ = (s, r) => (r || document).querySelector(s);
@@ -628,13 +628,13 @@
     $('#brand').innerHTML = `<img src="img/icon-192.png" alt=""><span>${esc(APP_TITLE)}</span>`;
     $('#brand').setAttribute('aria-label', APP_TITLE);
     $('#ctl').innerHTML =
-      `<label class="gsel"><span>Game</span><select id="gsel">${GAMES.order.map(g => `<option value="${g}"${g === GAME ? ' selected' : ''}>${esc(GAMES[g].name)}</option>`).join('')}</select></label>` +
+      `<button type="button" class="gsel" data-games="1" title="Change the game" aria-label="Game: ${esc(GAME_NAME)}. Change">${gameBadge(GAME)}<span>${esc(gameName(GAME))}</span>${ICON.down}</button>` +
       `<button type="button" class="runchip${NUZ ? ' nuz' : ''}" data-runs="1" title="Teams and Nuzlockes">${NUZ ? ICON.skull : ICON.ball}<span><small>${RUN_KIND[RUN.kind]}</small>${esc(RUN.name)}</span></button>` +
       `<button type="button" class="icon-btn" data-theme="1" title="${dark ? 'Light theme' : 'Dark theme'}" aria-label="${dark ? 'Light theme' : 'Dark theme'}">${dark ? ICON.sun : ICON.moon}</button>`;
     fitTop();
   }
   // The top bar has to fit in one line. When it does not, it makes room step by step: first the brand shows only
-  // its icon, then the game picker drops its label, then the tabs show only their icons.
+  // its icon, then the game button shows only its badge, then the tabs show only their icons.
   const TOP_FIT = ['t1', 't2', 't3'];
   function fitTop() {
     if (!WIDE) return;
@@ -670,7 +670,7 @@
   function barInfo(r) {
     let t = APP_TITLE, sub = '', actions = '';
     const ver = RP ? ` · ${isClassic() ? 'Classic' : 'Complete'} version` : settings.side ? ` · ${VER_LABEL[settings.side]}` : '';
-    if (r.root === 'dex') sub = `${MON.length} Pokémon · ${caught.size} caught` + ver;
+    if (r.root === 'dex') sub = (WIDE ? `${MON.length} Pokémon` : gameName(GAME)) + ` · ${caught.size} caught` + ver;
     else if (r.root === 'loc') { t = 'Places'; sub = NUZ ? `${RUN.name} · ${Object.keys(RUN.enc).length} encounters` : GAME_NAME + ' · in story order'; }
     else if (r.root === 'boss') { t = 'Trainers'; sub = trF.seg === 'all' ? `${TRAINERS.length} battles · ${GAME_NAME}` : `${BOSSES.length} boss battles` + ver; }
     else if (r.root === 'team') { t = NUZ ? 'Nuzlocke' : 'Your team'; sub = `${RUN.name} · ${team.length} of 6`; }
@@ -698,6 +698,8 @@
     else if (r.page === 'tms') t = 'TMs & HMs';
     else if (r.page === 'notes') t = 'Game notes';
     else if (r.page === 'events') { t = 'Gifts & events'; sub = 'Gifts, legendaries, trades'; }
+    // On the phone every tab has the game button at the top right
+    if (r.root && !WIDE) actions = `<button type="button" class="gbtn" data-games="1" aria-label="Game: ${esc(GAME_NAME)}. Change">${gameBadge(GAME)}${ICON.down}</button>`;
     return [t, sub, actions];
   }
 
@@ -2343,6 +2345,24 @@
   }
   // The game of a run, as a small badge (games.js: badge and color)
   const gameBadge = g => { const G = GAMES[g] || {}; return `<span class="gbadge" style="--gc:${G.color || '#607d8b'}" title="${esc(G.name || g)}">${esc(G.badge || String(g).toUpperCase())}</span>`; };
+  const gameName = g => GAMES[g].name.replace(/^Pokémon /, '');
+  // Where a game is picked: by generation, a ROM hack after its original
+  const GAME_SORT = GAMES.order.slice().sort((a, b) => GAMES[a].gen - GAMES[b].gen || (GAMES[a].base ? 1 : 0) - (GAMES[b].base ? 1 : 0));
+  // Inside a form: one tile per game
+  const gameGrid = cur => `<div class="ggrid" data-rs="game">${GAME_SORT.map(g => `<button type="button" data-v="${g}" class="${g === cur ? 'on' : ''}">${gameBadge(g)}<span>${esc(gameName(g))}</span></button>`).join('')}</div>`;
+  function gameSheet() {
+    let gen = 0;
+    openSheet(() => '<h3>Choose your game</h3><div class="glist">' + GAME_SORT.map(g => {
+      const G = GAMES[g], head = G.gen !== gen ? `<div class="gl-gen">Generation ${G.gen}</div>` : '';
+      gen = G.gen;
+      return head + `<button type="button" data-pick="${g}" class="${g === GAME ? 'on' : ''}"${g === GAME ? ' aria-current="true"' : ''}>${gameBadge(g)}<span class="gl-t">${esc(gameName(g))}<small>${esc(G.sub)}</small></span>${g === GAME ? ICON.check : ''}</button>`;
+    }).join('') + '</div>', ev => {
+      const b = ev.target.closest('[data-pick]');
+      if (!b) return;
+      closeSheet();
+      if (b.getAttribute('data-pick') !== GAME) switchGame(b.getAttribute('data-pick'));
+    });
+  }
   function runCard(r) {
     const on = r.id === RUN.id;
     const mons = r.team.slice(0, 6).map(m => `<img class="px" loading="lazy" src="${runMonImg(r, m)}" alt="">`).join('');
@@ -2390,7 +2410,7 @@
     const rs = { name: '', game: GAME, kind: 'nuz', starter: settings.starter || '', ask: true, dupes: true };
     const render = () => '<h3>New run</h3><div class="ns">' +
       fld('Name', `<input type="text" id="rs-name" maxlength="40" value="${esc(rs.name)}" placeholder="${esc(rs.kind === 'nuz' ? 'Nuzlocke' : 'My team')} ${runs.filter(r => r.game === rs.game).length + 1}" autocomplete="off">`) +
-      '<div class="fld"><span class="fl">Game</span>' + seg2('game', rs.game, GAMES.order.map(g => [g, GAMES[g].name])) + '</div>' +
+      '<div class="fld"><span class="fl">Game</span>' + gameGrid(rs.game) + '</div>' +
       '<div class="fld"><span class="fl">Kind of run</span>' + seg2('kind', rs.kind, [['team', 'Team'], ['nuz', 'Nuzlocke']]) +
       `<span class="fn">${rs.kind === 'nuz' ? 'Log the first Pokémon you meet on each route from the Places tab. Fainted Pokémon go to the graveyard.' : 'A plain team for the battle calculator, without Nuzlocke rules.'}</span></div>` +
       (rs.kind === 'nuz' ? '<div class="fld"><span class="fl">Starter</span>' + seg2('starter', rs.starter, startersOf(rs.game).map(x => [x[0], x[2]]).concat([['', 'Later']])) + '</div>' +
@@ -3583,14 +3603,14 @@
 
   // ---------------------------------------------------------------- More tab
   const TM_LINE = '<p>Pokémon and all related names are trademarks of Nintendo, Game Freak and The Pokémon Company. This is a free fan project, not affiliated with them';
-  const ABOUT = {
+  const ABOUT = '<p><b>RunDex</b> is an unofficial Pokédex, team and Nuzlocke tracker and battle calculator for your runs.</p>' + ({
     pt: '<p><b>Platinum mode</b> covers the original <i>Pokémon Platinum</i>, English version. It works without internet.</p>' +
       '<p><b>Data sources</b></p><ul>' +
       '<li>Wild Pokémon, trainers, items, TMs, gifts and events from the <a href="https://github.com/pret/pokeplatinum">pret/pokeplatinum</a> decompilation of the game.</li>' +
       '<li>Base data such as abilities, types, base stats, learnsets, evolutions, catch rates and weights from <a href="https://pokeapi.co/">PokéAPI</a>.</li>' +
       '<li>Sprites from FredericDlugi\'s <a href="https://github.com/FredericDlugi/platinum-renegade-wiki">Platinum Renegade wiki</a>.</li></ul>' +
       TM_LINE + '.</p>',
-    rp: '<p><b>Renegade Platinum Dex</b> is an unofficial, offline Pokédex for Drayano\'s <i>Pokémon Renegade Platinum</i> v1.3.0. It works without internet.</p>' +
+    rp: '<p><b>Renegade Platinum mode</b> covers Drayano\'s <i>Pokémon Renegade Platinum</i> v1.3.0. It works without internet.</p>' +
       '<p><b>Data sources</b></p><ul>' +
       '<li>Drayano\'s official Renegade Platinum documentation of special events, trades, honey trees, item places, the Classic version and what changed, from the <a href="https://github.com/zhenga8533-archive/renegade-platinum-wiki">renegade-platinum-wiki archive</a> by zhenga8533.</li>' +
       '<li>The files of Renegade Platinum itself, Complete version, for trainer teams, wild Pokémon with rates and levels, held items, learnsets, TMs, tutors, catch rates, move values and the spots on the item map.</li>' +
@@ -3618,7 +3638,7 @@
       '<li>What is different in LeafGreen, the names of places and people, story events, gifts and the battle rules from the <a href="https://github.com/pret/pokefirered">pret/pokefirered</a> decompilation, which covers both versions.</li>' +
       '<li>Spelling of names and evolution texts from <a href="https://pokeapi.co/">PokéAPI</a>.</li></ul>' +
       TM_LINE + '.</p>',
-    bbvw: '<p><b>Blaze Black &amp; Volt White Dex</b> is an unofficial, offline Pokédex for Drayano\'s <i>Pokémon Blaze Black</i> and <i>Volt White</i>. It follows the full version of the hack, not the “clean” one. It works without internet.</p>' +
+    bbvw: '<p><b>Blaze Black / Volt White mode</b> covers Drayano\'s <i>Pokémon Blaze Black</i> and <i>Volt White</i>. It follows the full version of the hack, not the “clean” one. It works without internet.</p>' +
       '<p><b>Data sources</b></p><ul>' +
       '<li>Drayano\'s documentation of the hack, with its Pokémon changes, wild Pokémon, item and trade changes and trainer rosters, and the Pokémon, trainer and encounter sprites, from zhenga8533\'s <a href="https://github.com/zhenga8533/bbvw-wiki">Blaze Black / Volt White wiki</a>, MIT license.</li>' +
       '<li>Base stats, types, level-up moves, TMs and every trainer team with natures, abilities, items and moves from hzla\'s <a href="https://github.com/hzla/Dynamic-Calc">Dynamic Calc</a>.</li>' +
@@ -3626,7 +3646,7 @@
       '<li>English names and item texts from <a href="https://pokeapi.co/">PokéAPI</a>.</li>' +
       '<li>The battle calculator uses the Black and White damage rules as the <a href="https://github.com/smogon/damage-calc">Smogon damage calculator</a> and <a href="https://github.com/smogon/pokemon-showdown">Pokémon Showdown</a> write them.</li></ul>' +
       TM_LINE + ' or with Drayano.</p>'
-  }[GAME] || '';
+  }[GAME] || '');
   function menuLink(h, icon, title, sub) {
     return `<a href="${h}">${ICON[icon]}<span class="t">${esc(title)}<small>${esc(sub)}</small></span>${ICON.chev}</a>`;
   }
@@ -3634,8 +3654,7 @@
     const seg = (k, opts, cls) => `<div class="seg${cls ? ' ' + cls : ''}" data-set="${k}">${opts.map(o => `<button type="button" data-v="${o[0]}" class="${settings[k] === o[0] ? 'on' : ''}">${o[1]}</button>`).join('')}</div>`;
     views.more.innerHTML =
       '<div class="group-h">Game</div><div class="card">' +
-      `<div class="setting"><div class="lbl">Which game do you play?</div>${seg('game', GAMES.order.map(g => [g, esc(GAMES[g].name)]), 'wrap')}` +
-      '<div class="help">Everything in the app (Pokémon, places, trainers, team and calculator) follows this game. Each game has its own caught list. Switching opens your last run of that game.</div></div>' +
+      `<button type="button" class="gnow" data-games="1">${gameBadge(GAME)}<span class="gl-t">${esc(gameName(GAME))}<small>${esc(GI.sub)}</small></span><b>Change</b></button>` +
       (RP ? `<div class="setting"><div class="lbl">Renegade Platinum version</div>${seg('ver', [['complete', 'Complete'], ['classic', 'Classic']])}` +
         '<div class="help">Renegade Platinum comes as two patches. <b>Complete</b> is the standard one. <b>Classic</b> leaves out the base stat changes and the new type changes. Wild Pokémon, items and events are the same in both.</div></div>' : '') +
       (BASE ? `<div class="setting"><div class="lbl">Changes from ${esc(BASE_SHORT)} on Pokémon pages</div>${seg('chg', [['btn', 'On a button'], ['always', 'Always shown']])}` +
@@ -3677,7 +3696,6 @@
     if (b) {
       const k = b.parentNode.getAttribute('data-set'), v = b.getAttribute('data-v');
       if (settings[k] === v) return;
-      if (k === 'game') { switchGame(v); return; }
       if (k === 'side') { setSide(v); return; }
       settings[k] = v;
       saveSettings();
@@ -5264,9 +5282,6 @@
         if (state.tab === 'more') show();
       }
     });
-    $('#top').addEventListener('change', ev => {
-      if (ev.target.id === 'gsel' && ev.target.value !== GAME) switchGame(ev.target.value);
-    });
     document.addEventListener('click', ev => {
       listClick = WIDE && !!ev.target.closest('.view.pane-l');
       setTimeout(() => { listClick = false; }, 0);
@@ -5282,6 +5297,7 @@
     });
     document.addEventListener('click', ev => {
       if (ev.defaultPrevented) return;
+      if (ev.target.closest('[data-games]')) { gameSheet(); return; }
       const clr = ev.target.closest('[data-clear]');
       if (clr) {
         const inp = document.getElementById(clr.getAttribute('data-clear'));

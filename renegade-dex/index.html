@@ -8,7 +8,7 @@
 <meta name="description" content="Offline Pokédex, trainer teams, battle calculator and Nuzlocke tracker for Pokémon Renegade Platinum, Pokémon Platinum, Pokémon Black and White, Blaze Black and Volt White, Pokémon Emerald, and Pokémon FireRed and LeafGreen.">
 <link rel="icon" href="img/icon-192.png">
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
-<title>Renegade Platinum Dex</title>
+<title>RunDex</title>
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
@@ -16,7 +16,7 @@
 <div id="lhead"></div>
 <header id="bar">
   <button class="icon-btn" id="back" hidden aria-label="Back"></button>
-  <h1 id="title">Renegade Platinum Dex</h1>
+  <h1 id="title">RunDex</h1>
   <div id="bar-actions"></div>
 </header>
 <main id="views">
@@ -41,7 +41,7 @@
     try { var s = JSON.parse(localStorage.getItem('rpdex.settings') || '{}'); if (s && G[s.game]) g = s.game; } catch (e) { /* ignore */ }
     if ((m = /[?&]game=(\w+)/.exec(location.search)) && G[m[1]]) g = m[1];
     window.RPDEX_GAME = g;
-    document.title = G[g].app;
+    document.title = 'RunDex · ' + G[g].name;
     document.write('<script src="' + G[g].file + '"><\/script>');
     if (G[g].map) document.write('<script src="' + G[g].map + '"><\/script>');
     // Installable website (not used inside the Android app or when opened as a file)
