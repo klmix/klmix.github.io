@@ -1,4 +1,5 @@
-/* Reads the team out of a save file of Emerald, FireRed / LeafGreen, Platinum (and Renegade Platinum) and Black / White.
+/* Reads the team out of a save file of Emerald, FireRed / LeafGreen, Platinum (and Renegade Platinum), Black / White and
+   Black 2 / White 2.
    RPSAVE.read(bytes) -> { game, ver, trainer, mons: [...], eggs, bad } or { err: a text for the player }.
    The file is only read, never changed, and it stays on the device. Numbers become names with web/save_ids.js. */
 (function () {
@@ -110,9 +111,11 @@
   }
   function read5(b) {
     const foot = (o, main, n) => crc16(b, o + main - 0x100, n) === u16(b, o + main - 0x100 + n + 14);
-    const o = [0, 0x24000].filter(x => foot(x, 0x24000, 0x8C) && crc16(b, x + 0x18E00, 0x534) === u16(b, x + 0x19336))[0];
-    if (o == null) return [0, 0x26000].some(x => foot(x, 0x26000, 0x94)) ? { err: 'This is a Black 2 or White 2 save. The app does not have those games.' } : null;
-    const v = u8(b, o + 0x1941F), out = { game: 'bw', trainer: text5(b, o + 0x19404, 8), ver: v === 21 ? 'b' : v === 20 ? 'w' : '', mons: [], eggs: 0, bad: 0 };
+    // Black 2 and White 2 have a longer save with the team in the same place
+    const find = (main, n) => [0, main].filter(x => foot(x, main, n) && crc16(b, x + 0x18E00, 0x534) === u16(b, x + 0x19336))[0];
+    const o1 = find(0x24000, 0x8C), o = o1 != null ? o1 : find(0x26000, 0x94);
+    if (o == null) return null;
+    const v = u8(b, o + 0x1941F), out = { game: o1 != null ? 'bw' : 'b2w2', trainer: text5(b, o + 0x19404, 8), ver: { 20: 'w', 21: 'b', 22: 'w', 23: 'b' }[v] || '', mons: [], eggs: 0, bad: 0 };
     collect(out, u8(b, o + 0x18E04), i => mon45(b, o + 0x18E08 + 220 * i, 5));
     return out;
   }
@@ -125,7 +128,7 @@
   }
 
   // Item, move and ability names of a Pokémon in the game (Platinum and Renegade Platinum write the same file)
-  const itemName = (g, i) => (g === 'rp' && IDS.it.rp[i]) || (IDS.it[g === 'rp' ? 'pt' : g] || [])[i] || '';
+  const itemName = (g, i) => (g === 'rp' && IDS.it.rp[i]) || (g === 'b2w2' && IDS.it.b2w2[i]) || (IDS.it[{ rp: 'pt', b2w2: 'bw' }[g] || g] || [])[i] || '';
   const moveName = (g, i) => (g === 'rp' && IDS.mvrp[i]) || IDS.mv[i] || '';
 
   function read(bytes) {

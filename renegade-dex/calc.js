@@ -2,7 +2,7 @@
    Generation 4 rules, following the order of operations of Pokémon Platinum's own
    damage code (pret/pokeplatinum: BattleSystem_CalcMoveDamage, BattleSystem_ApplyTypeChart,
    BattleControllerPlayer_CheckMoveHitAccuracy, BattleSystem_CompareBattlerSpeed).
-   Generation 5 rules (Black / White, Blaze Black / Volt White) for charts made with makeChart('bw' or 'bbvw'):
+   Generation 5 rules (Black / White, Blaze Black / Volt White, Black 2 / White 2) for charts made with makeChart('bw', 'bbvw' or 'b2w2'):
    modifiers in 4096ths, chained and rounded as in the games, in the order of the Smogon damage
    calculator's Black / White mechanics.
    Generation 3 rules (Emerald, FireRed / LeafGreen) for charts made with makeChart('em' or 'fr'): the order of
@@ -61,7 +61,7 @@
   const parseTable = s => s.split('|').map(x => { const p = x.split(' '); return [p[0], p[1], +p[2]]; });
 
   function makeChart(game) {
-    const gen = game === 'bw' || game === 'bbvw' ? 5 : game === 'em' || game === 'fr' ? 3 : 4;
+    const gen = game === 'bw' || game === 'bbvw' || game === 'b2w2' ? 5 : game === 'em' || game === 'fr' ? 3 : 4;
     let list = parseTable(PT_TABLE);
     if (game === 'rp') {
       list = list.filter(e => !((e[0] === 'ghost' || e[0] === 'dark') && e[1] === 'steel'));

@@ -4,5 +4,5 @@
   "fgdrill": {"tags": ["FGC"]},
   "performative-reader": {"tags": ["Books"]},
   "astroprisma": {"tags": ["TTRPG", "Solo RPG"], "hide": true},
-  "renegade-dex": {"path": "renegade-dex/", "tags": ["Pokémon"], "desc": "Offline Pokédex for your runs, with trainer teams, item maps, a battle calculator and a Nuzlocke tracker. For Emerald, FireRed, LeafGreen, Platinum, Black, White, Renegade Platinum, Blaze Black and Volt White. Loads your team from a save file.", "created": "2026-12-10T16:00:00Z"}
+  "renegade-dex": {"path": "renegade-dex/", "tags": ["Pokémon"], "desc": "Offline Pokédex for your runs, with trainer teams, item maps, a battle calculator and a Nuzlocke tracker. For Emerald, FireRed, LeafGreen, Platinum, Black, White, Black 2, White 2, Renegade Platinum, Blaze Black and Volt White. Loads your team from a save file.", "created": "2026-12-10T16:00:00Z"}
 }

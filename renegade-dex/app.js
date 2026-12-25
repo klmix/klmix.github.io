@@ -1,8 +1,8 @@
 /* RunDex: offline Pokédex for Pokémon Renegade Platinum v1.3.0, Pokémon Platinum,
-   Pokémon Black / White and Blaze Black / Volt White.
+   Pokémon Black / White, Blaze Black / Volt White, Pokémon Black 2 / White 2, Emerald and FireRed / LeafGreen.
    Plain JavaScript, no dependencies. Data comes from data.js (window.RPDEX, Renegade Platinum),
-   data_pt.js (window.PTDEX, Pokémon Platinum), data_bw.js (window.BWDEX, Black / White) or
-   data_bbvw.js (window.BBVWDEX, Blaze Black / Volt White); index.html loads the one for the chosen game.
+   data_pt.js (window.PTDEX, Pokémon Platinum), data_bw.js (window.BWDEX, Black / White) and so on:
+   games.js lists them and index.html loads the one for the chosen game.
    The battle calculator engine is calc.js (window.RPCalc). */
 (function () {
   'use strict';
@@ -19,13 +19,13 @@
   const GAME_NAME = GI.name;
   const APP_TITLE = 'RunDex';
   const ANDROID = !!window.RPAndroid;
-  // Generation 5 (Black / White and Blaze Black / Volt White): versions, seasons, their own sprites
+  // Generation 5 (Black / White, Blaze Black / Volt White, Black 2 / White 2): versions, seasons, their own sprites
   const GEN5 = D.gen === 5;
   // Generation 3 (Emerald and FireRed / LeafGreen): no time of day in the wild tables, their own sprites and items
   const GEN3 = D.gen === 3;
   // Wild tables with a method, version, seasons and their own levels: Gen 3 and Gen 5
   const TABLES = GEN5 || GEN3;
-  const EM = GAME === 'em', FR = GAME === 'fr';
+  const EM = GAME === 'em', FR = GAME === 'fr', B2 = GAME === 'b2w2';
   // A ROM hack and the game it changes (Renegade Platinum: Platinum). The original games have no base.
   const BASE = GI.base && GAMES[GI.base] ? GAMES[GI.base] : null;
   const BASE_NAME = BASE ? BASE.name : '';
@@ -36,7 +36,7 @@
   const VER_LABEL = {};
   VERSIONS.forEach(v => { VER_LABEL[v[0]] = v[1]; });
   const DATA_LINE = RP ? `Renegade Platinum v${D.version} data` : `${GAME_NAME} data`;
-  const APP_VERSION = '3.2';
+  const APP_VERSION = '3.3';
 
   // ---------------------------------------------------------------- helpers
   const $ = (s, r) => (r || document).querySelector(s);
@@ -241,6 +241,7 @@
     static: { label: 'Static encounter', cls: 'b-static', icon: 'alert' },
     wild: { label: 'Wild Pokémon', cls: 'b-static', icon: 'grass' },
     trade: { label: 'In-game trade', cls: 'b-trade', icon: 'swap' },
+    grotto: { label: 'Hidden Grotto', cls: 'b-gift', icon: 'grass' },
     breed: { label: 'Breeding', cls: 'b-breed', icon: 'egg' }
   };
   const LOC_KIND = {
@@ -374,7 +375,7 @@
   // Sprites: Platinum's for the Gen 4 games, Black and White's for the Gen 5 games, Emerald's for the Gen 3 games.
   // FireRed and LeafGreen drew some Pokémon in another way (items3.js: SPR3F): those are in pokemon3/f
   const SPR_DIR = GEN5 ? 'img/pokemon5/' : GEN3 ? 'img/pokemon3/' : 'img/pokemon/';
-  const TRAINER_DIR = GEN5 ? 'img/trainer5/' : GEN3 ? `img/trainer3/${GAME}/` : 'img/trainer/';
+  const TRAINER_DIR = B2 ? 'img/trainer5/b2w2/' : GEN5 ? 'img/trainer5/' : GEN3 ? `img/trainer3/${GAME}/` : 'img/trainer/';
   const SPR_F = {};
   if (FR) (window.SPR3F || []).forEach(n => { SPR_F[n] = 1; });
   const spr = (id, key) => { const n = pad3(id) + (key ? '-' + key : ''); return `${SPR_DIR}${SPR_F[n] ? 'f/' : ''}${n}.png`; };
@@ -1001,7 +1002,7 @@
       '</div>';
   }
   const evF = { kind: 'all' };
-  const EV_KINDS = [['all', 'All'], ['gift', 'Gifts & eggs'], ['legendary', 'Legendaries'], ['static', 'Static'], ['trade', 'Trades']];
+  const EV_KINDS = [['all', 'All'], ['gift', 'Gifts & eggs'], ['legendary', 'Legendaries'], ['static', 'Static']].concat(B2 ? [['grotto', 'Hidden Grottoes']] : [], [['trade', 'Trades']]);
   const evMatch = s => evF.kind === 'all' || (evF.kind === 'gift' ? (s.kind === 'gift' || s.kind === 'egg')
     : evF.kind === 'static' ? (s.kind === 'static' || s.kind === 'breed') : s.kind === evF.kind);
   function renderEvents() {
@@ -1137,7 +1138,7 @@
     let h = '';
     if (showV && VERSIONS.length) {
       h += '<div class="setup-row"><div class="lbl">Your version</div><div class="picks">' +
-        VERSIONS.map(x => `<button type="button" class="pick${settings.side === x[0] ? ' on' : ''}" data-side="${x[0]}"><img class="px" src="${spr(VER_MASCOT[x[0]])}" alt=""><span>${esc(x[1])}</span></button>`).join('') +
+        VERSIONS.map(x => `<button type="button" class="pick${settings.side === x[0] ? ' on' : ''}" data-side="${x[0]}"><img class="px" src="${B2 ? spr(646, x[0] === 'b' ? 'black' : 'white') : spr(VER_MASCOT[x[0]])}" alt=""><span>${esc(x[1])}</span></button>`).join('') +
         '</div></div>';
     }
     if (showS) {
@@ -1162,7 +1163,8 @@
         '<button type="button" class="btn small" data-setup="open">Change</button></div>';
     }
     return `<div class="card setup">${gamePickers(true, needW, needV)}` +
-      (GEN5 ? '<div class="help">Cheren’s and Bianca’s teams and the first Gym Leader depend on your starter. The last Gym Leader and N’s last team depend on your version, and so do some wild Pokémon. Picking your version hides what the other version has.</div>'
+      (B2 ? '<div class="help">Hugh’s team depends on your starter. Some wild Pokémon, legendaries, gifts and trades are only in one version. Picking yours hides what the other version has.</div>'
+        : GEN5 ? '<div class="help">Cheren’s and Bianca’s teams and the first Gym Leader depend on your starter. The last Gym Leader and N’s last team depend on your version, and so do some wild Pokémon. Picking your version hides what the other version has.</div>'
         : EM ? '<div class="help">Your rival’s team depends on your starter. You battle May if you play as Brendan, and Brendan if you play as May.</div>'
         : FR ? '<div class="help">Your rival’s team depends on your starter. Some wild Pokémon, gifts and trades are only in one version. Picking yours hides what the other version has.</div>'
         : '<div class="help">Barry’s team depends on your starter. Dawn’s or Lucas’s team depends on your starter and on who you play as.</div>') +
@@ -1244,7 +1246,7 @@
     $('#boss-list').innerHTML = html;
     $('#boss-count').textContent = `${n} battle${n === 1 ? '' : 's'}` + (q ? '' : ', in story order');
     $('#boss-empty').hidden = n > 0;
-    $('#boss-setup').hidden = (GEN5 ? ['all', 'rival', 'gym', 'plasma'] : FR ? ['all', 'rival', 'league'] : ['all', 'rival', 'partner']).indexOf(bossF.cat) < 0;
+    $('#boss-setup').hidden = (B2 ? ['all', 'rival', 'other'] : GEN5 ? ['all', 'rival', 'gym', 'plasma'] : FR ? ['all', 'rival', 'league'] : ['all', 'rival', 'partner']).indexOf(bossF.cat) < 0;
     $('[data-clear="boss-q"]').hidden = !bossF.q;
   }
   function onBossRootClick(ev) {
@@ -1399,7 +1401,7 @@
     'Waiter': 'waiter', 'Waitress': 'waitress', 'Worker': 'worker', 'Youngster': 'youngster' };
   const TR5_KEYS = Object.keys(TR5_CLASS).sort((a, b) => b.length - a.length);
   const trSprite = t => {
-    if (GEN3) return t.p ? `${TRAINER_DIR}${t.p}.png` : null;   // the picture the game itself gives this trainer
+    if (GEN3 || B2) return t.p ? `${TRAINER_DIR}${t.p}.png` : null;   // the picture the game itself gives this trainer
     if (GEN5) {
       const k = TR5_KEYS.filter(c => t.n.indexOf(c + ' ') === 0)[0];
       return k ? `img/trainer5/c/${TR5_CLASS[k]}.png` : null;
@@ -2154,7 +2156,7 @@
     const name = m => { const n = window.SAVEIDS.sp[m.id] || '#' + m.id; return n + (m.nick && m.nick.toLowerCase() !== n.toLowerCase() ? ` “${m.nick}”` : ''); };
     const render = () => {
       const l = of(st.game).slice(0, 5);
-      return `<h3>Team from your save<small>${esc((r.game === 'pt' ? 'Platinum save' : r.ver ? SAVE_VER[r.ver] : GAMES[r.game].name) + who)}</small></h3><div class="ns">` +
+      return `<h3>Team from your save<small>${esc((r.game === 'pt' ? 'Platinum save' : r.ver ? SAVE_VER[r.ver] + (r.game === 'b2w2' ? ' 2' : '') : GAMES[r.game].name) + who)}</small></h3><div class="ns">` +
         `<div class="sv-list">${r.mons.map(m => `<div class="sv-mon"><img class="px" src="${SPR_OF[GAMES[st.game].gen]}${pad3(m.id)}.png" alt=""><span>${esc(name(m))}</span><small>Lv. ${m.lv}</small></div>`).join('')}</div>` +
         (r.eggs || r.bad ? `<div class="mini-note">${r.eggs ? `${r.eggs === 1 ? 'An Egg was' : r.eggs + ' Eggs were'} left out. ` : ''}${r.bad ? `${r.bad} Pokémon could not be read.` : ''}</div>` : '') +
         (r.game === 'pt' ? '<div class="fld"><span class="fl">Which game is it?</span>' + seg2('game', st.game, [['rp', GAMES.rp.name], ['pt', GAMES.pt.name]]) + '<span class="fn">Both games write the same kind of file.</span></div>' : '') +
@@ -3386,7 +3388,7 @@
     h += `<div class="c-meatt"><div class="group-h">${esc(monName(me))} attacks <small>vs ${esc(monName(opp))}</small></div><div class="card cres">${list(A, B, me, fMe)}</div></div>`;
     h += `<div class="c-oppatt"><div class="group-h">${esc(monName(opp))} attacks <small>vs ${esc(monName(me))}</small></div><div class="card cres">${list(B, A, opp, fOpp)}` +
       (opp.guess ? '<div class="mini-note">Its moves are a guess (last four level-up moves).</div>' : '') + '</div></div>';
-    h += `<div class="c-foot mini-note calc-foot">Damage uses ${GEN5 ? 'the Black and White' : EM ? 'Emerald’s' : FR ? 'the FireRed and LeafGreen' : 'Platinum’s'} formula, with random rolls from 85 to 100%. KO chances leave out critical hits and healing such as Leftovers or Berries. Tap a move for crits and all rolls.</div>`;
+    h += `<div class="c-foot mini-note calc-foot">Damage uses ${B2 ? 'the Black 2 and White 2' : GEN5 ? 'the Black and White' : EM ? 'Emerald’s' : FR ? 'the FireRed and LeafGreen' : 'Platinum’s'} formula, with random rolls from 85 to 100%. KO chances leave out critical hits and healing such as Leftovers or Berries. Tap a move for crits and all rolls.</div>`;
     return h;
   }
   function renderCalcRoot() {
@@ -3626,6 +3628,14 @@
       '<li>Pokémon, trainer and encounter sprites from zhenga8533\'s <a href="https://github.com/zhenga8533/bbvw-wiki">Blaze Black / Volt White wiki</a>, MIT license.</li>' +
       '<li>The battle calculator uses the Black and White damage rules as the <a href="https://github.com/smogon/damage-calc">Smogon damage calculator</a> and <a href="https://github.com/smogon/pokemon-showdown">Pokémon Showdown</a> write them.</li></ul>' +
       TM_LINE + '.</p>',
+    b2w2: '<p><b>Black 2 / White 2 mode</b> covers the original <i>Pokémon Black 2</i> and <i>Pokémon White 2</i>, English versions. It works without internet.</p>' +
+      '<p><b>Data sources</b></p><ul>' +
+      '<li>Pokémon, moves, learnsets, wild Pokémon, mass outbreaks, Hidden Grottoes, trainers with natures and abilities, trainer sprites, items, shops, TMs, move tutors and the item map from the files of the Black 2 and White 2 cartridges.</li>' +
+      '<li>English names, gift and trade Pokémon and item texts from <a href="https://pokeapi.co/">PokéAPI</a>.</li>' +
+      '<li>Trainer teams checked against hzla\'s <a href="https://github.com/hzla/Dynamic-Calc">Dynamic Calc</a>.</li>' +
+      '<li>Pokémon and encounter sprites from zhenga8533\'s <a href="https://github.com/zhenga8533/bbvw-wiki">Blaze Black / Volt White wiki</a>, MIT license.</li>' +
+      '<li>The battle calculator uses the Generation 5 damage rules as the <a href="https://github.com/smogon/damage-calc">Smogon damage calculator</a> and <a href="https://github.com/smogon/pokemon-showdown">Pokémon Showdown</a> write them.</li></ul>' +
+      TM_LINE + '.</p>',
     em: '<p><b>Emerald mode</b> covers the original <i>Pokémon Emerald</i>, English version. It works without internet.</p>' +
       '<p><b>Data sources</b></p><ul>' +
       '<li>Pokémon, moves, learnsets, wild Pokémon, trainers, items, shops, sprites and the item map from the files of the Emerald cartridge.</li>' +
@@ -3660,10 +3670,10 @@
       (BASE ? `<div class="setting"><div class="lbl">Changes from ${esc(BASE_SHORT)} on Pokémon pages</div>${seg('chg', [['btn', 'On a button'], ['always', 'Always shown']])}` +
         `<div class="help">Pokémon pages show the ${esc(GAME_NAME)} data. The “Compare with ${esc(BASE_SHORT)}” button shows what Drayano changed.</div></div>` : '') +
       (VERSIONS.length ? `<div class="setting"><div class="lbl">Your version</div>${seg('side', [['', 'Both']].concat(VERSIONS.map(v => [v[0], esc(v[1])])))}` +
-        '<div class="help">' + (FR ? 'Some wild Pokémon, gifts and trades' : 'Some wild Pokémon, events, trainers and the last Gym Leader') + ' depend on the version. Pick yours to hide what only the other version has.</div></div>' : '') +
+        '<div class="help">' + (FR ? 'Some wild Pokémon, gifts and trades' : B2 ? 'Some wild Pokémon, legendaries, gifts and trades' : 'Some wild Pokémon, events, trainers and the last Gym Leader') + ' depend on the version. Pick yours to hide what only the other version has.</div></div>' : '') +
       `<div class="setting"><div class="lbl">Your starter</div>${seg('starter', STARTERS.map(x => [x[0], x[2]]))}` +
       (HEROES.length ? `<div class="lbl sp">You play as</div>${seg('hero', HEROES)}` : '') +
-      `<div class="help">${GEN5 ? 'Trainers uses this to show the teams of Cheren, Bianca and the first Gym Leader in your game.' : GEN3 ? 'Trainers uses this to show the teams of your rival in your game.' : 'Trainers uses this to show the teams Barry, Dawn and Lucas use in your game.'}</div></div>` +
+      `<div class="help">${B2 ? 'Trainers uses this to show Hugh’s teams in your game.' : GEN5 ? 'Trainers uses this to show the teams of Cheren, Bianca and the first Gym Leader in your game.' : GEN3 ? 'Trainers uses this to show the teams of your rival in your game.' : 'Trainers uses this to show the teams Barry, Dawn and Lucas use in your game.'}</div></div>` +
       `<div class="setting"><div class="lbl">Theme</div>${seg('theme', [['auto', 'System'], ['light', 'Light'], ['dark', 'Dark']])}</div>` +
       '</div>' +
       '<div class="group-h">Runs</div><div class="card menu">' +
@@ -3675,7 +3685,7 @@
       (OW ? menuLink('#/map', 'map', 'Item map', 'Every item ball and hidden item, on the map of ' + REGION) : '') +
       menuLink('#/more/items', 'bag', 'Item locations', PT || GEN3 ? 'Evolution items, held items and more' : 'Evolution stones, held items and more') +
       menuLink('#/more/tms', 'disc', 'TMs & HMs', 'Where to get every TM and HM') +
-      menuLink('#/more/notes', 'info', 'Game notes', EM ? 'Tides, outbreaks, Feebas, fishing, rematches' : FR ? 'Versions, fishing, hidden items, the Sevii Islands' : GEN5 ? 'Seasons, versions, rustling grass, dust clouds, ripples' : PT ? 'Times of day, swarms, dual-slot, Honey Trees' : 'Times of day, fishing, Honey Trees, Poké Radar') +
+      menuLink('#/more/notes', 'info', 'Game notes', EM ? 'Tides, outbreaks, Feebas, fishing, rematches' : FR ? 'Versions, fishing, hidden items, the Sevii Islands' : B2 ? 'Seasons, versions, Challenge Mode, Hidden Grottoes, move tutors' : GEN5 ? 'Seasons, versions, rustling grass, dust clouds, ripples' : PT ? 'Times of day, swarms, dual-slot, Honey Trees' : 'Times of day, fishing, Honey Trees, Poké Radar') +
       '</div>' +
       '<div class="group-h">Your progress</div><div class="card"><div class="setting">' +
       `<div class="lbl">${caught.size} of ${MON.length} caught</div><div class="progress"><i style="width:${(caught.size / MON.length * 100).toFixed(1)}%"></i></div>` +
@@ -4311,6 +4321,7 @@
         rp: 'Tap an item to see what it does. “Hidden” items need the Dowsing Machine, a Pokétch app. From Drayano’s Item Changes document.',
         pt: 'Tap an item to see what it does. “Hidden” items need the Dowsing Machine, a Pokétch app.',
         bw: 'Tap an item to see what it does. It lists item balls, hidden items, gifts, Battle Subway prizes and shop items, all from the game files.',
+        b2w2: 'Tap an item to see what it does. It lists item balls, hidden items, gifts, Battle Subway and World Tournament prizes, Hidden Grottoes and shop items, all from the game files.',
         bbvw: 'Tap an item to see what it does. Black and White’s item balls and gifts, with Drayano’s Item Changes on top. Hidden items and prices are those of Black and White.',
         em: 'Tap an item to see what it does. Hidden items need the Itemfinder, or you press A on the spot. From the game files.',
         fr: 'Tap an item to see what it does. Hidden items need the Itemfinder, or you press A on the spot. From the game files.'
@@ -4410,6 +4421,21 @@
       noteCard('Physical and special', moves) + noteCard('Levels and rates', rates);
   }
 
+  // Black 2 / White 2: difficulty, Hidden Grottoes, tutors
+  function notesB2() {
+    const card = (t, a) => `<div class="card"><h2>${t}</h2><div class="prose"><ul>${a.map(x => `<li>${x}</li>`).join('')}</ul></div></div>`;
+    return card('Easy Mode and Challenge Mode', [
+      'You unlock a mode with a key from the Unova Link menu. White 2 gets the Easy Key and Black 2 the Challenge Key, after you beat the Champion. You can send a key to another game.',
+      'In Challenge Mode the Gym Leaders, the Elite Four and the Champion have other teams. Trainers lists them as “Challenge Mode”.',
+      'The levels of the other trainers are a little higher in Challenge Mode and a little lower in Easy Mode. The app shows them for Normal Mode.']) +
+    card('Hidden Grottoes', [
+      'A Hidden Grotto is a small clearing behind trees that you enter from a route. It holds a Pokémon, an item or nothing.',
+      'Pokémon from a grotto have their hidden ability. Place pages list them under Special Pokémon.',
+      'After you take what is inside, the grotto can fill up again. The chance goes up the more you walk.']) +
+    `<div class="card"><h2>Move tutors</h2><div class="prose">${D.tutors.map(t => `<p><b>${esc(t[0])}</b>, for ${esc(t[1])}s</p><ul>` +
+      `${t[2].map(x => `<li>${esc(MOVES[x[0]][0])} <small class="muted">${x[1]}</small></li>`).join('')}</ul>`).join('')}</div></div>`;
+  }
+
   function renderNotes5() {
     const now = nowSeason();
     const BB = GAME === 'bbvw';
@@ -4419,7 +4445,8 @@
       '</ul><p>Place pages list a season under the table it applies to. The “Now” label uses your phone’s calendar.</p></div></div>';
     h += `<div class="card"><h2>${esc(v[0])} and ${esc(v[1])}</h2><div class="prose"><ul>` +
       `<li>Some wild Pokémon only appear in one version. Place pages mark them “${esc(v[0])}” or “${esc(v[1])}”.</li>` +
-      `<li>The Opelucid City Gym Leader is Drayden in ${esc(v[0])} and Iris in ${esc(v[1])}, and N’s last team differs too.</li>` +
+      (B2 ? '<li>The Black Tower is in Black 2 and the White Treehollow in White 2. N has Zekrom in Black 2 and Reshiram in White 2.</li>'
+        : `<li>The Opelucid City Gym Leader is Drayden in ${esc(v[0])} and Iris in ${esc(v[1])}, and N’s last team differs too.</li>`) +
       `<li>Black City is only in ${esc(v[0])}, White Forest only in ${esc(v[1])}.</li>` +
       '<li>Pick your version in More → Settings or on the Trainers page. The app then hides what only the other version has.</li></ul></div></div>';
     h += '<div class="card"><h2>Rustling grass, dust clouds and ripples</h2><div class="prose"><ul>' +
@@ -4428,11 +4455,12 @@
       `<li>${encIcon('shadow')} <b>Flying shadows</b>: shadows on the bridges. Walk into one for a flying Pokémon.</li>` +
       `<li>${encIcon('surf2')} <b>Rippling water</b>: surf or fish into the ripples for the “Rippling water” and “Fishing in ripples” lists.</li>` +
       `<li>${encIcon('dark')} <b>Dark grass</b>: tall, dark grass that can start a double battle.</li></ul></div></div>`;
+    if (B2) h += notesB2();
     if (!BB) {
       h += '<div class="card"><h2>Mass outbreaks</h2><div class="prose"><ul>' +
         '<li>After you get the National Pokédex, the signs in the route gates tell you when a route has an outbreak.</li>' +
-        '<li>On that route, 40% of the wild Pokémon in the grass are the outbreak Pokémon, at Lv. 15 to 55.</li>' +
-        '<li>Place pages list it as “Mass outbreak”. Four routes have a different Pokémon in Black and in White.</li></ul></div></div>';
+        '<li>On that route, 40% of the wild Pokémon in the grass are the outbreak Pokémon, at Lv. ' + (B2 ? 40 : 15) + ' to 55.</li>' +
+        '<li>Place pages list it as “Mass outbreak”. Four routes have a different Pokémon in ' + esc(v[0]) + ' and in ' + esc(v[1]) + '.</li></ul></div></div>';
     }
     h += '<div class="card"><h2>Fishing</h2><div class="prose"><p>There is one rod, the Super Rod. Fishing in rippling water has its own list.</p></div></div>';
     h += '<div class="card"><h2>Levels and rates</h2><div class="prose"><ul>' +
@@ -4478,7 +4506,7 @@
     if (m.marks) return m.marks;
     m.marks = PT ? m.items.map((it, i) => ({ m: m, i: i, x: it[0], z: it[1], kind: it[2], h: !!it[2], ex: {}, items: [[it[3], it[4]]], name: it[3], q: it[4], p: it[5] }))
       : m.rp.map((it, i) => ({ m: m, i: i, x: it[0], z: it[1], kind: it[2], h: it[2] === MK_HIDDEN, items: it[3], name: it[3][0][0], q: it[3][0][1], p: it[4],
-        ex: it[9] || {}, was: it[5] || null, row: !!it[6], room: it[6] || '', k: it[7], n: it[8] }));
+        ex: it[9] || {}, was: it[5] || null, row: !!it[6], room: it[6] || '', k: it[7], n: it[8] })).filter(e => sideOk(e.ex.v));
     return m.marks;
   }
   let ALLMARKS = null;
@@ -4595,8 +4623,9 @@
   function mapInitView(r, e) {
     const m = MV.m, marks = mapMarks(m), f = r.f || '';
     let mm;
-    if (/^\d+$/.test(f) && marks[+f]) {
-      MV.sel = marks[+f];
+    const at = /^\d+$/.test(f) && marks.find(e => e.i === +f);
+    if (at) {
+      MV.sel = at;
       mapCenter((MV.sel.x + 0.5) * MAPD.px, (MV.sel.z + 0.5) * MAPD.px, Math.max(1, e.mv && e.mv.id === m.id ? e.mv.s : 0));
     } else if ((mm = /^@(\d+),(\d+)$/.exec(f))) {
       mapCenter((+mm[1] + 0.5) * MAPD.px, (+mm[2] + 0.5) * MAPD.px, 0.9);
@@ -4926,7 +4955,7 @@
       return `<button type="button" class="map-row" data-door="${i}"><span>${esc(t === OW ? OW_LONG : t.name)}</span><small>${n} item${n === 1 ? '' : 's'}</small></button>`;
     }).join('');
     const name = doorName(d), versions = !TABLES && d[2].some(i => MAPS[i].name === name);
-    const why = doorTo(d).some(i => MAPS[i].v) ? 'Black City is in Black, the White Forest is in White.' : versions ? 'This place changes during the game. Pick the one to open.' : 'This entrance leads to more than one map. Pick the one to open.';
+    const why = doorTo(d).some(i => MAPS[i].v) ? (B2 ? 'This place is different in Black 2 and in White 2. Pick the one to open.' : 'Black City is in Black, the White Forest is in White.') : versions ? 'This place changes during the game. Pick the one to open.' : 'This entrance leads to more than one map. Pick the one to open.';
     const why3 = !GEN3 ? why : name === 'Boat' ? 'The boat goes to these places. Some need a ticket or come later in the story.' : name === 'Shoal Cave' ? 'The cave looks different at high tide and at low tide.' : why;
     openSheet(() => `<h3>${esc(name)}</h3><div class="sheet-info"><p>${why3}</p><div class="map-list">${rows}</div></div>` +
       '<div class="actions"><button type="button" class="btn primary" data-act="close">Close</button></div>',
@@ -5001,8 +5030,8 @@
     if (on && on.scrollIntoView) on.scrollIntoView({ block: 'center' });
   }
   function mapLegend() {
-    const n = allMarks().length, BW = GAME === 'bw';
-    const own = BW ? 'Black and White themselves' : EM ? 'Emerald itself' : FR ? 'FireRed itself' : 'Renegade Platinum itself';
+    const n = allMarks().length, BW = GAME === 'bw' || B2;
+    const own = B2 ? 'Black 2 and White 2 themselves' : BW ? 'Black and White themselves' : EM ? 'Emerald itself' : FR ? 'FireRed itself' : 'Renegade Platinum itself';
     let h = `<h3>About the map</h3><div class="sheet-info"><p>${n} spots: every item ball and hidden item of ${PT ? 'Pokémon Platinum' : (BW || GEN3 ? GAME_NAME.replace(' / ', ' and ') : 'Renegade Platinum') + ', and the items people give you or sell you' + (EM ? ', and every Berry tree' : '')}, on the maps of the game seen from above. ` +
       'Drag to move, pinch, scroll or double-tap to zoom. Tap an item to see what it is.</p>' +
       '<ul class="si-list map-leg"><li><i class="lg-ball"></i>Item ball: a Poké Ball on the ground</li>' +
@@ -5054,7 +5083,7 @@
   function spotSheet(e) {
     const where = markWhere(e), l = LOC[e.p];
     const one = e.items.length === 1;
-    let h = `<h3>${['Item ball', 'Hidden item', 'Gift', 'Story event', 'For sale', 'Type Master', 'Berry tree'][e.kind]}</h3><div class="sheet-info">`;
+    let h = `<h3>${['Item ball', 'Hidden item', 'Gift', 'Story event', 'For sale', 'Type Master', 'Berry tree'][e.kind]}${e.ex.v && !e.m.v && !settings.side ? ' ' + verTag(e.ex.v) : ''}</h3><div class="sheet-info">`;
     if (one) h += `<div class="si-name si-item">${itIcon(e.name, 32)}<span>${esc(tmName(e.name))}${e.q > 1 ? ' ×' + e.q : ''}</span></div>`;
     h += `<p class="si-spot">${esc((!e.room ? where : e.room.indexOf(where) >= 0 ? e.room : e.room + ', ' + where) + (e.m !== OW && l && e.m.name.indexOf(l.name) < 0 ? ' (' + l.name + ')' : ''))}</p>`;
     const it = one ? 'it' : 'these items', at = e.room ? 'Someone inside' : 'Someone here';
