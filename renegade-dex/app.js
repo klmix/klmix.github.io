@@ -44,7 +44,7 @@ window.RPAPP = function (BOOT) {
   const VER_LABEL = {};
   VERSIONS.forEach(v => { VER_LABEL[v[0]] = v[1]; });
   const DATA_LINE = RP ? `Renegade Platinum v${D.version} data` : `${GAME_NAME} data`;
-  const APP_VERSION = '3.5';
+  const APP_VERSION = '3.5.1';
 
   // ---------------------------------------------------------------- helpers
   const $ = (s, r) => (r || document).querySelector(s);
@@ -3601,10 +3601,10 @@ window.RPAPP = function (BOOT) {
     saveCalc();
   }
   function battler(m, st) {
-    const p = mon(m.id), lk = look(p, m.fi);
+    const p = mon(m.id), lk = look(p, m.fi), form = (p.forms || [])[m.fi || 0];
     const stats = monStats(m);
     return { id: m.id, name: monName(m), types: lk.types, lv: m.lv, stats: stats, hp: Math.max(1, Math.round(stats[0] * st.hp / 100)),
-      ability: m.ab, item: m.item, status: st.status, boosts: st.boosts, kg: p.kg || 0, iv: m.iv,
+      ability: m.ab, item: m.item, status: st.status, boosts: st.boosts, kg: (form && CALC.FORM_KG[p.id + '-' + form.key]) || p.kg || 0, iv: m.iv,
       base: lk.stats, nfe: !!(EVO_FROM[m.id] && EVO_FROM[m.id].length), gen: D.gen || 4 };
   }
   const fmt1 = x => (Math.round(x * 10) / 10).toFixed(1).replace(/\.0$/, '');
@@ -3710,9 +3710,10 @@ window.RPAPP = function (BOOT) {
     const f = calc.field;
     const sA = CALC.speedOf(A, f), sB = CALC.speedOf(B, f);
     let line;
-    if (sA === sB) line = `Speed tie (${sA}): who moves first is random.`;
+    const ord = CALC.order(A, B, null, null, f);
+    if (!ord) line = `Speed tie (${sA}): who moves first is random.`;
     else {
-      const meFirst = (sA > sB) !== !!f.trickRoom;
+      const meFirst = ord > 0;
       line = `${esc(meFirst ? monName(me) : monName(opp))} moves first${f.trickRoom ? ' (Trick Room)' : ''}.`;
     }
     const notes = [];
@@ -3720,6 +3721,8 @@ window.RPAPP = function (BOOT) {
     const prio = (m, who) => m.mv.filter(mi => MOVES[mi] && prioOf(m, mi)).map(mi => `${who}: ${MOVES[mi][0]} (${prioOf(m, mi) > 0 ? '+' : ''}${prioOf(m, mi)})`);
     const pl = prio(me, monName(me)).concat(prio(opp, monName(opp)));
     if (pl.length) notes.push('Priority moves go first whatever the Speed: ' + pl.join(', ') + '.');
+    [[A, me], [B, opp]].forEach(x => { if (x[0].item === 'Lagging Tail' || x[0].item === 'Full Incense') notes.push(`${monName(x[1])}’s ${x[0].item} makes it move last.`); });
+    [me, opp].forEach(m => { if (m.ab === 'Stall') notes.push(`${monName(m)} moves last because of Stall.`); });
     [[A, me], [B, opp]].forEach(x => { if (x[0].item === 'Quick Claw') notes.push(`${monName(x[1])}’s Quick Claw lets it move first ${GEN2 ? 23 : 20}% of the time.`); });
     if (opp.ab === 'Intimidate') notes.push(`${monName(opp)}’s Intimidate lowers your Attack by one stage when it comes in. Set it under “Stat stages” above.`);
     if (me.ab === 'Intimidate') notes.push(`${monName(me)}’s Intimidate lowers their Attack by one stage when it comes in.`);
@@ -3732,8 +3735,7 @@ window.RPAPP = function (BOOT) {
     const f = calc.field;
     const A = battler(me, calc.meSt), B = battler(opp, calc.oppSt);
     if (GEN3 || GB) A.badges = f.badges;
-    const sA = CALC.speedOf(A, f), sB = CALC.speedOf(B, f);
-    const meFirst = sA === sB ? null : ((sA > sB) !== !!f.trickRoom);
+    const ord = CALC.order(A, B, null, null, f), meFirst = ord ? ord > 0 : null;
     const base = { weather: f.weather, double: f.double, gravity: f.gravity, trickRoom: f.trickRoom };
     const fMe = Object.assign({}, base, { reflect: f.refl[1], lightScreen: f.ls[1], attackerFirst: meFirst });
     const fOpp = Object.assign({}, base, { reflect: f.refl[0], lightScreen: f.ls[0], attackerFirst: meFirst == null ? null : !meFirst });

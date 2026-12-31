@@ -176,7 +176,7 @@
     'Thick Fat', 'Heatproof', 'Marvel Scale', 'Filter', 'Solid Rock', 'Simple', 'Unaware', 'Battle Armor', 'Shell Armor', 'Sand Veil',
     'Snow Cloak', 'Tangled Feet', 'Sturdy', 'Damp', 'Flower Gift'];
   // and the Gen 5 ones
-  IGNORABLE.push('Sap Sipper', 'Storm Drain', 'Lightning Rod', 'Multiscale', 'Wonder Skin', 'Friend Guard', 'Telepathy');
+  IGNORABLE.push('Sap Sipper', 'Storm Drain', 'Lightning Rod', 'Multiscale', 'Wonder Skin', 'Friend Guard', 'Telepathy', 'Heavy Metal', 'Light Metal');
   const MOLD = ['Mold Breaker', 'Teravolt', 'Turboblaze'];
   const defAbility = (att, def) => (MOLD.indexOf(att.ability) >= 0 && IGNORABLE.indexOf(def.ability) >= 0 ? '' : def.ability);
 
@@ -208,6 +208,8 @@
     return { type: HP_TYPES[floor(t * 15 / 63)], bp: floor(p * 40 / 63) + 30 };
   }
 
+  // Forms that do not weigh the same as the usual one, by number and form
+  const FORM_KG = { '487-origin': 650, '492-sky': 5.2 };
   function weightPower(kg) {
     if (kg < 10) return 20;
     if (kg < 25) return 40;
@@ -230,7 +232,19 @@
     let st = m.boosts ? m.boosts[4] || 0 : 0;
     if (m.ability === 'Simple' && m.gen !== 5) st = clampStage(st * 2);
     let s = applyStage(m.stats[5], st);
-    if ((m.ability === 'Swift Swim' && w === 'rain') || (m.ability === 'Chlorophyll' && w === 'sun') || (m.ability === 'Sand Rush' && w === 'sand')) s *= 2;
+    if (m.gen === 5) {                                 // all changes are combined before they are rounded once
+      const mods = [];
+      if (m.tailwind) mods.push(8192);
+      if ((m.ability === 'Unburden' && m.unburden) || (m.ability === 'Swift Swim' && w === 'rain') || (m.ability === 'Chlorophyll' && w === 'sun') || (m.ability === 'Sand Rush' && w === 'sand')) mods.push(8192);
+      if (m.ability === 'Quick Feet' && isStatused(m)) mods.push(6144);
+      if (m.ability === 'Slow Start' && m.slowStart) mods.push(2048);
+      if (itemIs(m.item, SPEED_HALF_ITEMS)) mods.push(2048);
+      if (m.item === 'Choice Scarf') mods.push(6144);
+      if (m.item === 'Quick Powder' && m.id === 132) mods.push(8192);
+      s = pokeRound(s * chainMods(mods) / 4096);
+      return Math.min(10000, m.status === 'par' && m.ability !== 'Quick Feet' ? floor(s / 4) : s);
+    }
+    if ((m.ability === 'Swift Swim' && w === 'rain') || (m.ability === 'Chlorophyll' && w === 'sun')) s *= 2;
     if (itemIs(m.item, SPEED_HALF_ITEMS)) s = floor(s / 2);
     if (m.item === 'Choice Scarf') s = floor(s * 15 / 10);
     if (m.item === 'Quick Powder' && m.id === 132) s *= 2;
@@ -256,9 +270,13 @@
   function order(a, b, ma, mb, field) {
     const pa = ma ? (ma[7] || 0) : 0, pb = mb ? (mb[7] || 0) : 0;
     if (pa !== pb) return pa > pb ? 1 : -1;
-    const la = itemIs(a.item, ['Lagging Tail', 'Full Incense']), lb = itemIs(b.item, ['Lagging Tail', 'Full Incense']);
-    if (la !== lb) return la ? -1 : 1;
     const sa = speedOf(a, field), sb = speedOf(b, field);
+    // Lagging Tail and Full Incense, then Stall: last. When both have it, Gen 4 lets the slower one go first
+    for (const late of [m => itemIs(itemsOn(m, m.gen).item, ['Lagging Tail', 'Full Incense']), m => m.ability === 'Stall']) {
+      const la = late(a), lb = late(b);
+      if (la !== lb) return la ? -1 : 1;
+      if (la && a.gen === 4) return sa === sb ? 0 : sa > sb ? -1 : 1;
+    }
     if (sa === sb) return 0;
     return (sa > sb) !== !!field.trickRoom ? 1 : -1;
   }
@@ -292,19 +310,23 @@
   /* att / def: { id, name, types, lv, stats[6], hp (current), ability, item, status, boosts [atk,def,spa,spd,spe,acc,eva], kg, iv[6], gender }
      mv: move row [name, type, category, power, accuracy, pp, description, priority, fx]
      field: { weather, double, reflect, lightScreen (defender's side), gravity, trickRoom, attackerFirst } */
+  // Castform with Forecast has the type of the weather
+  const FORECAST = { sun: 'fire', rain: 'water', hail: 'ice' };
+  const forecast = (m, w) => (m.id === 351 && m.ability === 'Forecast' && FORECAST[w] ? Object.assign({}, m, { types: [FORECAST[w]] }) : m);
   function calcMove(att, def, mv, field, chart) {
     if (chart.gen < 3) return calcMoveGB(att, def, mv, field, chart);
+    const w = weatherOn(field, att, def);
+    att = forecast(att, w); def = forecast(def, w);
     if (chart.gen === 3) return calcMove3(att, def, mv, field, chart);
     att = itemsOn(att, chart.gen); def = itemsOn(def, chart.gen);
     if (chart.gen === 5) return calcMove5(att, def, mv, field, chart);
     const fx = fxOf(mv);
     const res = { name: mv[0], type: mv[1], cat: mv[2], bp: mv[3], status: false, immune: '', eff: 1, notes: [], fx: fx };
     const dAb = defAbility(att, def);
-    const w = weatherOn(field, att, def);
     const maxHP = def.stats[0], hp = Math.max(1, Math.min(def.hp == null ? maxHP : def.hp, maxHP));
     const attMax = att.stats[0], attHP = Math.max(1, Math.min(att.hp == null ? attMax : att.hp, attMax));
     res.acc = accuracy(att, def, mv, field, chart, dAb, w, fx);
-    res.crit = critChance(att, def, fx, dAb);
+    res.crit = hasFx(fx, 'future') ? 0 : critChance(att, def, fx, dAb);
 
     if (mv[2] === 'status') { res.status = true; return res; }
 
@@ -320,10 +342,11 @@
 
     // Moves without the usual formula
     const fixed = fixedDamage(att, def, mv, fx, hp, attHP);
+    if (fixed) res.crit = 0;
     let bpList = null;     // mixtures of base power: [[bp, probability]]
     if (!fixed) {
       if (hasFx(fx, 'weight')) bp = weightPower(def.kg || 0);
-      else if (hasFx(fx, 'gyro')) bp = Math.min(150, floor(25 * speedOf(def, field) / Math.max(1, speedOf(att, field))));
+      else if (hasFx(fx, 'gyro')) bp = Math.min(150, 1 + floor(25 * speedOf(def, field) / Math.max(1, speedOf(att, field))));
       else if (hasFx(fx, 'eruption')) bp = Math.max(1, floor(150 * attHP / attMax));
       else if (hasFx(fx, 'flail')) bp = flailPower(attHP, attMax);
       else if (hasFx(fx, 'return') || hasFx(fx, 'frustration')) bp = 102;
@@ -341,9 +364,9 @@
     res.bp = bpList ? null : bp;
 
     // Immunities
-    const eff = typeEffect(att, def, res.type, chart, fx);
+    const eff = typeEffect(att, def, res.type, chart, fx, field);
     res.eff = eff.mult;
-    const imm = immunity(att, def, mv, fx, res.type, eff, dAb);
+    const imm = immunity(att, def, mv, fx, res.type, eff, dAb, field);
     if (imm) { res.immune = imm; return res; }
 
     if (fixed) {
@@ -433,9 +456,9 @@
   // Type effectiveness, in the game's table order. Returns {mult, se, nve, steps: [[mul10]] }
   function typeEffect(att, def, type, chart, fx, field) {
     const out = { mult: 1, steps: [] };
-    if (!type || hasFx(fx, 'struggle') || hasFx(fx, 'future') || hasFx(fx, 'beatup')) return out;
+    if (!type || hasFx(fx, 'struggle') || (hasFx(fx, 'future') && chart.gen < 5) || hasFx(fx, 'beatup')) return out;
     const t1 = def.types[0], t2 = def.types[1] && def.types[1] !== def.types[0] ? def.types[1] : null;
-    // Gen 5: Ring Target takes away the holder's immunities, Gravity grounds Flying types
+    // Gen 5: Ring Target takes away the holder's immunities. Gravity grounds Flying types
     const ring = chart.gen === 5 && def.item === 'Ring Target';
     const apply = e => {
       if (e[0] !== type) return;
@@ -444,17 +467,19 @@
       if (t2 && e[1] === t2) out.steps.push(e[2]);
     };
     chart.list.forEach(e => {
-      if (e[1] === 'flying' && e[2] === 0 && (def.item === 'Iron Ball' || (chart.gen === 5 && field && field.gravity))) return;
+      if (e[1] === 'flying' && e[2] === 0 && (def.item === 'Iron Ball' || (field && field.gravity))) return;
       apply(e);
     });
     if (att.ability !== 'Scrappy' && !def.foresight) chart.ghost.forEach(apply);
+    // Gen 5: a Flying type with an Iron Ball takes neutral damage from Ground moves, whatever its other type
+    if (chart.gen === 5 && type === 'ground' && def.item === 'Iron Ball' && def.types.indexOf('flying') >= 0 && !(field && field.gravity)) out.steps = [];
     out.steps.forEach(s => { out.mult *= s === 2 ? 2 : (s === 5 ? 0.5 : 0); });
     return out;
   }
 
-  function immunity(att, def, mv, fx, type, eff, dAb) {
+  function immunity(att, def, mv, fx, type, eff, dAb, field) {
     if (eff.mult === 0) return 'No effect (type)';
-    if (dAb === 'Levitate' && type === 'ground' && def.item !== 'Iron Ball') return 'No effect (Levitate)';
+    if (dAb === 'Levitate' && type === 'ground' && def.item !== 'Iron Ball' && !(field && field.gravity)) return 'No effect (Levitate)';
     if (dAb === 'Flash Fire' && type === 'fire') return 'No effect (Flash Fire)';
     if ((dAb === 'Water Absorb' || dAb === 'Dry Skin') && type === 'water') return `No effect (${dAb})`;
     if ((dAb === 'Volt Absorb' || dAb === 'Motor Drive') && type === 'electric') return `No effect (${dAb})`;
@@ -463,7 +488,8 @@
     if (dAb === 'Sturdy' && hasFx(fx, 'ohko')) return 'Fails (Sturdy)';
     if (hasFx(fx, 'ohko') && def.lv > att.lv) return 'Fails (target has a higher level)';
     if (mv[0] === 'Dream Eater' && def.status !== 'slp') return 'Fails (the target is not asleep)';
-    if (dAb === 'Wonder Guard' && eff.mult <= 1 && !hasFx(fx, 'struggle')) return 'No effect (Wonder Guard)';
+    if (dAb === 'Wonder Guard' && eff.mult <= 1 && !hasFx(fx, 'struggle') && !hasFx(fx, 'future') &&
+      !(att.gen === 4 && mv[0] === 'Fire Fang')) return 'No effect (Wonder Guard)';     // Fire Fang: a bug of the Gen 4 games
     return '';
   }
 
@@ -540,7 +566,7 @@
     dmg *= critMul;
     if (item === 'Life Orb') dmg = floor(dmg * 130 / 100);
 
-    const eff = typeEffect(att, def, type, chart, fx);
+    const eff = typeEffect(att, def, type, chart, fx, field);
     const stab = type && att.types.indexOf(type) >= 0 && !hasFx(fx, 'struggle') && !hasFx(fx, 'future') && !hasFx(fx, 'beatup');
     const se = eff.mult > 1, nve = eff.mult > 0 && eff.mult < 1;
     const berry = RESIST_BERRY[dItem];
@@ -643,6 +669,7 @@
     res.type = type || 'normal';
 
     const fixed = fixedDamage(att, def, mv, fx, hp, attHP);
+    if (fixed) res.crit = 0;
     let bpList = null;
     if (!fixed) {
       if (hasFx(fx, 'weight')) bp = weightPower(def.kg || 0);
@@ -706,7 +733,7 @@
     if (def.badges >= 5) dfn = up(dfn, 110);
     if (att.badges >= 7) spa = up(spa, 110);
     if (def.badges >= 7) spd = up(spd, 110);
-    if (TYPE_ITEMS3[item] && TYPE_ITEMS3[item] === type) {
+    if (TYPE_ITEMS3[item] && TYPE_ITEMS3[item] === (type || 'normal')) {
       const pct = item === 'Sea Incense' ? 105 : 110;
       if (phys) atk = up(atk, pct); else spa = up(spa, pct);
     }
@@ -776,6 +803,9 @@
       return floor(((b + dv[k]) * 2 + e) * lv / 100) + (k === 0 ? lv + 10 : 5);
     });
   }
+  // The numbers of the types in Gold and Silver
+  const TYPE_NO2 = ['normal', 'fighting', 'flying', 'poison', 'ground', 'rock', '', 'bug', 'ghost', 'steel', '', '', '', '', '', '', '', '', '', '',
+    'fire', 'water', 'grass', 'electric', 'psychic', 'ice', 'dragon', 'dark'];
   const TYPE_ITEMS2 = { 'Pink Bow': 'normal', 'Polkadot Bow': 'normal', 'Black Belt': 'fighting', 'Sharp Beak': 'flying', 'Poison Barb': 'poison',
     'Soft Sand': 'ground', 'Hard Stone': 'rock', 'Silver Powder': 'bug', 'Spell Tag': 'ghost', 'Metal Coat': 'steel', 'Charcoal': 'fire',
     'Mystic Water': 'water', 'Miracle Seed': 'grass', 'Magnet': 'electric', 'Twisted Spoon': 'psychic', 'Never-Melt Ice': 'ice',
@@ -843,7 +873,7 @@
     return CRIT2[(att.focusEnergy ? 1 : 0) + (hasFx(fx, 'crit') ? 2 : 0) + (att.item === 'Scope Lens' ? 1 : 0)] / 256;
   }
   function calcMoveGB(att, def, mv, field, chart) {
-    const g1 = chart.gen === 1, fx = g1 ? fxOf(mv).filter(f => f !== 'struggle') : fxOf(mv), w = g1 ? '' : field.weather || '';
+    const g1 = chart.gen === 1, gs = chart.game === 'gs', fx = g1 ? fxOf(mv).filter(f => f !== 'struggle') : fxOf(mv), w = g1 ? '' : field.weather || '';
     const res = { name: mv[0], type: mv[1], cat: mv[2], bp: mv[3], status: false, immune: '', eff: 1, notes: [], fx: fx };
     const maxHP = def.stats[0], hp = Math.max(1, Math.min(def.hp == null ? maxHP : def.hp, maxHP));
     const attMax = att.stats[0], attHP = Math.max(1, Math.min(att.hp == null ? attMax : att.hp, attMax));
@@ -892,12 +922,16 @@
         if (!phys && att.item === 'Light Ball' && att.id === 25) A *= 2;
       }
       if (g1) { if (A > 255 || D > 255) { A = Math.max(1, floor(A / 4) & 255); D = Math.max(1, floor(D / 4) & 255); } }
-      else {
-        while (A > 255 || D > 255) { A = Math.max(1, floor(A / 4)); D = Math.max(1, floor(D / 4)); }
-        if (def.id === 132 && def.item === 'Metal Powder') { D += floor(D / 2); if (D > 255) { D = floor(D / 2); A = Math.max(1, floor(A / 2)); } }
+      else if (gs) { if (A > 255 || D > 255) { A = Math.max(1, floor(A / 4)) & 255; D = Math.max(1, Math.max(1, floor(D / 4)) & 255); } }
+      else while (A > 255 || D > 255) { A = Math.max(1, floor(A / 4)); D = Math.max(1, floor(D / 4)); }
+      if (!g1 && def.id === 132 && def.item === 'Metal Powder') { D += floor(D / 2); if (D > 255) { D = floor(D / 2); A = Math.max(1, floor(A / 2)); } }
+      let lv = g1 && crit ? att.lv * 2 : att.lv;
+      // Present in Gold and Silver: the check of the types overwrites the stats and the level
+      if (gs && hasFx(fx, 'present')) {
+        const last = m => TYPE_NO2.indexOf(m.types[1] || m.types[0]);
+        A = floor(10 * eff.mult); D = stab ? 1 : Math.max(1, last(att)); lv = last(def);
       }
       if (hasFx(fx, 'explode')) D = Math.max(1, floor(D / 2));
-      const lv = g1 && crit ? att.lv * 2 : att.lv;
       let dmg = floor(floor((floor(2 * lv / 5) + 2) * power * A / D) / 50);
       if (!g1) {
         if (TYPE_ITEMS2[att.item] === type) dmg = floor(dmg * 110 / 100);
@@ -944,7 +978,10 @@
     };
     res.dist = useDist(false);
     res.critDist = useDist(true);
-    if (g1 && !dMax(res.dist)) { res.immune = 'Too weak: it counts as a miss'; return res; }
+    if (g1 && !dMax(res.dist)) {
+      if (!res.crit || !dMax(res.critDist)) { res.immune = 'Too weak: it counts as a miss'; return res; }
+      res.notes.push('Too weak without a critical hit: it counts as a miss.');
+    }
     if (hasFx(fx, 'pursuit')) res.notes.push('Power doubles if the target switches out.');
     if (hasFx(fx, 'stomp') && !g1) res.notes.push('Power doubles if the target used Minimize.');
     if (hasFx(fx, 'fury') || hasFx(fx, 'rollout')) res.notes.push('Power for the first use; it grows each turn.');
@@ -977,12 +1014,12 @@
     return M;
   }
   const posBoosts = m => (m.boosts || []).slice(0, 7).reduce((s, x) => s + Math.max(0, x || 0), 0);
-  function weight5(m) {
-    let kg = m.kg || 0;
-    if (m.ability === 'Heavy Metal') kg *= 2;
-    else if (m.ability === 'Light Metal') kg /= 2;
-    if (m.item === 'Float Stone') kg /= 2;
-    return kg;
+  function weight5(m, ability) {
+    let hg = Math.round((m.kg || 0) * 10);             // the games count in whole tenths of a kg
+    if (ability === 'Heavy Metal') hg *= 2;
+    else if (ability === 'Light Metal') hg = floor(hg / 2);
+    if (m.item === 'Float Stone') hg = floor(hg / 2);
+    return hg / 10;
   }
   const HIT_STAGE5 = [[3, 9], [3, 8], [3, 7], [3, 6], [3, 5], [3, 4], [3, 3], [4, 3], [5, 3], [6, 3], [7, 3], [8, 3], [9, 3]];
 
@@ -1005,17 +1042,18 @@
     if (hasFx(fx, 'wball') && w) { type = { sun: 'fire', rain: 'water', sand: 'rock', hail: 'ice' }[w]; bp = 100; }
     if (hasFx(fx, 'judgment') && PLATE_TYPE[att.item]) type = PLATE_TYPE[att.item];
     if (hasFx(fx, 'techno') && DRIVE_TYPE[att.item]) type = DRIVE_TYPE[att.item];
-    if (att.ability === 'Normalize') type = 'normal';
+    if (att.ability === 'Normalize' && mv[1] !== 'normal') type = 'normal';      // not Hidden Power, Weather Ball, Judgment or Techno Blast
     if (hasFx(fx, 'struggle')) type = '';
     res.type = type || 'normal';
 
     // Power that depends on the battle
     const fixed = fixedDamage5(att, def, mv, fx, hp, attHP);
+    if (fixed) res.crit = 0;
     let bpList = null;
     if (!fixed) {
-      if (hasFx(fx, 'weight')) bp = weightPower(weight5(def));
+      if (hasFx(fx, 'weight')) bp = weightPower(weight5(def, dAb));
       else if (hasFx(fx, 'heavyslam')) {
-        const r = weight5(att) / Math.max(0.1, weight5(def));
+        const r = Math.round(weight5(att, att.ability) * 10) / Math.max(1, Math.round(weight5(def, dAb) * 10));
         bp = r >= 5 ? 120 : r >= 4 ? 100 : r >= 3 ? 80 : r >= 2 ? 60 : 40;
       } else if (hasFx(fx, 'gyro')) bp = Math.min(150, floor(25 * speedOf(def, field) / Math.max(1, speedOf(att, field))) + 1);
       else if (hasFx(fx, 'electroball')) bp = [40, 60, 80, 120, 150][Math.min(4, floor(speedOf(att, field) / Math.max(1, speedOf(def, field))))];
@@ -1083,7 +1121,7 @@
     else if (hits[0][0] > 1) res.hitText = hits[0][0] + ' hits';
 
     const always = hasFx(fx, 'alwayscrit') && res.crit >= 1;
-    const one = (power, crit) => hitRolls5(att, def, mv, fx, res.type, power * mul, crit, field, w, dAb, hp, maxHP, attHP, attMax, eff);
+    const one = (power, crit) => hitRolls5(att, def, mv, fx, type, power * mul, crit, field, w, dAb, hp, maxHP, attHP, attMax, eff);
     const useDist = crit => {
       if (hasFx(fx, 'hit3')) return conv(conv(one(10, crit), one(20, crit)), one(30, crit));
       if (bpList) return mix(bpList.map(b => [one(b[0], crit), b[1]]).concat(hasFx(fx, 'present') ? [[[[0, 1]], 0.2]] : []));
@@ -1100,7 +1138,7 @@
     res.dist = useDist(always);
     res.critDist = useDist(true);
     if (always) { res.crit = 0; res.notes.push('Always a critical hit.'); }
-    if (GEMS[item] && GEMS[item] === res.type) res.notes.push(`The ${att.item} is used up after the first hit.`);
+    if (GEMS[item] && GEMS[item] === type) res.notes.push(`The ${att.item} is used up after the first hit.`);
     if (dAb === 'Multiscale' && hp === maxHP) res.notes.push('Multiscale halves the damage while the target has full HP.');
     if (att.ability === 'Sheer Force' && hasFx(fx, 'sec')) res.notes.push('Sheer Force: no added effect, ×1.3 power' + (item === 'Life Orb' ? ' and no Life Orb recoil.' : '.'));
     if (def.item === 'Air Balloon' && res.type !== 'ground') res.notes.push('The hit pops the target’s Air Balloon.');
@@ -1137,7 +1175,6 @@
     if (mv[0] === 'Dream Eater' && def.status !== 'slp') return 'Fails (the target is not asleep)';
     if (mv[0] === 'Sky Drop') {
       if (def.types.indexOf('flying') >= 0) return 'No effect (Flying type)';
-      if (weight5(def) >= 200) return 'Fails (the target weighs 200 kg or more)';
       if (field.gravity) return 'Fails (Gravity)';
     }
     if (dAb === 'Wonder Guard' && eff.mult <= 1 && !hasFx(fx, 'struggle')) return 'No effect (Wonder Guard)';
@@ -1207,7 +1244,7 @@
     if ((w === 'sun' && type === 'fire') || (w === 'rain' && type === 'water')) base = pokeRound(base * 6144 / 4096);
     else if ((w === 'sun' && type === 'water') || (w === 'rain' && type === 'fire')) base = pokeRound(base * 2048 / 4096);
     if (crit) base *= 2;
-    const stab = type && att.types.indexOf(type) >= 0 && !hasFx(fx, 'struggle') && !hasFx(fx, 'future') && !hasFx(fx, 'beatup')
+    const stab = type && att.types.indexOf(type) >= 0 && !hasFx(fx, 'struggle') && !hasFx(fx, 'beatup')
       ? (ab === 'Adaptability' ? 8192 : 6144) : 4096;
     const burn = att.status === 'brn' && physical && ab !== 'Guts';
     const fM = [];
@@ -1265,8 +1302,8 @@
   }
 
   root.RPCalc = {
-    STAT_KEYS: STAT_KEYS, NATURES: NATURES, NATURE: NATURE, BATTLE_ITEMS: BATTLE_ITEMS, BATTLE_ITEMS5: BATTLE_ITEMS5, BATTLE_ITEMS3: BATTLE_ITEMS3, BATTLE_ITEMS2: BATTLE_ITEMS2, calcStatsGB: calcStatsGB, TYPE_ITEMS: TYPE_ITEMS, GEMS: GEMS,
-    RESIST_BERRY: RESIST_BERRY, WEATHER_ABILITY: WEATHER_ABILITY,
+    STAT_KEYS: STAT_KEYS, NATURES: NATURES, NATURE: NATURE, BATTLE_ITEMS: BATTLE_ITEMS, BATTLE_ITEMS5: BATTLE_ITEMS5, BATTLE_ITEMS3: BATTLE_ITEMS3, BATTLE_ITEMS2: BATTLE_ITEMS2, TYPE_ITEMS2: TYPE_ITEMS2, calcStatsGB: calcStatsGB, TYPE_ITEMS: TYPE_ITEMS, GEMS: GEMS,
+    FORM_KG: FORM_KG, RESIST_BERRY: RESIST_BERRY, WEATHER_ABILITY: WEATHER_ABILITY,
     calcStats: calcStats, makeChart: makeChart, hiddenPower: hiddenPower, speedOf: speedOf, order: order,
     calcMove: calcMove, applyStage: applyStage, weightPower: weightPower
   };
