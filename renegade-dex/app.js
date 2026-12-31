@@ -40,7 +40,7 @@ window.RPAPP = function (BOOT) {
   const VER_LABEL = {};
   VERSIONS.forEach(v => { VER_LABEL[v[0]] = v[1]; });
   const DATA_LINE = RP ? `Renegade Platinum v${D.version} data` : `${GAME_NAME} data`;
-  const APP_VERSION = '3.4';
+  const APP_VERSION = '3.4.1';
 
   // ---------------------------------------------------------------- helpers
   const $ = (s, r) => (r || document).querySelector(s);
@@ -112,7 +112,8 @@ window.RPAPP = function (BOOT) {
     prev: svg('M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z'),
     check: svg('M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z'),
     circle: svg('M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8z'),
-    dex: svg('M4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm16-4H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-1 9h-4v4h-2v-4H9V9h4V5h2v4h4v2z'),
+    // a closed Pokédex: lens, two lights and the edge of its cover
+    dex: svg('M6 1.5h12a2 2 0 0 1 2 2v17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-17a2 2 0 0 1 2-2zM5.8 6.4a3.1 3.1 0 1 0 6.2 0a3.1 3.1 0 1 0-6.2 0zM7.2 6.4a1.7 1.7 0 1 0 3.4 0a1.7 1.7 0 1 0-3.4 0zM13.45 4.4a0.95 0.95 0 1 0 1.9 0a0.95 0.95 0 1 0-1.9 0zM16.45 4.4a0.95 0.95 0 1 0 1.9 0a0.95 0.95 0 1 0-1.9 0zM4 11.6h8.2l2.9-3.3H20v1.5h-4.2l-2.9 3.3H4zM7 17h1.6v3.4H7z').replace('<path', '<path fill-rule="evenodd"'),
     map: svg('M20.5 3l-.16.03L15 5.1 9 3 3.36 4.9c-.21.07-.36.25-.36.48V20.5c0 .28.22.5.5.5l.16-.03L9 18.9l6 2.1 5.64-1.9c.21-.07.36-.25.36-.48V3.5c0-.28-.22-.5-.5-.5zM15 19l-6-2.11V5l6 2.11V19z'),
     pin: svg('M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z'),
     gift: svg('M20 6h-2.18c.11-.31.18-.65.18-1 0-1.66-1.34-3-3-3-1.05 0-1.96.54-2.5 1.35l-.5.67-.5-.68C10.96 2.54 10.05 2 9 2 7.34 2 6 3.34 6 5c0 .35.07.69.18 1H4c-1.11 0-1.99.89-1.99 2L2 19c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V8c0-1.11-.89-2-2-2zm-5-2c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zM9 4c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm11 15H4v-2h16v2zm0-5H4V8h5.08L7 10.83 8.62 12 11 8.76l1-1.36 1 1.36L15.38 12 17 10.83 14.92 8H20v6z'),
@@ -1044,7 +1045,7 @@ window.RPAPP = function (BOOT) {
       `<div class="mid"><div class="nm">${esc(l.name)}</div><div class="sub">${esc(sub)}</div>` +
       (mons.length ? `<div class="minis">${shownM.map(id => `<img class="px${hits.indexOf(id) >= 0 ? ' match' : ''}" loading="lazy" src="${spr(id)}" alt="">`).join('')}${more > 0 ? `<span class="more">+${more}</span>` : ''}</div>` : '') +
       '</div>' +
-      (NUZ ? (hasWild(l) ? `<div class="right">${encBadge(l.id) || '<span class="enc-open">Open</span>'}</div>` : '')
+      (NUZ ? (hasWild(l) || encKeys(l.id).length ? `<div class="right">${encBadge(l.id) || '<span class="enc-open">Open</span>'}</div>` : '')
         : caught.size && l.mons.length ? `<div class="right"><span class="got${got === l.mons.length ? ' all' : ''}">${ICON.check}${got}/${l.mons.length}</span></div>` : '') +
       '</a>';
   }
@@ -1080,7 +1081,7 @@ window.RPAPP = function (BOOT) {
     let n = 0;
     const html = LOCS.map(l => {
       if (locF.kind !== 'all' && l.kind !== locF.kind) return '';
-      if (NUZ && locF.open && (!hasWild(l) || RUN.enc[l.id])) return '';
+      if (NUZ && locF.open && (!hasWild(l) || encKeys(l.id).length)) return '';
       const nameHit = !q || norm(l.name).indexOf(q) >= 0;
       const hits = hitMons ? l.mons.filter(id => hitMons[id]) : [];
       if (!nameHit && !hits.length) return '';
@@ -1090,7 +1091,7 @@ window.RPAPP = function (BOOT) {
     $('#loc-list').innerHTML = html;
     const ids = hitMons ? Object.keys(hitMons) : [];
     let label = `${n} place${n === 1 ? '' : 's'}`;
-    if (NUZ) label += ` · ${Object.keys(RUN.enc).length} of ${LOCS.filter(hasWild).length} with an encounter`;
+    if (NUZ) label += ` · ${encPlaces()} of ${LOCS.filter(hasWild).length} with an encounter`;
     if (ids.length === 1 && n) label = `${n} place${n === 1 ? '' : 's'} with ${mon(+ids[0]).name}`;
     $('#loc-count').innerHTML = esc(label) + (ids.length === 1 ? ` · <a href="#/dex/${ids[0]}">Open ${esc(mon(+ids[0]).name)}</a>` : '');
     $('#loc-empty').hidden = n > 0;
@@ -1118,7 +1119,7 @@ window.RPAPP = function (BOOT) {
     const notes = s.notes || [];
     return `<div class="special"><div class="sp-mons${s.mons.length > 6 ? ' many' : ''}">` +
       s.mons.map(id => (tileCtx && s.kind !== 'trade' && s.kind !== 'breed')
-        ? `<button type="button" data-enc="${id}" data-lv="${spLv(s)}" class="sp-mon enc-sp${RUN.enc[tileCtx.l.id] && RUN.enc[tileCtx.l.id].p === id ? ' mine' : ''}" title="${esc(mon(id).name)}"><img class="px" loading="lazy" src="${spr(id)}" alt="${esc(mon(id).name)}"></button>`
+        ? `<button type="button" data-enc="${id}" data-lv="${spLv(s)}" class="sp-mon enc-sp${encKeys(tileCtx.l.id).some(k => RUN.enc[k].p === id) ? ' mine' : ''}" title="${esc(mon(id).name)}"><img class="px" loading="lazy" src="${spr(id)}" alt="${esc(mon(id).name)}"></button>`
         : `<a href="#/dex/${id}" class="sp-mon${caught.has(id) ? ' got' : ''}" title="${esc(mon(id).name)}"><img class="px" loading="lazy" src="${spr(id)}" alt="${esc(mon(id).name)}"></a>`).join('') +
       `</div><div class="sp-title">${esc(specialTitle(s))} <span class="badge ${k.cls}">${k.label}</span>${s.v && !settings.side ? verTag(s.v) : ''}</div>` +
       (sub.length ? `<div class="sp-sub">${sub.join(' · ')}</div>` : '') + trade +
@@ -1946,10 +1947,12 @@ window.RPAPP = function (BOOT) {
   const six = v => [v, v, v, v, v, v];
   const clampInt = (v, lo, hi, d) => { v = parseInt(v, 10); return isNaN(v) ? d : Math.max(lo, Math.min(hi, v)); };
   const natLabel = n => { const x = CALC.NATURE[n]; return x ? ` (+${STAT_ABBR[x[0]]} −${STAT_ABBR[x[1]]})` : ' (neutral)'; };
+  // IVs that are not known (flag ivu): the average is used until the stats are typed in
+  const IV_AVG = 15;
   function newMon(id, lv) {
     const p = mon(id), level = lv || 5;
     return { id: id, fi: 0, nick: '', lv: level, nat: 'Hardy', ab: look(p, 0).abilities[0] || '', item: '',
-      mv: defaultMoves(p, 0, level), iv: six(31), ev: six(0), st: null, uid: newUid() };
+      mv: defaultMoves(p, 0, level), iv: six(IV_AVG), ivu: true, ev: six(0), st: null, uid: newUid() };
   }
   function cleanMon(m) {
     if (!m || typeof m !== 'object' || !(m.id >= 1 && m.id <= MON.length)) return null;
@@ -1963,11 +1966,11 @@ window.RPAPP = function (BOOT) {
       ab: typeof m.ab === 'string' ? m.ab : '',
       item: typeof m.item === 'string' ? m.item : '',
       mv: (Array.isArray(m.mv) ? m.mv : []).filter(x => typeof x === 'number' && MOVES[x]).slice(0, 4),
-      iv: Array.isArray(m.iv) && m.iv.length === 6 ? m.iv.map(x => clampInt(x, 0, 31, 31)) : six(31),
+      iv: Array.isArray(m.iv) && m.iv.length === 6 ? m.iv.map(x => clampInt(x, 0, 31, IV_AVG)) : six(IV_AVG),
       ev: Array.isArray(m.ev) && m.ev.length === 6 ? m.ev.map(x => clampInt(x, 0, 255, 0)) : six(0),
       st: Array.isArray(m.st) && m.st.length === 6 && m.st.every(x => x > 0) ? m.st.map(x => clampInt(x, 1, 999, 1)) : null
     };
-    ['guess', 'natUnknown', 'abUnknown', 'ivGuess'].forEach(k => { if (m[k]) o[k] = true; });
+    ['guess', 'natUnknown', 'abUnknown', 'ivGuess', 'ivu', 'evGuess'].forEach(k => { if (m[k]) o[k] = true; });
     // Runs: an id (links a Nuzlocke encounter to its Pokémon), where it was met, IV ranges, how it fainted
     o.uid = typeof m.uid === 'string' && m.uid ? m.uid.slice(0, 24) : newUid();
     if (typeof m.sv === 'string' && m.sv) o.sv = m.sv.slice(0, 20);      // read from a save file: which Pokémon there it is
@@ -2011,6 +2014,14 @@ window.RPAPP = function (BOOT) {
       if (Array.isArray(t) && t.length && !runs.some(r => r.game === g)) runs.push(looseRun(newRun(g, 'team', 'My run', t)));
     });
     store.set('runsV', 1);
+  }
+  if (store.get('runsV', 0) < 2) {
+    // Up to version 3.4 a Pokémon added by hand started with 31 in every IV: those were never known
+    runs.forEach(r => ['team', 'box', 'dead'].forEach(k => r[k].forEach(m => {
+      if (!m.sv && !m.ivr && !m.st && Array.isArray(m.iv) && m.iv.length === 6 && m.iv.every(x => x === 31)) { m.iv = six(IV_AVG); m.ivu = true; }
+    })));
+    store.set('runs', runs);
+    store.set('runsV', 2);
   }
   const byUsed = (a, b) => b.used - a.used;
   // The run being played: the one asked for, the last active one, else the last one of this game. Without any, an empty
@@ -2067,23 +2078,18 @@ window.RPAPP = function (BOOT) {
     return CALC.calcStats(look(mon(m.id), m.fi).stats, m.lv, m.iv, m.ev, m.nat, m.id);
   }
   const defaultLv = () => (team.length ? Math.max.apply(null, team.map(m => m.lv)) : 5);
-  function addToTeam(id) {
-    if (team.length >= 6) {
-      RUN.box.push(newMon(id, defaultLv()));
-      saveTeam();
-      toast(`Your team is full: ${mon(id).name} went to the box`);
-      return -1;
-    }
-    team.push(newMon(id, defaultLv()));
-    saveTeam();
-    if (calc.me < 0 && !calc.meMon) calc.me = team.length - 1;
-    return team.length - 1;
+  // Puts a Pokémon into the team, or into the box when the team is full. Returns its page
+  function putInRun(m, dest) {
+    const list = dest === 'team' && team.length < 6 ? 'team' : 'box';
+    RUN[list].push(m);
+    if (list === 'team' && calc.me < 0 && !calc.meMon) calc.me = team.length - 1;
+    return list;
   }
 
   // A Pokémon of the run in a list: a tap opens its sheet (monSheet)
   function monCard(m, list, i) {
     const lk = look(mon(m.id), m.fi);
-    const sub = list === 'dead' ? [m.cause, metText(m)].filter(Boolean).join(' · ') || 'Fainted' : [m.ab, m.item].filter(Boolean).join(' · ');
+    const sub = list === 'dead' ? [m.cause, metText(m)].filter(Boolean).join(' · ') || 'Fainted' : [m.ab, m.item, m.ivu ? 'IVs not known' : ''].filter(Boolean).join(' · ');
     return `<button type="button" class="mc${list === 'dead' ? ' dead' : ''}" data-mon="${list}:${i}"><img class="px" loading="lazy" src="${monImg(m)}" alt="">` +
       `<span class="mc-mid"><span class="mc-n">${esc(monName(m))}<small>Lv. ${m.lv}</small></span>` +
       `<span class="mc-s">${esc(sub)}</span>` +
@@ -2102,9 +2108,10 @@ window.RPAPP = function (BOOT) {
       (met || m.cause ? `<div class="tm-sub">${esc([met, list === 'dead' ? m.cause : ''].filter(Boolean).join(' · '))}</div>` : '') + `</div><div class="ms-lv"><small>Lv.</small>${m.lv}</div></div>` +
       `<div class="tm-stats">${st.map((x, k) => `<span><small>${STAT_ABBR[k]}</small>${x}</span>`).join('')}</div>` +
       (m.mv.length ? `<div class="ms-moves">${m.mv.map(mi => moveChip(mi, { two: true })).join('')}</div>` : '') +
+      (m.ivu && list !== 'dead' ? '<div class="mini-note">Its IVs are not known, so these stats are an average. Type in the real ones to work them out.</div>' : '') +
       '<div class="ms-acts">' +
       (list !== 'dead' && evoOptions(m).length ? b('evolve', 'evolve', 'Evolve', 'primary') : '') +
-      b('edit', 'edit', 'Edit') + b('dex', 'dex', 'Pokédex') +
+      (list === 'dead' ? '' : b('stats', 'edit', 'Enter its stats')) + b('edit', 'edit', 'Edit') + b('dex', 'dex', 'Pokédex') +
       (list === 'dead' ? '' : b('calc', 'calc', 'Calculator')) +
       (list === 'team' ? b('box', 'down', 'To the box') : list === 'box' ? b('team', team.length >= 6 ? 'swap' : 'up', team.length >= 6 ? 'Swap into team' : 'To the team') : b('box', 'up', 'Revive')) +
       (NUZ && list !== 'dead' ? b('dead', 'skull', 'Dead', 'danger') : '') + '</div>',
@@ -2118,6 +2125,7 @@ window.RPAPP = function (BOOT) {
       closeSheet();
       if (k === 'evolve') evolveSheet(list, i, runChanged);
       else if (k === 'edit') go(list === 'team' ? '#/team/' + i : `#/team/${list}/${i}`);
+      else if (k === 'stats') openStats(m, () => { saveTeam(); runChanged(); });
       else if (k === 'dex') go('#/dex/' + p.id);
       else if (k === 'calc') useInCalc(i, list);
       else if (k === 'team') boxToTeam(i, runChanged);
@@ -2206,7 +2214,8 @@ window.RPAPP = function (BOOT) {
     const newAbs = look(np, fi).abilities;
     const slot = oldAbs.indexOf(m.ab);
     const from = m.id;
-    m.id = to; m.fi = fi; m.st = null; delete m.ivr;
+    if (m.st) { const f = ivFitAuto(m, m.st, false); if (f) useFit(m, f); }
+    m.id = to; m.fi = fi; m.st = null;
     m.ab = slot >= 0 && newAbs[slot] ? newAbs[slot] : newAbs.indexOf(m.ab) >= 0 ? m.ab : newAbs[0] || '';
     if (!m.mv.length) m.mv = defaultMoves(np, fi, m.lv);
     m.evoFrom = from;
@@ -2365,7 +2374,7 @@ window.RPAPP = function (BOOT) {
     m.item = !it ? '' : ITEM_BY_KEY[ik] || (!TABLES && ITEMFX[ik] ? ITEMFX[ik][0] : it);
     const mk = x.mv.map(i => itemKey(S.moveName(GAME, i)));
     m.mv = mk.map(k => MOVES.map(v => itemKey(v[0])).indexOf(k)).filter(i => i >= 0);
-    m.nat = NATURES[x.nat] || 'Hardy'; m.iv = x.iv; m.ev = x.ev;
+    m.nat = NATURES[x.nat] || 'Hardy'; m.iv = x.iv; m.ev = x.ev; delete m.ivu;
     const plain = s => s.toUpperCase().replace(/[’']/g, '');
     m.nick = x.nick && plain(x.nick) !== plain(p.name) ? x.nick : '';
     m.sv = x.key;
@@ -2439,11 +2448,7 @@ window.RPAPP = function (BOOT) {
     if (mc) { const x = mc.getAttribute('data-mon').split(':'); monSheet(x[0], +x[1]); return true; }
     if (ev.target.closest('[data-savefile]')) { pickSaveFile(); return true; }
     if (ev.target.closest('[data-addmon]')) {
-      speciesPicker(team.length >= 6 ? 'Add a Pokémon to the box' : 'Add a Pokémon', id => {
-        const i = addToTeam(id);
-        if (i >= 0) { toast(`${mon(id).name} added to your team`); go('#/team/' + i); }
-        else if (RUN.box.length) go('#/team/box/' + (RUN.box.length - 1));
-      });
+      speciesPicker(team.length >= 6 ? 'Add a Pokémon to the box' : 'Add a Pokémon', id => openAdd(id));
       return true;
     }
     return onRunsClick(ev);
@@ -2656,9 +2661,14 @@ window.RPAPP = function (BOOT) {
     return f;
   }
   const hasWild = l => l.areas.length > 0 || (l.specials || []).some(s => s.kind !== 'trade' && s.kind !== 'breed');
-  // State of a place's encounter: {e, m, st: 'alive' | 'dead' | 'gone' | 'ko' | 'fled'}
-  function encState(lid) {
-    const e = RUN.enc[lid];
+  // Encounters are kept by place. A place can have several: 'route-203', 'route-203#2', …
+  const encPlace = k => k.split('#')[0];
+  const encKeys = lid => Object.keys(RUN.enc).filter(k => encPlace(k) === lid).sort((a, b) => (+a.split('#')[1] || 1) - (+b.split('#')[1] || 1));
+  const encNewKey = lid => { const ks = encKeys(lid); return ks.length ? `${lid}#${(+ks[ks.length - 1].split('#')[1] || 1) + 1}` : lid; };
+  const encPlaces = () => LOCS.filter(l => hasWild(l) && encKeys(l.id).length).length;
+  // State of an encounter: {e, m, st: 'alive' | 'dead' | 'gone' | 'ko' | 'fled'}
+  function encState(key) {
+    const e = RUN.enc[key];
     if (!e) return null;
     if (e.s !== 'caught') return { e: e, st: e.s };
     const f = findMon(e.uid);
@@ -2666,73 +2676,91 @@ window.RPAPP = function (BOOT) {
   }
   const EST = { alive: 'Caught', dead: 'Fainted', gone: 'Caught (released)', ko: 'Knocked out', fled: 'Ran away' };
   function encBadge(lid) {
-    const s = encState(lid);
-    if (!s) return '';
-    const ic = s.st === 'alive' || s.st === 'gone' ? ICON.check : s.st === 'dead' ? ICON.skull : ICON.close;
-    return `<span class="encb s-${s.st}" title="${esc(EST[s.st])}"><img class="px" src="${spr(s.e.p)}" alt="">${ic}</span>`;
+    const ks = encKeys(lid);
+    return ks.slice(0, 2).map(k => {
+      const s = encState(k), ic = s.st === 'alive' || s.st === 'gone' ? ICON.check : s.st === 'dead' ? ICON.skull : ICON.close;
+      return `<span class="encb s-${s.st}" title="${esc(EST[s.st])}"><img class="px" src="${spr(s.e.p)}" alt="">${ic}</span>`;
+    }).join('') + (ks.length > 2 ? `<span class="encb-n">+${ks.length - 2}</span>` : '');
   }
   function nextOpenPlace() {
     // The first open place after the furthest one with an encounter (story order), else the first open one
-    const last = Math.max.apply(null, [-1].concat(Object.keys(RUN.enc).map(k => (LOC[k] ? LOC[k].idx : -1))));
-    const open = LOCS.filter(l => hasWild(l) && !RUN.enc[l.id]);
+    const last = Math.max.apply(null, [-1].concat(Object.keys(RUN.enc).map(k => (LOC[encPlace(k)] ? LOC[encPlace(k)].idx : -1))));
+    const open = LOCS.filter(l => hasWild(l) && !encKeys(l.id).length);
     return open.filter(l => l.idx > last)[0] || open[0] || null;
   }
   function encCard(l) {
-    const s = encState(l.id);
-    if (!s) {
+    const ks = encKeys(l.id);
+    const other = `<div class="enc-more">${ks.length ? 'Met another one here? Tap it below, or ' : hasWild(l) ? 'Gifts and eggs count too: tap one below, or ' : ''}<button type="button" class="linkbtn" data-encother="1">${ks.length || hasWild(l) ? 'pick any Pokémon' : 'Log a Pokémon you got here'}</button></div>`;
+    if (!ks.length && !hasWild(l)) return other;
+    if (!ks.length) {
       return `<div class="card enc-card open">${ICON.skull}<div><b>Nuzlocke · ${esc(RUN.name)}</b><br>` +
-        `<span class="muted">No encounter here yet. Tap the first Pokémon you meet below${RUN.opts.ask === false ? ' (one tap logs it as caught)' : ''}.</span></div></div>`;
+        `<span class="muted">No encounter here yet. Tap the first Pokémon you meet below${RUN.opts.ask === false ? ' (one tap logs it as caught)' : ''}.</span></div></div>` + other;
     }
+    return ks.map((k, i) => encOne(k, ks.length > 1 ? `Encounter ${i + 1} here` : 'Your encounter here')).join('') +
+      other;
+  }
+  function encOne(key, title) {
+    const s = encState(key);
     const p = mon(s.e.p), m = s.f ? s.f.m : null;
     const where = s.f ? (s.f.list === 'team' ? 'In your team' : s.f.list === 'box' ? 'In your box' : 'Fainted' + (m.cause ? ': ' + m.cause : '')) : '';
     const h = s.f ? (s.f.list === 'team' ? `#/team/${s.f.i}` : `#/team/${s.f.list}/${s.f.i}`) : '';
     return `<div class="card enc-card s-${s.st}"><img class="px" src="${m ? monImg(m) : spr(p.id)}" alt="">` +
-      `<div class="ec-mid"><div class="ec-k">Your encounter here</div><div class="ec-name">${esc(m ? monName(m) : p.name)}${m && m.nick ? ` <small>${esc(formName(m))}</small>` : ''}</div>` +
+      `<div class="ec-mid"><div class="ec-k">${title}</div><div class="ec-name">${esc(m ? monName(m) : p.name)}${m && m.nick ? ` <small>${esc(formName(m))}</small>` : ''}</div>` +
       `<div class="ec-sub"><span class="encs s-${s.st}">${esc(EST[s.st])}</span>${(m ? m.metLv : s.e.lv) ? ` · met at Lv. ${m ? m.metLv : s.e.lv}` : ''}${where ? ' · ' + esc(where) : ''}</div></div>` +
       `<div class="ec-btns">${h ? `<a class="tbtn" href="${h}">${ICON.edit}<span>Edit</span></a>` : ''}` +
-      `<button type="button" class="tbtn" data-encclear="${esc(l.id)}">${ICON.close}<span>Clear</span></button></div></div>`;
+      `<button type="button" class="tbtn" data-encclear="${esc(key)}">${ICON.close}<span>Clear</span></button></div></div>`;
   }
   // Level of a wild Pokémon: the levels of the encounter table it was tapped in
   function lvOpts(r) { if (!r) return []; const a = []; for (let i = r[0]; i <= r[1] && a.length < 40; i++) a.push(i); return a; }
-  // Characteristics: the Pokémon's highest IV and that IV mod 5 (texts as in Platinum)
-  const CHARS = [
-    ['HP', 0, ['Loves to eat', 'Often dozes off', 'Often scatters things', 'Scatters things often', 'Likes to relax']],
-    ['Attack', 1, ['Proud of its power', 'Likes to thrash about', 'A little quick tempered', 'Likes to fight', 'Quick tempered']],
-    ['Defense', 2, ['Sturdy body', 'Capable of taking hits', 'Highly persistent', 'Good endurance', 'Good perseverance']],
-    ['Speed', 5, ['Likes to run', 'Alert to sounds', 'Impetuous and silly', 'Somewhat of a clown', 'Quick to flee']],
-    ['Sp. Atk', 3, ['Highly curious', 'Mischievous', 'Thoroughly cunning', 'Often lost in thought', 'Very finicky']],
-    ['Sp. Def', 4, ['Strong willed', 'Somewhat vain', 'Strongly defiant', 'Hates to lose', 'Somewhat stubborn']]
-  ];
-  function charSelect(cur, attr) {
-    return `<select ${attr}><option value="-1">Don’t know / skip</option>` + CHARS.map((c, ci) => `<optgroup label="Highest IV: ${c[0]}">` +
-      c[2].map((t, k) => { const v = ci * 5 + k; return `<option value="${v}"${v === cur ? ' selected' : ''}>${esc(t)} (${[k, k + 5, k + 10, k + 15, k + 20, k + 25, k + 30].filter(x => x < 32).join(', ')})</option>`; }).join('') + '</optgroup>').join('') + '</select>';
-  }
-  // Possible IVs of each stat, from the stats seen in the game (0 or blank: unknown), the level, the nature,
-  // the EVs and the characteristic. Returns six sorted lists.
-  function ivPossible(id, fi, lv, nat, ev, st, ch) {
-    const base = look(mon(id), fi).stats;
-    const ok = [[], [], [], [], [], []];
+  // IVs from the stats seen in the game (0 or blank: not typed in), the level and the nature. ev: its EVs, or null when
+  // they are not known: then every IV counts that some amount of EVs brings to that stat, at most 510 in total.
+  // prev: ranges known from before, [[lo, hi], …]. Returns {ok: six sorted lists, need: the fewest EVs for each IV}
+  // or null when the stats do not fit.
+  function ivFit(m, st, ev, prev) {
+    const base = look(mon(m.id), m.fi).stats;
+    let need = six(0).map(() => ({}));
     for (let iv = 0; iv < 32; iv++) {
-      const s = CALC.calcStats(base, lv, six(iv), ev, nat, id);
-      for (let k = 0; k < 6; k++) if (!(st[k] > 0) || s[k] === st[k]) ok[k].push(iv);
+      for (let e = 0; e < (ev ? 1 : 64); e++) {
+        const s = CALC.calcStats(base, m.lv, six(iv), ev || six(e * 4), m.nat, m.id);
+        for (let k = 0; k < 6; k++) if (need[k][iv] == null && (!(st[k] > 0) || s[k] === st[k])) need[k][iv] = ev ? ev[k] : e * 4;
+      }
     }
-    if (ch >= 0 && ch < 30) {
-      const k = CHARS[Math.floor(ch / 5)][1], r = ch % 5;
-      ok[k] = ok[k].filter(v => v % 5 === r);
-      const mx = ok[k].length ? ok[k][ok[k].length - 1] : -1;
-      let mn = 0;
-      for (let j = 0; j < 6; j++) if (j !== k) { ok[j] = ok[j].filter(v => v <= mx); if (ok[j].length) mn = Math.max(mn, ok[j][0]); }
-      ok[k] = ok[k].filter(v => v >= mn);
+    if (prev) {
+      const cut = need.map((n, k) => { const o = {}; Object.keys(n).forEach(v => { if (v >= prev[k][0] && v <= prev[k][1]) o[v] = n[v]; }); return o; });
+      if (cut.every(n => Object.keys(n).length)) need = cut;
     }
-    return ok;
+    if (need.some(n => !Object.keys(n).length)) return null;
+    if (!ev) {
+      const low = need.map(n => Math.min.apply(null, Object.keys(n).map(v => n[v]))), all = sum(low);
+      if (all > 510) return null;
+      need.forEach((n, k) => Object.keys(n).forEach(v => { if (all - low[k] + n[v] > 510) delete n[v]; }));
+    }
+    return { ok: need.map(n => Object.keys(n).map(Number).sort((a, b) => a - b)), need: need, open: !ev };
+  }
+  // trained: it has EVs nobody counted. Stats that only fit with EVs count as trained too.
+  function ivFitAuto(m, st, trained, prev) {
+    const ev = m.evGuess ? six(0) : m.ev;
+    return (trained ? null : ivFit(m, st, ev, prev)) || ivFit(m, st, null, prev);
+  }
+  // Takes the middle of each range, and EVs that give exactly the stats that were typed in
+  function useFit(m, f) {
+    const iv = f.ok.map(ivMid), evOf = () => iv.map((v, k) => f.need[k][v]);
+    while (f.open && sum(evOf()) > 510) {
+      let k = -1;
+      for (let j = 0; j < 6; j++) if (f.ok[j].indexOf(iv[j]) < f.ok[j].length - 1 && (k < 0 || f.need[j][iv[j]] > f.need[k][iv[k]])) k = j;
+      if (k < 0) break;
+      iv[k] = f.ok[k][f.ok[k].indexOf(iv[k]) + 1];
+    }
+    m.iv = iv; m.ev = evOf().map(x => x || 0); m.st = null;
+    m.ivr = f.ok.map(a => [a[0], a[a.length - 1]]);
+    delete m.ivu; delete m.ivGuess;
+    if (f.open) m.evGuess = true;
   }
   function ivText(a) {
     if (!a.length) return '<b class="bad">?</b>';
     if (a.length === 32) return '<span class="muted">0–31</span>';
     if (a.length === 1) return `<b>${a[0]}</b>`;
-    const contiguous = a[a.length - 1] - a[0] === a.length - 1;
-    if (contiguous) return `${a[0]}–${a[a.length - 1]}`;
-    return a.length <= 4 ? a.join(', ') : `${a[0]}–${a[a.length - 1]}*`;
+    return `${a[0]}–${a[a.length - 1]}`;
   }
   const ivMid = a => a[Math.floor((a.length - 1) / 2)];
   function natGrid(cur, attr) {
@@ -2747,46 +2775,59 @@ window.RPAPP = function (BOOT) {
     }
     return h + '</div>';
   }
+  // The sheet for a Pokémon's details. ES.l: the place of an encounter; without one a Pokémon is added by hand,
+  // and with ES.m the stats of one that is already there are typed in
   let ES = null;
   function encSheetHtml() {
     const s = ES, p = s.p, lk = look(p, 0);
     const lvs = lvOpts(s.lvr);
     const abil = lk.abilities;
     let h = `<div class="es-head"><img class="px" src="${spr(p.id)}" alt=""><div class="es-mid"><div class="es-name">${esc(p.name)}</div>` +
-      `<div class="types">${lk.types.map(t => typePill(t, true)).join('')}</div><div class="es-sub">${esc(s.l.name)}${s.lvr ? ' · ' + lvText(s.lvr) : ''}</div></div>` +
+      `<div class="types">${lk.types.map(t => typePill(t, true)).join('')}</div><div class="es-sub">${s.l ? esc(s.l.name) + (s.lvr ? ' · ' + lvText(s.lvr) : '') : s.m ? 'Its stats now' : 'Add a Pokémon'}</div></div>` +
       `<a class="tbtn es-dex" href="#/dex/${p.id}" data-esdex="1">${ICON.dex}<span>Pokédex</span></a></div>`;
-    if (s.old && !s.same) {
-      const om = s.oldM ? s.oldM.m : null;
-      h += `<div class="es-warn">${ICON.info}<span>Replaces your encounter here (${esc(om ? monName(om) : mon(s.old.p).name)}, ${esc(ENC_OUT[s.old.s].toLowerCase())})` +
-        (om && s.oldM.list !== 'dead' ? `. ${esc(monName(om))} will be removed from your ${s.oldM.list}.` : '.') + '</span></div>';
+    if (s.l && encKeys(s.l.id).length) {
+      h += '<div class="es-sec"><div class="es-l">This place already has an encounter</div><div class="es-chips">' +
+        [['', 'Log another one']].concat(encKeys(s.l.id).map(k => {
+          const x = encState(k), n = x.f ? monName(x.f.m) : mon(x.e.p).name;
+          return [k, x.e.p === p.id ? `Edit ${n}` : `Replace ${n}`];
+        })).map(x => `<button type="button" class="chip${s.key === x[0] ? ' on' : ''}" data-eskey="${esc(x[0])}">${esc(x[1])}</button>`).join('') + '</div></div>';
+    }
+    if (s.old && !s.same && s.oldM && s.oldM.list !== 'dead') {
+      h += `<div class="es-warn">${ICON.info}<span>${esc(monName(s.oldM.m))} will be removed from your ${s.oldM.list}.</span></div>`;
     }
     if (s.dupe) h += `<div class="es-warn dupe">${ICON.info}<span>Dupe: you already have a Pokémon of this evolution family.</span></div>`;
-    h += `<div class="es-sec">${seg2('out', s.out, [['caught', 'Caught'], ['ko', 'Knocked out'], ['fled', 'Ran away']])}</div>`;
+    if (s.l) h += `<div class="es-sec">${seg2('out', s.out, [['caught', 'Caught'], ['ko', 'Knocked out'], ['fled', 'Ran away']])}</div>`;
     if (s.out === 'caught') {
       h += '<div class="es-sec"><div class="es-l">Level' + (lvs.length === 1 ? ' <small>only one possible</small>' : '') + '</div>';
       if (lvs.length && lvs.length <= 16) h += `<div class="es-chips">${lvs.map(v => `<button type="button" class="chip${v === s.lv ? ' on' : ''}" data-eslv="${v}">${v}</button>`).join('')}</div>`;
       else h += `<input type="number" inputmode="numeric" class="es-in" id="es-lv" min="1" max="100" value="${s.lv || ''}" placeholder="Level">`;
       h += '</div>';
+      h += `<div class="es-sec"><div class="es-l">Nature${s.nat ? ` <small>${esc(s.nat)}${esc(natLabel(s.nat))}</small>` : ''}</div>${natGrid(s.nat, 'data-esnat')}</div>`;
+      h += '<div class="es-sec es-iv"><div class="es-l">Stats <small>from its summary screen; its IVs come from these</small></div><div class="es-stats">' +
+        STAT_ABBR.map((n, k) => `<label><span>${n}</span><input type="number" inputmode="numeric" min="1" max="999" data-esst="${k}" value="${s.st[k] || ''}"><i data-esiv="${k}"></i></label>`).join('') + '</div>' +
+        (s.l ? '' : `<div class="es-ev">${seg2('tr', s.tr, [['0', 'No EVs yet'], ['1', 'Has battled']])}</div>`) +
+        '<div class="es-note" id="es-ivnote"></div></div>';
+      if (!s.m) {
       h += `<div class="es-sec"><div class="es-l">Ability${abil.length === 1 ? ' <small>only one possible</small>' : ''}</div><div class="es-chips">` +
         abil.map(a => `<button type="button" class="chip${a === s.ab ? ' on' : ''}" data-esab="${esc(a)}">${esc(a)}</button>`).join('') + '</div>' +
         (s.ab && D.abilities[s.ab] ? `<div class="es-note">${esc(D.abilities[s.ab])}</div>` : '') + '</div>';
-      h += `<div class="es-sec"><div class="es-l">Nature${s.nat ? ` <small>${esc(s.nat)}${esc(natLabel(s.nat))}</small>` : ''}</div>${natGrid(s.nat, 'data-esnat')}</div>`;
       const lv = s.lv || (s.lvr ? s.lvr[0] : 0);
       const mv = lv ? defaultMoves(p, 0, lv) : [];
       const same = s.lvr && s.lvr[0] !== s.lvr[1] && JSON.stringify(defaultMoves(p, 0, s.lvr[0])) === JSON.stringify(defaultMoves(p, 0, s.lvr[1]));
       h += `<div class="es-sec"><div class="es-l">Moves <small>${!lv ? 'pick the level' : s.lv || same ? 'filled in from its level-up moves' : `at Lv. ${lv}; pick the level to be sure`}</small></div>` +
         (mv.length ? `<div class="ms-moves">${mv.map(mi => moveChip(mi, { two: true })).join('')}</div>` : '<div class="es-note">Pick its level to fill in the moves it knows.</div>') + '</div>';
       h += `<div class="es-sec"><div class="es-l">Nickname</div><input type="text" class="es-in" id="es-nick" maxlength="12" value="${esc(s.nick)}" placeholder="${esc(p.name)}" autocomplete="off"></div>`;
-      h += `<details class="es-sec es-iv"${s.ivOpen ? ' open' : ''}><summary>IVs <small>optional: from its stats and characteristic</small></summary>` +
-        `<div class="es-l sm">Characteristic <small>(summary screen, page 2)</small></div>${charSelect(s.ch, 'id="es-ch"')}` +
-        '<div class="es-l sm">Stats <small>(summary screen, page 3)</small></div><div class="es-stats">' +
-        STAT_ABBR.map((n, k) => `<label><span>${n}</span><input type="number" inputmode="numeric" min="1" max="999" data-esst="${k}" value="${s.st[k] || ''}"><i data-esiv="${k}"></i></label>`).join('') +
-        '</div><div class="es-note" id="es-ivnote"></div></details>';
       h += `<div class="es-sec"><div class="es-l">Put it in</div>${seg2('dest', s.dest, [['team', `Team (${team.length - (s.oldM && s.oldM.list === 'team' ? 1 : 0)}/6)`], ['box', 'Box']])}</div>`;
+      }
     }
-    h += `<div class="es-sec">${toggleRow('ask', RUN.opts.ask !== false, 'Ask for these details next time', 'Off: one tap logs the Pokémon as caught')}</div>`;
-    h += '<div class="actions es-act"><button type="button" class="btn" data-act="no">Cancel</button><button type="button" class="btn primary" data-act="yes">Save</button></div>';
+    if (s.l) h += `<div class="es-sec">${toggleRow('ask', RUN.opts.ask !== false, 'Ask for these details next time', 'Off: one tap logs the Pokémon as caught')}</div>`;
+    h += '<div class="actions es-act"><button type="button" class="btn" data-act="no">Cancel</button><button type="button" class="btn primary" data-act="yes">' + (s.l || s.m ? 'Save' : 'Add') + '</button></div>';
     return h;
+  }
+  // What the typed stats say about the IVs, or null
+  function esFit(s) {
+    const m = { id: s.p.id, fi: s.m ? s.m.fi : 0, lv: s.lv || (s.lvr ? s.lvr[0] : 5), nat: s.nat || 'Hardy', ev: s.m ? s.m.ev : six(0), evGuess: s.m && s.m.evGuess };
+    return s.l ? ivFit(m, s.st, six(0)) : ivFitAuto(m, s.st, s.tr === '1', s.m && s.m.ivr);
   }
   // Live IV ranges in the encounter sheet
   function encIvRefresh() {
@@ -2794,46 +2835,61 @@ window.RPAPP = function (BOOT) {
     if (!s || s.out !== 'caught') return;
     const note = $('#es-ivnote');
     if (!note) return;
-    const lv = s.lv || 0;
-    const any = s.st.some(x => x > 0) || s.ch >= 0;
-    if (!any) { $$('[data-esiv]').forEach(el => { el.innerHTML = ''; }); note.textContent = 'Type in the stats from the summary screen to work out its IVs (EVs are assumed to be 0, as for a Pokémon just caught).'; return; }
-    if (!lv) { note.textContent = 'Pick its level first.'; return; }
-    const ok = ivPossible(s.p.id, 0, lv, s.nat || 'Hardy', six(0), s.st, s.ch);
-    $$('[data-esiv]').forEach(el => { const k = +el.getAttribute('data-esiv'); el.innerHTML = 'IV ' + ivText(ok[k]); });
-    const bad = ok.some(a => !a.length);
-    note.innerHTML = bad ? '<b class="bad">These stats don’t fit.</b> Check the level, the nature and the numbers.'
-      : (s.nat ? '' : '<b>Pick the nature</b> for exact ranges (neutral assumed). ') + (ok.some(a => a.length > 1 && a[a.length - 1] - a[0] !== a.length - 1) ? '* every 5th value, from the characteristic.' : '');
+    const put = f => $$('[data-esiv]').forEach(el => { el.innerHTML = f ? 'IV ' + ivText(f.ok[+el.getAttribute('data-esiv')]) : ''; });
+    if (!s.st.some(x => x > 0)) { put(null); note.textContent = `Left empty, its IVs count as not known and ${IV_AVG} is used for each.`; return; }
+    if (!s.lv) { put(null); note.textContent = 'Pick its level first.'; return; }
+    const f = esFit(s);
+    put(f);
+    if (!f) { note.innerHTML = '<b class="bad">These stats don’t fit.</b> Check the level, the nature and the numbers.'; return; }
+    const wide = f.ok.some(a => a.length > 6);
+    note.innerHTML = (s.nat ? '' : '<b>Pick the nature</b> to get the right IVs, a neutral one is assumed. ') +
+      (f.open ? (s.tr === '1' ? '' : 'These stats only fit with EVs. ') + 'Its EVs are not known, so each IV is a range. ' : '') +
+      (wide && s.nat ? 'Type its stats in again at a higher level to narrow the ranges down.' : '');
   }
-  function openEncounter(l, pid, lvr) {
-    const p = mon(pid), lk = look(p, 0);
-    const old = RUN.enc[l.id] || null, oldM = old && old.uid ? findMon(old.uid) : null;
-    const same = oldM && oldM.m.id === pid && old.s === 'caught' ? oldM.m : null;
-    const fams = ownedFams();
-    if (same || (old && famRoot(old.p) === famRoot(pid))) delete fams[famRoot(pid)];
-    ES = {
-      l: l, p: p, lvr: lvr, out: 'caught', old: old, oldM: oldM, same: same,
-      dupe: RUN.opts.dupes !== false && !!fams[famRoot(pid)],
-      lv: same ? same.metLv || same.lv : (lvr && lvr[0] === lvr[1] ? lvr[0] : 0),
-      ab: same ? same.ab : (lk.abilities.length === 1 ? lk.abilities[0] : ''),
-      nat: same ? same.nat : '', nick: same ? same.nick : '', ch: -1, st: ['', '', '', '', '', ''],
-      dest: same ? (oldM.list === 'box' ? 'box' : 'team') : (team.length < 6 ? 'team' : 'box'), ivOpen: false
-    };
-    if (old && !same && old.p === pid) ES.out = old.s;
+  const freshES = (p, o) => Object.assign({ l: null, m: null, p: p, lvr: null, out: 'caught', old: null, oldM: null, same: null, dupe: false, lv: 0,
+    ab: look(p, 0).abilities[0] || '', nat: '', nick: '', st: ['', '', '', '', '', ''], tr: '0', dest: team.length < 6 ? 'team' : 'box' }, o);
+  function openES() {
     openSheet(encSheetHtml, onEncClick);
     sheet.oninput = onEncInput;
     encIvRefresh();
+  }
+  // Add a Pokémon by hand: its level, nature and stats
+  function openAdd(id) { ES = freshES(mon(id), { lv: defaultLv() }); openES(); }
+  // The stats of a Pokémon you have, for its IVs. done() after a change
+  function openStats(m, done) {
+    ES = freshES(mon(m.id), { m: m, done: done, lv: m.lv, nat: m.ivu && m.nat === 'Hardy' ? '' : m.nat, st: m.st ? m.st.slice() : ['', '', '', '', '', ''], tr: m.evGuess ? '1' : '0' });
+    openES();
+  }
+  function openEncounter(l, pid, lvr) {
+    ES = freshES(mon(pid), { l: l, lvr: lvr, lv: lvr && lvr[0] === lvr[1] ? lvr[0] : 0, ab: look(mon(pid), 0).abilities.length === 1 ? look(mon(pid), 0).abilities[0] : '' });
+    encTarget('');
+    openES();
+  }
+  // What the sheet saves to: a new encounter of the place ('') or one that is logged there
+  function encTarget(key) {
+    const s = ES, pid = s.p.id, was = s.same, old = key ? RUN.enc[key] : null, oldM = old && old.uid ? findMon(old.uid) : null;
+    const same = oldM && oldM.m.id === pid && old.s === 'caught' ? oldM.m : null;
+    const fams = ownedFams();
+    if (same || (old && famRoot(old.p) === famRoot(pid))) delete fams[famRoot(pid)];
+    s.key = key; s.old = old; s.oldM = oldM; s.same = same;
+    s.dupe = RUN.opts.dupes !== false && !!fams[famRoot(pid)];
+    if (same) {
+      s.lv = same.metLv || same.lv; s.ab = same.ab; s.nat = same.ivu && same.nat === 'Hardy' ? '' : same.nat; s.nick = same.nick;
+      s.dest = oldM.list === 'box' ? 'box' : 'team';
+    } else {
+      if (was) { s.nick = ''; s.nat = ''; }
+      s.dest = team.length < 6 || (oldM && oldM.list === 'team') ? 'team' : 'box';
+    }
+    s.out = old && old.p === pid ? old.s : s.out;
   }
   function onEncInput(ev) {
     if (!ES) return;
     const el = ev.target;
     if (el.id === 'es-nick') ES.nick = el.value.trim().slice(0, 12);
     else if (el.id === 'es-lv') { ES.lv = clampInt(el.value, 1, 100, 0); encIvRefresh(); }
-    else if (el.id === 'es-ch') { ES.ch = +el.value; encIvRefresh(); }
     else if (el.hasAttribute('data-esst')) { ES.st[+el.getAttribute('data-esst')] = clampInt(el.value, 0, 999, 0) || ''; encIvRefresh(); }
   }
   function refreshEnc() {
-    const d = $('.es-iv', sheet);
-    if (d) ES.ivOpen = d.open;
     const y = sheet.scrollTop;
     refreshSheet();
     sheet.scrollTop = y;
@@ -2849,6 +2905,8 @@ window.RPAPP = function (BOOT) {
     if (lv) { s.lv = +lv.getAttribute('data-eslv'); refreshEnc(); return; }
     const ab = t.closest('[data-esab]');
     if (ab) { s.ab = ab.getAttribute('data-esab'); refreshEnc(); return; }
+    const ek = t.closest('[data-eskey]');
+    if (ek) { encTarget(ek.getAttribute('data-eskey')); refreshEnc(); return; }
     const nt = t.closest('[data-esnat]');
     if (nt) { s.nat = nt.getAttribute('data-esnat') === s.nat ? '' : nt.getAttribute('data-esnat'); refreshEnc(); return; }
     const mvb = t.closest('[data-move]');
@@ -2858,10 +2916,32 @@ window.RPAPP = function (BOOT) {
     const a = t.closest('[data-act]');
     if (!a) return;
     if (a.getAttribute('data-act') !== 'yes') { closeSheet(); ES = null; return; }
-    saveEncounter();
+    if (s.l) saveEncounter(); else saveByHand();
+  }
+  // A Pokémon added by hand, or new stats of one you have
+  function saveByHand() {
+    const s = ES, p = s.p, typed = s.st.some(x => x > 0), f = typed ? esFit(s) : null;
+    if (!s.lv) { toast('Type in its level'); return; }
+    if (typed && !f) { toast('These stats don’t fit: check the level, nature and numbers'); return; }
+    ES = null;
+    closeSheet();
+    if (s.m) {
+      s.m.lv = s.lv;
+      if (s.nat) s.m.nat = s.nat;
+      if (f) { useFit(s.m, f); toast(`IVs of ${monName(s.m)} worked out`); }
+      s.done();
+      return;
+    }
+    const m = newMon(p.id, s.lv);
+    m.nat = s.nat || 'Hardy'; m.ab = s.ab || m.ab; m.nick = s.nick;
+    if (f) useFit(m, f);
+    const list = putInRun(m, s.dest);
+    saveTeam(); saveCalc();
+    toast(`${monName(m)} added to your ${list}`);
+    go(list === 'team' ? '#/team/' + (team.length - 1) : '#/team/box/' + (RUN.box.length - 1));
   }
   function saveEncounter() {
-    const s = ES, p = s.p, l = s.l;
+    const s = ES, p = s.p, l = s.l, key = s.key || encNewKey(l.id);
     ES = null;
     closeSheet();
     // A wrong log of this place: take the old Pokémon out (if it is not the one being edited)
@@ -2870,7 +2950,7 @@ window.RPAPP = function (BOOT) {
       if (f) { RUN[f.list].splice(f.i, 1); if (f.list === 'team') fixCalcAfterRemove(f.i); }
     }
     if (s.out !== 'caught') {
-      RUN.enc[l.id] = { p: p.id, s: s.out, uid: '', lv: s.lv || 0 };
+      RUN.enc[key] = { p: p.id, s: s.out, uid: '', lv: s.lv || 0 };
       saveTeam(); saveCalc();
       toast(`${p.name}: ${ENC_OUT[s.out].toLowerCase()} on ${l.name}`);
       rerenderDetail();
@@ -2885,14 +2965,9 @@ window.RPAPP = function (BOOT) {
     m.ab = s.ab || look(p, 0).abilities[0] || '';
     m.nat = s.nat || 'Hardy';
     m.nick = s.nick;
-    if (s.st.some(x => x > 0) || s.ch >= 0) {
-      const ok = ivPossible(p.id, 0, lv, m.nat, six(0), s.st, s.ch);
-      if (ok.every(a => a.length)) {
-        m.iv = ok.map(ivMid);
-        m.ivr = ok.map(a => [a[0], a[a.length - 1]]);
-        delete m.ivGuess;
-      }
-    }
+    const fit = s.st.some(x => x > 0) ? ivFit({ id: p.id, fi: m.fi, lv: lv, nat: m.nat }, s.st, six(0)) : null;
+    // A Pokémon that was trained since keeps its EVs
+    if (fit) { const ev = m.ev, eg = m.evGuess; useFit(m, fit); if (!fresh) { m.ev = ev; if (eg) m.evGuess = true; } }
     let dest = s.dest;
     if (dest === 'team' && team.length >= 6 && !(s.same && s.oldM.list === 'team')) dest = 'box';
     if (fresh) {
@@ -2906,7 +2981,7 @@ window.RPAPP = function (BOOT) {
         RUN[dest].push(m);
       }
     }
-    RUN.enc[l.id] = { p: p.id, s: 'caught', uid: m.uid, lv: lv };
+    RUN.enc[key] = { p: p.id, s: 'caught', uid: m.uid, lv: lv };
     saveTeam(); saveCalc();
     toast(`${monName(m)} ${fresh ? 'caught' : 'updated'} · ${dest === 'team' ? 'in your team' : 'in your box'}`);
     rerenderDetail();
@@ -2929,16 +3004,16 @@ window.RPAPP = function (BOOT) {
     const pid = +el.getAttribute('data-enc');
     const m = /^(\d+)-(\d+)$/.exec(el.getAttribute('data-lv') || '');
     const lvr = m ? [+m[1], +m[2]] : null;
-    if (RUN.opts.ask === false && !RUN.enc[l.id] && !el.classList.contains('dupe')) quickEncounter(l, pid, lvr);
+    if (RUN.opts.ask === false && !encKeys(l.id).length && !el.classList.contains('dupe')) quickEncounter(l, pid, lvr);
     else openEncounter(l, pid, lvr);
   }
-  function clearEncounter(lid) {
-    const s = encState(lid);
+  function clearEncounter(key) {
+    const s = encState(key), lid = encPlace(key), left = encKeys(lid).length - 1;
     if (!s) return;
     const m = s.f ? s.f.m : null;
-    openSheet(() => `<h3>Clear this encounter?</h3><div class="prose"><p>${esc(LOC[lid] ? LOC[lid].name : '')} will have no encounter again.` +
+    openSheet(() => `<h3>Clear this encounter?</h3><div class="prose"><p>${esc(mon(s.e.p).name)} no longer counts as an encounter of ${esc(LOC[lid] ? LOC[lid].name : '')}${left ? '' : ', which is open again'}.` +
       (m && s.f.list !== 'dead' ? ` What about ${esc(monName(m))}?` : '') + '</p></div>' +
-      (m && s.f.list !== 'dead' ? '<div class="sheet-btns"><button type="button" class="btn block" data-act="keep">Keep it, just clear the place</button>' +
+      (m && s.f.list !== 'dead' ? '<div class="sheet-btns"><button type="button" class="btn block" data-act="keep">Keep the Pokémon, clear the encounter</button>' +
         `<button type="button" class="btn primary block" data-act="all">Remove it from your ${s.f.list} too</button><button type="button" class="btn block" data-act="no">Cancel</button></div>`
         : '<div class="actions"><button type="button" class="btn" data-act="no">Cancel</button><button type="button" class="btn primary" data-act="keep">Clear</button></div>'),
     ev => {
@@ -2948,7 +3023,7 @@ window.RPAPP = function (BOOT) {
       const k = a.getAttribute('data-act');
       if (k === 'no') return;
       if (k === 'all' && s.f) { RUN[s.f.list].splice(s.f.i, 1); if (s.f.list === 'team') fixCalcAfterRemove(s.f.i); }
-      delete RUN.enc[lid];
+      delete RUN.enc[key];
       saveTeam(); saveCalc();
       toast('Encounter cleared');
       rerenderDetail();
@@ -3056,11 +3131,11 @@ window.RPAPP = function (BOOT) {
     const nat = CALC.NATURE[m.nat];
     const mark = k => (nat && nat[0] === k ? '<i class="up">+</i>' : nat && nat[1] === k ? '<i class="dn">−</i>' : '');
     if (m.st) {
-      const ok = ivPossible(m.id, m.fi, m.lv, m.nat, m.ev, m.st, -1);
+      const f = ivFitAuto(m, m.st, false);
       return '<div class="st-grid exact"><span class="sh">Stat</span><span class="sh">Base</span><span class="sh">In game</span><span class="sh">From IVs</span><span class="sh">IVs</span>' +
         STAT_ABBR.map((n, k) => `<span class="sn">${n}${mark(k)}</span><span class="sb">${lk.stats[k]}</span>` +
           `<input type="number" inputmode="numeric" min="1" max="999" data-st="${k}" value="${m.st[k]}"><span class="sv muted" data-stv="${k}">${calcd[k]}</span>` +
-          `<span class="sv ivr" data-ivr="${k}">${ivText(ok[k])}</span>`).join('') + '</div>' +
+          `<span class="sv ivr" data-ivr="${k}">${ivText(f ? f.ok[k] : [])}</span>`).join('') + '</div>' +
         '<div class="ed-acts2"><button type="button" class="linkbtn" data-useivs="1">Use these IVs (and go back to IVs &amp; EVs)</button></div>';
     }
     return '<div class="st-grid"><span class="sh">Stat</span><span class="sh">Base</span><span class="sh">IV</span><span class="sh">EV</span><span class="sh">Value</span>' +
@@ -3068,7 +3143,8 @@ window.RPAPP = function (BOOT) {
         `<input type="number" inputmode="numeric" min="0" max="31" data-iv="${k}" value="${m.iv[k]}">` +
         `<input type="number" inputmode="numeric" min="0" max="255" step="4" data-ev="${k}" value="${m.ev[k]}">` +
         `<span class="sv" data-stv="${k}">${calcd[k]}</span>`).join('') + '</div>' +
-      (m.ivr ? `<div class="mini-note ivr-note">IVs worked out from its stats: ${m.ivr.map((x, k) => `${STAT_ABBR[k]} <b>${x[0] === x[1] ? x[0] : x[0] + '–' + x[1]}</b>`).join(' · ')}. The middle of each range is used.</div>` : '');
+      (m.ivr ? `<div class="mini-note ivr-note">IVs worked out from its stats: ${m.ivr.map((x, k) => `${STAT_ABBR[k]} <b>${x[0] === x[1] ? x[0] : x[0] + '–' + x[1]}</b>`).join(' · ')}. The middle of each range is used${m.evGuess ? ', with EVs that give the stats you typed in' : ''}.</div>`
+        : m.ivu ? `<div class="mini-note ivr-note">Its IVs are not known, ${IV_AVG} is used for each. Its level, nature and stats are enough to work them out.</div>` : '');
   }
   function renderEdit(r) {
     const g = editTarget(r);
@@ -3108,10 +3184,10 @@ window.RPAPP = function (BOOT) {
       (g.kind === 'team' ? '<div class="ed-acts2"><button type="button" class="linkbtn" data-defmoves="1">Use its level-up moves for this level</button></div>' : '') + '</div>';
     const evSum = sum(m.ev);
     h += `<div class="card"><h2>Stats<span class="meta" data-evsum>${m.st ? '' : `EVs ${evSum} / 510`}</span></h2>` +
-      `<div class="seg ed-mode"><button type="button" data-stmode="calc" class="${m.st ? '' : 'on'}">From IVs &amp; EVs</button><button type="button" data-stmode="exact" class="${m.st ? 'on' : ''}">Type in stats</button></div>` +
+      (m.st || g.kind === 'opp' ? `<div class="seg ed-mode"><button type="button" data-stmode="calc" class="${m.st ? '' : 'on'}">From IVs &amp; EVs</button><button type="button" data-stmode="exact" class="${m.st ? 'on' : ''}">Type in stats</button></div>` : '') +
       `<div id="st-wrap">${statRows(m, lk)}</div>` +
-      `<div class="mini-note">${m.st ? 'Copy the stats from the summary screen in your game. The calculator uses these exactly.'
-        : 'Don’t know the IVs? Switch to “Type in stats” and copy them from your game’s summary screen.'}</div></div>`;
+      (m.st ? '<div class="mini-note">Copy the stats from the summary screen in your game. The calculator uses these exactly.</div>'
+        : g.kind === 'opp' || g.list === 'dead' ? '' : `<div class="ed-acts2"><button type="button" class="btn${m.ivu ? ' primary' : ''}" data-fromstats="1">${ICON.edit}<span>Work out IVs from its stats</span></button></div>`) + '</div>';
     const hr = h; h = '';
     h += '<div class="card ed-acts">';
     const faintBtn = NUZ ? `<button type="button" class="btn danger" data-faint="1">${ICON.skull}<span>Dead</span></button>` : '';
@@ -3146,8 +3222,8 @@ window.RPAPP = function (BOOT) {
     const calcd = CALC.calcStats(lk.stats, m.lv, m.iv, m.ev, m.nat, m.id);
     $$('[data-stv]', views.detail).forEach(el => { el.textContent = calcd[+el.getAttribute('data-stv')]; });
     if (m.st) {
-      const ok = ivPossible(m.id, m.fi, m.lv, m.nat, m.ev, m.st, -1);
-      $$('[data-ivr]', views.detail).forEach(el => { el.innerHTML = ivText(ok[+el.getAttribute('data-ivr')]); });
+      const f = ivFitAuto(m, m.st, false);
+      $$('[data-ivr]', views.detail).forEach(el => { el.innerHTML = ivText(f ? f.ok[+el.getAttribute('data-ivr')] : []); });
     }
     const evs = $('[data-evsum]', views.detail);
     if (evs && !m.st) { const n = sum(m.ev); evs.textContent = `EVs ${n} / 510`; evs.classList.toggle('bad', n > 510); }
@@ -3165,8 +3241,8 @@ window.RPAPP = function (BOOT) {
     else if (f === 'nat') m.nat = el.value;
     else if (f === 'ab') m.ab = el.value;
     else if (f === 'item') m.item = el.value;
-    else if (el.hasAttribute('data-iv')) { if (el.value === '') return; m.iv[+el.getAttribute('data-iv')] = clampInt(el.value, 0, 31, 31); delete m.ivGuess; }
-    else if (el.hasAttribute('data-ev')) { if (el.value === '') return; m.ev[+el.getAttribute('data-ev')] = clampInt(el.value, 0, 255, 0); }
+    else if (el.hasAttribute('data-iv')) { if (el.value === '') return; m.iv[+el.getAttribute('data-iv')] = clampInt(el.value, 0, 31, IV_AVG); delete m.ivGuess; delete m.ivu; delete m.ivr; const n = $('.ivr-note', views.detail); if (n) n.remove(); }
+    else if (el.hasAttribute('data-ev')) { if (el.value === '') return; m.ev[+el.getAttribute('data-ev')] = clampInt(el.value, 0, 255, 0); delete m.evGuess; }
     else if (el.hasAttribute('data-st')) { if (el.value === '') return; m.st[+el.getAttribute('data-st')] = clampInt(el.value, 1, 999, 1); }
     else return;
     refreshEditStats(g);
@@ -3183,7 +3259,7 @@ window.RPAPP = function (BOOT) {
     if (t.closest('[data-species]')) {
       speciesPicker('Change Pokémon', id => {
         const p = mon(id), old = m.id;
-        m.id = id; m.fi = 0; m.st = null;
+        m.id = id; m.fi = 0; m.st = null; delete m.ivr;
         if (look(p, 0).abilities.indexOf(m.ab) < 0) m.ab = look(p, 0).abilities[0] || '';
         if (!m.mv.length || g.kind !== 'team') m.mv = defaultMoves(p, 0, m.lv);
         delete m.guess; delete m.abUnknown; delete m.natUnknown;
@@ -3209,6 +3285,7 @@ window.RPAPP = function (BOOT) {
       return true;
     }
     if (t.closest('[data-defmoves]')) { m.mv = defaultMoves(mon(m.id), m.fi, m.lv); editChanged(g, true); toast('Moves set to its level-up moves'); return true; }
+    if (t.closest('[data-fromstats]')) { openStats(m, () => { editChanged(g, true); updateBar(r); }); return true; }
     const sm = t.closest('[data-stmode]');
     if (sm) {
       const exact = sm.getAttribute('data-stmode') === 'exact';
@@ -3238,9 +3315,9 @@ window.RPAPP = function (BOOT) {
       return true;
     }
     if (t.closest('[data-useivs]') && m.st) {
-      const ok = ivPossible(m.id, m.fi, m.lv, m.nat, m.ev, m.st, -1);
-      if (!ok.every(a => a.length)) { toast('These stats don’t fit: check the level, nature and EVs'); return true; }
-      m.iv = ok.map(ivMid); m.ivr = ok.map(a => [a[0], a[a.length - 1]]); m.st = null; delete m.ivGuess;
+      const f = ivFitAuto(m, m.st, false);
+      if (!f) { toast('These stats don’t fit: check the level, nature and EVs'); return true; }
+      useFit(m, f);
       editChanged(g, true);
       toast('IVs set from the stats');
       return true;
@@ -3582,6 +3659,7 @@ window.RPAPP = function (BOOT) {
     if (kind === 'mon') {
       speciesPicker('Any Pokémon', id => {
         const m = newMon(id, myMon() ? myMon().lv : 50);
+        m.iv = six(31); delete m.ivu;
         calc.opp = { label: 'Any Pokémon', link: '', sets: [], k: 0, mon: m };
         calc.oppSt = freshSt();
         rerenderCalc();
@@ -4283,7 +4361,7 @@ window.RPAPP = function (BOOT) {
       (HELD[p.id] ? `<span class="th" title="${esc('May hold ' + HELD[p.id].map(x => x[0] + ' (' + x[1] + '%)').join(', '))}">${itIcon(HELD[p.id][HELD[p.id].length - 1][0], 20)}</span>` : '');
     if (tileCtx) {
       const r = sl.length > 3 ? [sl[2], sl[3]] : (Array.isArray(lvr) ? lvr : null);
-      const e = RUN.enc[tileCtx.l.id], mine = e && e.p === p.id;
+      const mine = encKeys(tileCtx.l.id).some(k => RUN.enc[k].p === p.id);
       const dupe = !mine && tileCtx.fams[famRoot(p.id)];
       return `<button type="button" class="tile enc-t${mine ? ' mine' : ''}${dupe ? ' dupe' : ''}" data-enc="${p.id}" data-lv="${r ? r[0] + '-' + r[1] : ''}">` + body +
         (mine ? `<span class="tick">${ICON.check}</span>` : '') + (dupe ? '<span class="dp">Dupe</span>' : '') + '</button>';
@@ -4356,7 +4434,7 @@ window.RPAPP = function (BOOT) {
   }
   function renderLoc(l) {
     tileCtx = NUZ && hasWild(l) ? { l: l, fams: RUN.opts.dupes !== false ? ownedFams() : {} } : null;
-    if (tileCtx && RUN.enc[l.id]) delete tileCtx.fams[famRoot(RUN.enc[l.id].p)];
+    if (tileCtx) encKeys(l.id).forEach(k => { delete tileCtx.fams[famRoot(RUN.enc[k].p)]; });
     try { return renderLocInner(l); } finally { tileCtx = null; }
   }
   function renderLocInner(l) {
@@ -4368,7 +4446,7 @@ window.RPAPP = function (BOOT) {
       `<div class="lh-sub">${esc([LOC_KIND[l.kind].one, locLevel(l)].filter(Boolean).join(' · '))}</div></div></div>` +
       (l.mons.length ? `<div class="lh-stats">${l.mons.length} Pokémon here · ${got} caught</div>` : '') +
       (l.note ? `<div class="lh-note">${ICON.info}<span>${esc(l.note)}</span></div>` : '') + '</div>';
-    if (tileCtx) h += encCard(l);
+    if (NUZ) h += encCard(l);
     const jumps = l.areas.map((a, i) => [`area-${i}`, a.name || 'Wild Pokémon']);
     const held = locHeld(l);
     if (held.length) jumps.push(['area-held', 'Held items']);
@@ -5295,6 +5373,11 @@ window.RPAPP = function (BOOT) {
     if (r0.page === 'backup' && onBackupClick(ev)) return;
     const en = t.closest('[data-enc]');
     if (en && r0.page === 'loc') { onEncTap(en); return; }
+    if (t.closest('[data-encother]')) {
+      const l = LOC[r0.id];
+      speciesPicker(`Encounter on ${l.name}`, id => openEncounter(l, id, null));
+      return;
+    }
     const ecl = t.closest('[data-encclear]');
     if (ecl) { clearEncounter(ecl.getAttribute('data-encclear')); return; }
     if (r0.page === 'edit') {
@@ -5311,8 +5394,7 @@ window.RPAPP = function (BOOT) {
     const at = t.closest('[data-addteam]');
     if (at) {
       const id = +at.getAttribute('data-addteam');
-      const i = addToTeam(id);
-      if (i >= 0) { toast(`${mon(id).name} added to your team`); go('#/team/' + i); }
+      openAdd(id);
       return;
     }
     if (t.closest('[data-cmp]')) { const e = cur(); e.cmp = !e.cmp; rerenderDetail(); return; }

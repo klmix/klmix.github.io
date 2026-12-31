@@ -981,6 +981,10 @@ html.dark .b-nuz { background: #352543; color: #d9b2f0; } html.dark .b-team { ba
 .encs.s-alive, .encs.s-gone { color: var(--ok); }
 .encs.s-dead, .encs.s-ko, .encs.s-fled { color: #d84315; }
 .encb { position: relative; display: inline-block; width: 44px; height: 44px; }
+.encb-n { font-size: 12px; font-weight: 700; color: var(--muted); margin-left: 4px; }
+#sheet .mini-note { margin: 8px 16px 0; }
+.enc-more .linkbtn { padding: 0; font-size: inherit; }
+.enc-more { color: var(--muted); font-size: 13px; padding: 0 16px 4px; }
 .encb img { width: 44px; height: 44px; }
 .encb svg { position: absolute; right: -2px; bottom: 0; width: 18px; height: 18px; border-radius: 50%; background: var(--card); fill: var(--ok); }
 .encb.s-dead img, .encb.s-ko img, .encb.s-fled img { filter: grayscale(1); opacity: .55; }
@@ -1009,22 +1013,17 @@ button.sp-mon.mine { border-color: var(--ok); }
 .es-sec { padding: 6px 16px; }
 .es-l { font-weight: 700; font-size: 13px; margin-bottom: 6px; }
 .es-l small { font-weight: 400; color: var(--muted); margin-left: 4px; }
-.es-l.sm { margin: 10px 0 6px; }
 .es-chips { display: flex; flex-wrap: wrap; }
 .es-chips .chip { margin: 0 6px 6px 0; min-width: 40px; }
 .es-note { color: var(--muted); font-size: 12px; margin-top: 4px; }
-.es-in, .es-iv select {
+.es-in {
   width: 100%; height: 40px; border: 1px solid var(--line); border-radius: 10px; background: var(--card2); color: var(--text);
   font: inherit; font-size: 15px; padding: 0 10px; outline: 0;
 }
-.es-in:focus, .es-iv select:focus { border-color: var(--accent); }
+.es-in:focus { border-color: var(--accent); }
 #es-lv { width: 110px; }
 .es-sec .ms-moves { padding: 0; }
-.es-iv > summary { font-weight: 700; font-size: 13px; cursor: pointer; color: var(--link); list-style: none; }
-.es-iv > summary::-webkit-details-marker { display: none; }
-.es-iv > summary::before { content: "▸ "; }
-.es-iv[open] > summary::before { content: "▾ "; }
-.es-iv > summary small { font-weight: 400; color: var(--muted); }
+.es-ev { margin-top: 8px; }
 .es-stats { display: grid; grid-template-columns: repeat(3, 1fr); grid-gap: 8px; }
 .es-stats label { display: flex; flex-direction: column; font-size: 12px; font-weight: 700; color: var(--muted); }
 .es-stats input { height: 38px; border: 1px solid var(--line); border-radius: 10px; background: var(--card2); color: var(--text); font: inherit; font-size: 15px; text-align: center; outline: 0; margin-top: 2px; }
