@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#c62828">
-<meta name="description" content="Offline Pokédex, trainer teams, battle calculator and Nuzlocke tracker for Pokémon Renegade Platinum, Pokémon Platinum, Pokémon Black and White, Blaze Black and Volt White, Pokémon Emerald, and Pokémon FireRed and LeafGreen.">
+<meta name="description" content="Offline Pokédex, trainer teams, battle calculator and Nuzlocke tracker for Pokémon Renegade Platinum, Pokémon Platinum, Pokémon Black and White, Blaze Black and Volt White, Pokémon Black 2 and White 2, Pokémon Emerald, and Pokémon FireRed and LeafGreen.">
 <link rel="icon" href="img/icon-192.png">
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
 <title>RunDex</title>
@@ -35,7 +35,7 @@
 <noscript><p style="padding:20px">This app needs JavaScript.</p></noscript>
 <script src="games.js"></script>
 <script>
-  // Load the data of the game of the active run (More → Game, or Team → Runs)
+  // Load the data of the last chosen game. Later ones are loaded by RPLOAD (games.js), without loading the page again
   (function () {
     var G = window.RPGAMES, g = 'rp', m;
     try { var s = JSON.parse(localStorage.getItem('rpdex.settings') || '{}'); if (s && G[s.game]) g = s.game; } catch (e) { /* ignore */ }

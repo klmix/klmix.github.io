@@ -3,8 +3,12 @@
    Plain JavaScript, no dependencies. Data comes from data.js (window.RPDEX, Renegade Platinum),
    data_pt.js (window.PTDEX, Pokémon Platinum), data_bw.js (window.BWDEX, Black / White) and so on:
    games.js lists them and index.html loads the one for the chosen game.
-   The battle calculator engine is calc.js (window.RPCalc). */
-(function () {
+   The battle calculator engine is calc.js (window.RPCalc).
+
+   window.RPAPP(BOOT) starts the app for the game in window.RPDEX_GAME. Another game, run or version does not load the
+   page again: switchTo() loads the files of the game, stops the running app (unmount) and starts it anew, on the
+   same tab and page. BOOT: { first: true } or { carry: where the last one was, run, hash, flash, newRun }. */
+window.RPAPP = function (BOOT) {
   'use strict';
 
   // The games are listed in games.js (window.RPGAMES); index.html loads the data file of the active one
@@ -30,13 +34,13 @@
   const BASE = GI.base && GAMES[GI.base] ? GAMES[GI.base] : null;
   const BASE_NAME = BASE ? BASE.name : '';
   const BASE_SHORT = BASE ? BASE.short : '';
-  const HACK_TAG = GI.tag || GI.badge || '';
+  const HACK_TAG = GI.tag || '';
   // The two versions of a game: [['b', 'Black'], ['w', 'White']], [['f', 'FireRed'], ['l', 'LeafGreen']]
   const VERSIONS = D.versions || [];
   const VER_LABEL = {};
   VERSIONS.forEach(v => { VER_LABEL[v[0]] = v[1]; });
   const DATA_LINE = RP ? `Renegade Platinum v${D.version} data` : `${GAME_NAME} data`;
-  const APP_VERSION = '3.3';
+  const APP_VERSION = '3.4';
 
   // ---------------------------------------------------------------- helpers
   const $ = (s, r) => (r || document).querySelector(s);
@@ -50,6 +54,11 @@
   const uniq = a => a.filter((x, i) => a.indexOf(x) === i);
   const lvText = r => !r ? '' : (r[0] === r[1] ? `Lv. ${r[0]}` : `Lv. ${r[0]}–${r[1]}`);
   const sum = a => a.reduce((x, y) => x + y, 0);
+
+  // Listeners on what stays in the page (the views, document, window): unmount() takes them off again
+  const STOP = [];
+  const on = (el, t, fn, o) => { el.addEventListener(t, fn, o); STOP.push(() => el.removeEventListener(t, fn, o)); };
+  let gone = false; // this start of the app was replaced by another one
 
   const store = {
     get(k, d) {
@@ -105,6 +114,7 @@
     circle: svg('M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8z'),
     dex: svg('M4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm16-4H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-1 9h-4v4h-2v-4H9V9h4V5h2v4h4v2z'),
     map: svg('M20.5 3l-.16.03L15 5.1 9 3 3.36 4.9c-.21.07-.36.25-.36.48V20.5c0 .28.22.5.5.5l.16-.03L9 18.9l6 2.1 5.64-1.9c.21-.07.36-.25.36-.48V3.5c0-.28-.22-.5-.5-.5zM15 19l-6-2.11V5l6 2.11V19z'),
+    pin: svg('M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z'),
     gift: svg('M20 6h-2.18c.11-.31.18-.65.18-1 0-1.66-1.34-3-3-3-1.05 0-1.96.54-2.5 1.35l-.5.67-.5-.68C10.96 2.54 10.05 2 9 2 7.34 2 6 3.34 6 5c0 .35.07.69.18 1H4c-1.11 0-1.99.89-1.99 2L2 19c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V8c0-1.11-.89-2-2-2zm-5-2c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zM9 4c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm11 15H4v-2h16v2zm0-5H4V8h5.08L7 10.83 8.62 12 11 8.76l1-1.36 1 1.36L15.38 12 17 10.83 14.92 8H20v6z'),
     more: svg('M6 10c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm12 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm-6 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z'),
     trophy: svg('M19 5h-2V3H7v2H5c-1.1 0-2 .9-2 2v1c0 2.55 1.92 4.63 4.39 4.94.63 1.5 1.98 2.63 3.61 2.96V19H7v2h10v-2h-4v-3.1c1.63-.33 2.98-1.46 3.61-2.96C19.08 12.63 21 10.55 21 8V7c0-1.1-.9-2-2-2zM5 8V7h2v3.82C5.84 10.4 5 9.3 5 8zm14 0c0 1.3-.84 2.4-2 2.82V7h2v1z'),
@@ -421,8 +431,8 @@
 
   // ---------------------------------------------------------------- shell & navigation
   const views = { dex: $('#v-dex'), loc: $('#v-loc'), boss: $('#v-boss'), team: $('#v-team'), calc: $('#v-calc'), more: $('#v-more'), detail: $('#v-detail') };
-  const ROOTS = { dex: '#/dex', loc: '#/loc', boss: '#/boss', team: '#/team', calc: '#/calc', more: '#/more' };
-  const TABS = [['dex', 'Pokédex', 'dex'], ['loc', 'Places', 'map'], ['boss', 'Trainers', 'trophy'], ['team', 'Team', 'ball'], ['calc', 'Calc', 'calc'], ['more', 'More', 'more']];
+  const ROOTS = { dex: '#/dex', loc: '#/loc', map: '#/map', boss: '#/boss', team: '#/team', calc: '#/calc', more: '#/more' };
+  const TABS = [['dex', 'Pokédex', 'dex'], ['loc', 'Places', 'pin'], ['map', 'Map', 'map'], ['boss', 'Trainers', 'trophy'], ['team', 'Runs', 'ball'], ['calc', 'Calc', 'calc'], ['more', 'More', 'more']];
   const freshStacks = () => {
     const s = {};
     Object.keys(ROOTS).forEach(k => { s[k] = [{ h: ROOTS[k], y: 0 }]; });
@@ -430,7 +440,7 @@
   };
   let state = { tab: 'dex', stacks: freshStacks() };
   let shownView = null;
-  let leaving = false; // set while the page reloads (another run or game)
+  let switching = false; // the files of the next game, run or version are loading
   const rendered = {};
   // Website on a big screen: its own layout (top bar, the list on the left, the page on the right).
   // Phones and the Android app keep the app layout.
@@ -440,7 +450,7 @@
   let listClick = false; // the click being handled started in the list on the left
   let keyPane = 'l';     // where arrow keys go: 'l' moves through the list, 'r' scrolls the page
 
-  const tabOf = h => /^#\/(loc|map)/.test(h) ? 'loc' : /^#\/(boss|trainer)/.test(h) ? 'boss' : /^#\/team/.test(h) ? 'team'
+  const tabOf = h => /^#\/loc/.test(h) ? 'loc' : /^#\/map/.test(h) ? 'map' : /^#\/(boss|trainer)/.test(h) ? 'boss' : /^#\/team/.test(h) ? 'team'
     : /^#\/calc/.test(h) ? 'calc' : /^#\/more/.test(h) ? 'more' : 'dex';
   const stack = () => state.stacks[state.tab];
   const cur = () => { const s = stack(); return s[s.length - 1]; };
@@ -454,10 +464,12 @@
     if ((m = /^#\/trainer\/([^/]+)$/.exec(h)) && TR[decodeURIComponent(m[1])]) return { page: 'trainer', id: decodeURIComponent(m[1]) };
     if ((m = /^#\/team\/([0-5])$/.exec(h)) && team[+m[1]]) return { page: 'edit', target: 'team', slot: +m[1] };
     if ((m = /^#\/team\/(box|dead)\/(\d+)$/.exec(h)) && RUN[m[1]][+m[2]]) return { page: 'edit', target: m[1], slot: +m[2] };
-    if (h === '#/team/runs') return { page: 'runs' };
+    if (h === '#/team/run') return { page: hasRun() ? 'run' : '', root: hasRun() ? '' : 'team' };
+    if (h === '#/team/runs') return { root: 'team' };
     if ((m = /^#\/calc\/(me|opp)$/.exec(h)) && calcTarget(m[1])) return { page: 'edit', target: m[1] };
     if ((m = /^#\/more\/(items|tms|notes|events|backup)$/.exec(h))) return { page: m[1] };
     if ((m = /^#\/map(?:\/([\w-]+))?(?:\/([\w@,-]+))?$/.exec(h)) && OW && (!m[1] || MAP_BY_ID[m[1]])) return { page: 'map', id: m[1] || OW.id, f: m[2] || '' };
+    if (/^#\/map/.test(h)) return OW ? { page: 'map', id: OW.id, f: '' } : { page: 'nomap' };
     return { root: 'dex' };
   }
 
@@ -473,19 +485,42 @@
       return;
     }
     if (h === cur().h) { shownView.scrollTop = 0; return; }
+    // The map is a tab of its own: links to it and from it go to the other tab. from: where Back leads
+    const t = tabOf(h);
+    if (t !== state.tab && h === ROOTS[t]) { switchTab(t); return; }
+    if (t !== state.tab && (t === 'map' || state.tab === 'map')) {
+      saveScroll();
+      state.stacks[t] = [{ h: ROOTS[t], y: 0 }, { h: h, y: 0, from: state.tab }];
+      state.tab = t; state.ret = null;
+      show();
+      return;
+    }
     saveScroll();
     stack().push({ h: h, y: 0 });
     show();
   }
   function replaceTop(h) {
-    const s = stack();
+    const s = stack(), old = cur();
+    if (state.tab === 'map' && tabOf(h) === 'map') {
+      // Another map from the list: on top of the overworld, which keeps its view
+      if (s[0].h !== ROOTS.map) s[0] = { h: ROOTS.map, y: 0 };
+      state.stacks.map = OW && h === '#/map/' + OW.id ? [s[0]] : [s[0], { h: h, y: 0 }];
+      show();
+      return;
+    }
     s[s.length - 1] = { h: h, y: 0 };
+    if (old.from) s[s.length - 1].from = old.from;
     show();
   }
   function back() {
     if (closeSheet()) return true;
     const s = stack();
-    if (s.length > 1) { s.pop(); show(); return true; }
+    if (s.length > 1) {
+      const e = s.pop();
+      if (ROOTS[e.from]) state.tab = e.from;
+      show();
+      return true;
+    }
     if (state.tab !== 'dex') {
       saveScroll();
       const ret = state.tab === 'calc' && ROOTS[state.ret] ? state.ret : null;
@@ -512,6 +547,8 @@
   function show() {
     const e = cur();
     const r = parse(e.h);
+    // The page is gone (the last Pokémon of a run, for example): one step back
+    if (r.root && stack().length > 1 && e.h !== ROOTS[r.root]) { stack().pop(); show(); return; }
     if (WIDE) { showWide(e, r); return; }
     let v;
     if (r.root) {
@@ -541,7 +578,7 @@
     if (t === 'calc') {
       if (r.root) { v = lv; RENDER_ROOT.calc(); rendered.calc = true; } else renderDetail(r, e);
       v.classList.add('on', 'pane-f');
-    } else if (r.page === 'map') {
+    } else if (t === 'map') {
       v.classList.add('on', 'pane-f');
       renderDetail(r, e);
     } else {
@@ -575,7 +612,7 @@
   }
   // The list on the left is drawn again after a change on the page (caught, encounter, team)
   function refreshList() {
-    if (!WIDE || state.tab === 'calc' || rendered[state.tab]) return;
+    if (!WIDE || !RENDER_ROOT[state.tab] || state.tab === 'calc' || rendered[state.tab]) return;
     const lv = views[state.tab], y = lv.scrollTop;
     RENDER_ROOT[state.tab](); rendered[state.tab] = true;
     lv.scrollTop = y;
@@ -593,7 +630,7 @@
   }
   // Start pages on the right while no page is open
   function startPage(t) {
-    if (t === 'team') return `<div class="runs-page team-side">${boxSection()}</div>` + renderRuns();
+    if (t === 'team') return renderRun();
     if (t === 'more') return `<div class="wnarrow"><div class="card"><div class="prose">${ABOUT}</div></div>` +
       `<div class="version">${esc(DATA_LINE)} · app version ${APP_VERSION}</div></div>`;
     const tip = (k, txt) => `<span class="kt"><kbd>${k}</kbd>${txt}</span>`;
@@ -606,11 +643,11 @@
           `<a href="#/dex/${m.id}"><img class="px" src="${monImg(m)}" alt=""><span>${esc(monName(m))}</span><small>Lv. ${m.lv}</small></a>`).join('') + '</div>';
       }
     } else if (t === 'loc') {
-      h += `<div class="ph-ic">${ICON.map}</div><h2>Pick a place</h2><p>The places are listed in story order. Each one shows its wild Pokémon by method and time of day, gifts and its trainers.</p>`;
+      h += `<div class="ph-ic">${ICON.pin}</div><h2>Pick a place</h2><p>The places are listed in story order. Each one shows its wild Pokémon by method and time of day, gifts and its trainers.</p>`;
       if (NUZ) {
         const n = nextOpenPlace(), k = Object.keys(RUN.enc).length;
         h += `<p><b>${esc(RUN.name)}</b>: ${k} encounter${k === 1 ? '' : 's'} logged. Tap a Pokémon on a place page to log the encounter there.</p>` +
-          (n ? `<a class="btn primary" href="#/loc/${n.id}">${ICON.map}<span>Next open place: ${esc(n.name)}</span></a>` : '');
+          (n ? `<a class="btn primary" href="#/loc/${n.id}">${ICON.pin}<span>Next open place: ${esc(n.name)}</span></a>` : '');
       }
     } else if (t === 'boss') {
       h += `<div class="ph-ic">${ICON.trophy}</div><h2>Pick a trainer</h2><p>Boss pages show every team the boss can use. Tap a Pokémon on a trainer’s page to load it into the calculator.</p>`;
@@ -623,14 +660,14 @@
   let topKey = '';
   function updateTop() {
     const dark = document.documentElement.classList.contains('dark');
-    const key = [GAME, RUN.name, RUN.kind, dark].join('|');
+    const key = [GAME, hasRun() ? RUN.name : '', RUN.kind, dark].join('|');
     if (key === topKey) return;
     topKey = key;
     $('#brand').innerHTML = `<img src="img/icon-192.png" alt=""><span>${esc(APP_TITLE)}</span>`;
     $('#brand').setAttribute('aria-label', APP_TITLE);
     $('#ctl').innerHTML =
-      `<button type="button" class="gsel" data-games="1" title="Change the game" aria-label="Game: ${esc(GAME_NAME)}. Change">${gameBadge(GAME)}<span>${esc(gameName(GAME))}</span>${ICON.down}</button>` +
-      `<button type="button" class="runchip${NUZ ? ' nuz' : ''}" data-runs="1" title="Teams and Nuzlockes">${NUZ ? ICON.skull : ICON.ball}<span><small>${RUN_KIND[RUN.kind]}</small>${esc(RUN.name)}</span></button>` +
+      `<button type="button" class="gsel" data-games="1" title="Change the game" aria-label="Game: ${esc(GAME_NAME)}. Change">${gameIcon(GAME)}<span>${esc(gameName(GAME))}</span>${ICON.down}</button>` +
+      (hasRun() ? `<button type="button" class="runchip${NUZ ? ' nuz' : ''}" data-runs="1" title="The run you play">${NUZ ? ICON.skull : ICON.ball}<span><small>${RUN_KIND[RUN.kind]}</small>${esc(RUN.name)}</span></button>` : '') +
       `<button type="button" class="icon-btn" data-theme="1" title="${dark ? 'Light theme' : 'Dark theme'}" aria-label="${dark ? 'Light theme' : 'Dark theme'}">${dark ? ICON.sun : ICON.moon}</button>`;
     fitTop();
   }
@@ -655,13 +692,13 @@
     $('#back').hidden = stack().length <= 1;
     if (WIDE) {
       updateTop();
-      document.body.classList.toggle('full', state.tab === 'calc' || r.page === 'map');
-      if (state.tab !== 'calc') {
+      document.body.classList.toggle('full', state.tab === 'calc' || state.tab === 'map');
+      if (RENDER_ROOT[state.tab] && state.tab !== 'calc') {
         const lt = barInfo({ root: state.tab });
         $('#lhead').innerHTML = barText(state.tab === 'dex' ? 'Pokédex' : lt[0], lt[1]);
       }
       if (r.root && START_BAR[r.root]) { $('#title').innerHTML = barText(START_BAR[r.root][0], START_BAR[r.root][1]); $('#bar-actions').innerHTML = ''; return; }
-      if (r.root === 'team') { $('#title').innerHTML = barText('Box & runs', `${RUN.box.length} in the box · ${runs.length} run${runs.length === 1 ? '' : 's'}`); $('#bar-actions').innerHTML = ''; return; }
+      if (r.root === 'team') { $('#title').innerHTML = barText(hasRun() ? RUN.name : 'Runs', GAME_NAME); $('#bar-actions').innerHTML = ''; return; }
       else if (r.root === 'more') { $('#title').innerHTML = barText('About', GAME_NAME); $('#bar-actions').innerHTML = ''; return; }
     }
     const b = barInfo(r);
@@ -674,8 +711,8 @@
     if (r.root === 'dex') sub = (WIDE ? `${MON.length} Pokémon` : gameName(GAME)) + ` · ${caught.size} caught` + ver;
     else if (r.root === 'loc') { t = 'Places'; sub = NUZ ? `${RUN.name} · ${Object.keys(RUN.enc).length} encounters` : GAME_NAME + ' · in story order'; }
     else if (r.root === 'boss') { t = 'Trainers'; sub = trF.seg === 'all' ? `${TRAINERS.length} battles · ${GAME_NAME}` : `${BOSSES.length} boss battles` + ver; }
-    else if (r.root === 'team') { t = NUZ ? 'Nuzlocke' : 'Your team'; sub = `${RUN.name} · ${team.length} of 6`; }
-    else if (r.page === 'runs') { t = 'Runs'; sub = `${runs.length} run${runs.length === 1 ? '' : 's'} · ${GAMES.order.length} games`; }
+    else if (r.root === 'team') { t = 'Runs'; sub = runs.length ? `${runs.length} run${runs.length === 1 ? '' : 's'}, last played first` : 'Your playthroughs and their teams'; }
+    else if (r.page === 'run') { t = RUN.name; sub = GAME_NAME; }
     else if (r.page === 'backup') { t = 'Backup'; sub = 'Move your runs to another device'; }
     else if (r.root === 'calc') { t = 'Battle calculator'; sub = GAME_NAME + ` · Gen ${D.gen || 4} damage rules`; }
     else if (r.root === 'more') { t = 'More'; sub = GAME_NAME; }
@@ -693,15 +730,103 @@
     }
     else if (r.page === 'map') {
       const m = MAP_BY_ID[r.id], n = mapMarks(m).length;
-      t = m === OW ? 'Item map' : m.name; sub = (m === OW ? REGION + ' · ' : '') + `${n} item${n === 1 ? '' : 's'} · ${GAME_NAME}`;
+      t = m === OW ? REGION : m.name; sub = `${n} item${n === 1 ? '' : 's'} · ${GAME_NAME}`;
     }
+    else if (r.page === 'nomap') { t = 'Map'; sub = GAME_NAME; }
     else if (r.page === 'items') t = 'Item locations';
     else if (r.page === 'tms') t = 'TMs & HMs';
     else if (r.page === 'notes') t = 'Game notes';
     else if (r.page === 'events') { t = 'Gifts & events'; sub = 'Gifts, legendaries, trades'; }
-    // On the phone every tab has the game button at the top right
-    if (r.root && !WIDE) actions = `<button type="button" class="gbtn" data-games="1" aria-label="Game: ${esc(GAME_NAME)}. Change">${gameBadge(GAME)}${ICON.down}</button>`;
+    // On the phone every page has the game button at the top right
+    if (!WIDE) actions += `<button type="button" class="gbtn" data-games="1" aria-label="Game: ${esc(GAME_NAME)}. Change">${gameIcon(GAME)}${stack().length > 1 ? '' : ICON.down}</button>`;
     return [t, sub, actions];
+  }
+
+  // ---------------------------------------------------------------- another game, run or version, without loading the page again
+  // Where the app is now, for the start of the next one
+  function carryState() {
+    const names = {};
+    saveScroll();
+    Object.keys(ROOTS).forEach(k => state.stacks[k].forEach(e => {
+      const r = parse(e.h);
+      if (['loc', 'boss', 'trainer'].indexOf(r.page) >= 0) names[e.h] = barInfo(r)[0];
+    }));
+    return { game: GAME, run: hasRun() ? RUN.id : '', state: state, names: names, dexQ: dexQ, mapQ: MV.q, mapv: MAPD ? MAPD.v : '', night: sysNight };
+  }
+  // The same places in the app for this game: a Pokémon by its number, the map of the same region, a town or trainer
+  // of the same name. What this game does not have is left out, so its tab shows the list.
+  function carriedNav(c, hash) {
+    const near = GAMES[c.game].region === GI.region, st = freshStacks();
+    const keep = e => {
+      const r = parse(e.h), o = { h: e.h, y: e.y };
+      if (e.from) o.from = e.from;
+      if (r.root) return null;
+      if (r.page === 'run') return o;
+      if (r.page === 'edit') return c.game === GAME && c.run && c.run === RUN.id ? o : null;
+      if (r.page === 'map') {
+        if (!near) return null;
+        if (c.mapv === MAPD.v) { o.mv = e.mv; if (/\/\d+$/.test(o.h)) o.h = o.h.replace(/\/\d+$/, ''); }
+        return o;
+      }
+      if (c.names[e.h] != null && !(near && barInfo(r)[0] === c.names[e.h])) return null;
+      if (c.game === GAME) return Object.assign({}, e);
+      if (e.mtab) o.mtab = e.mtab;
+      return o;
+    };
+    Object.keys(ROOTS).forEach(k => {
+      const old = c.state.stacks[k] || [];
+      if (old[0] && old[0].h === ROOTS[k]) {
+        if (c.game === GAME) st[k][0].y = old[0].y;
+        if (k === 'map' && near && MAPD && c.mapv === MAPD.v) st.map[0].mv = old[0].mv;
+      }
+      for (let i = old[0] && old[0].h === ROOTS[k] ? 1 : 0; i < old.length; i++) {
+        const e = keep(old[i]);
+        if (!e) break;
+        st[k].push(e);
+      }
+    });
+    state = { tab: ROOTS[c.state.tab] ? c.state.tab : 'dex', stacks: st, ret: c.state.ret };
+    if (hash) {
+      state.tab = tabOf(hash);
+      state.stacks[state.tab] = hash === ROOTS[state.tab] ? [{ h: hash, y: 0 }] : [{ h: ROOTS[state.tab], y: 0 }, { h: hash, y: 0 }];
+    }
+  }
+  function switchTo(g, o) {
+    if (switching || !GAMES[g]) return;
+    switching = true;
+    closeSheet();
+    const slow = setTimeout(() => document.body.classList.add('busy'), 150);
+    const end = () => { clearTimeout(slow); document.body.classList.remove('busy'); };
+    window.RPLOAD(g, () => {
+      end();
+      const all = store.get('settings', {}) || {};
+      all.game = g;
+      store.set('settings', all);
+      const boot = Object.assign({ carry: carryState() }, o || {});
+      unmount();
+      if (g !== GAME) window[GI.global] = null; // its memory; the files run again when it comes back
+      window.RPDEX_GAME = g;
+      window.RPAPP(boot);
+    }, () => {
+      end();
+      switching = false;
+      toast(`${GAMES[g].name} could not be loaded. Are you offline?`);
+    });
+  }
+  // Take this start of the app off the page
+  function unmount() {
+    gone = true;
+    STOP.splice(0).forEach(f => f());
+    if (MV.cv) mapUnmount();
+    clearTimeout(toastTimer);
+    $('#toast').hidden = true; $('#toast').classList.remove('on');
+    sheet.onclick = null; sheet.oninput = null;
+    sheet.hidden = scrim.hidden = true;
+    sheet.classList.remove('on'); scrim.classList.remove('on');
+    sheet.innerHTML = '';
+    Object.keys(views).forEach(k => { views[k].innerHTML = ''; views[k].className = 'view'; });
+    const f = $('#save-file');
+    if (f) f.remove();
   }
 
   // ---------------------------------------------------------------- bottom sheet & toast
@@ -722,7 +847,7 @@
     if (!sheetOpen) return false;
     sheetOpen = false;
     sheet.classList.remove('on'); scrim.classList.remove('on');
-    setTimeout(() => { if (!sheetOpen) { sheet.hidden = true; scrim.hidden = true; sheet.innerHTML = ''; } }, 220);
+    setTimeout(() => { if (!sheetOpen && !gone) { sheet.hidden = true; scrim.hidden = true; sheet.innerHTML = ''; } }, 220);
     return true;
   }
   let toastTimer = 0;
@@ -732,7 +857,7 @@
     void t.offsetHeight;
     t.classList.add('on');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { t.classList.remove('on'); setTimeout(() => { t.hidden = true; }, 250); }, 1800);
+    toastTimer = setTimeout(() => { t.classList.remove('on'); toastTimer = setTimeout(() => { t.hidden = true; }, 250); }, 2200);
   }
 
   // ---------------------------------------------------------------- Pokédex list
@@ -927,7 +1052,6 @@
     const v = views.loc;
     const kinds = [['all', 'All']].concat(Object.keys(LOC_KIND).map(k => [k, LOC_KIND[k].label]));
     v.innerHTML = `<div class="search-wrap">${searchBox('loc-q', 'Search a place or a Pokémon', locF.q)}</div>` +
-      (OW ? `<a class="map-entry" href="#/map">${ICON.map}<span><b>Item map</b><small>Every item ball${PT ? '' : ', gift'} and hidden item, on the map of ${REGION}</small></span>${ICON.chev}</a>` : '') +
       `<div class="chips" id="loc-kinds">${NUZ ? `<button type="button" class="chip nz${locF.open ? ' on' : ''}" data-open="1">${ICON.skull}No encounter yet</button>` : ''}` +
       `${kinds.map(k => `<button type="button" class="chip${locF.kind === k[0] ? ' on' : ''}" data-kind="${k[0]}">${esc(k[1])}</button>`).join('')}</div>` +
       '<div class="count" id="loc-count"></div><div class="list" id="loc-list"></div>' +
@@ -1170,15 +1294,13 @@
         : '<div class="help">Barry’s team depends on your starter. Dawn’s or Lucas’s team depends on your starter and on who you play as.</div>') +
       (setupOpen ? '<div class="setup-done"><button type="button" class="btn small" data-setup="close">Done</button></div>' : '') + '</div>';
   }
-  // The version decides which wild Pokémon, events and battles are shown, so the page loads again
+  // The version decides which wild Pokémon, events and battles are shown, so the app starts again with it
   function setSide(v) {
     v = VER_LABEL[v] ? v : '';
     if (v === settings.side) { if (setupOpen) { setupOpen = false; if ($('#boss-setup')) $('#boss-setup').innerHTML = setupCard(); } return; }
     settings.side = v;
     saveSettings();
-    store.set('flash', v ? `Showing ${VER_LABEL[v]}: what only the other version has is hidden` : 'Showing both versions');
-    leaving = true;
-    try { location.reload(); } catch (e) { /* ignore */ }
+    switchTo(GAME, { run: RUN, flash: v ? `Showing ${VER_LABEL[v]}: what only the other version has is hidden` : 'Showing both versions' });
   }
   function pickGame(ev) {
     const s = ev.target.closest('[data-starter]'), w = ev.target.closest('[data-hero]'), v = ev.target.closest('[data-side]');
@@ -1506,7 +1628,7 @@
         `<div class="bh-mid"><div class="bh-name">${esc(pairName(ts))}</div><div class="bh-full">${esc(trLv(t))} · ${all.length} Pokémon</div>` +
         `<div class="bh-tags">${t.r ? `<span class="tag tag-ver">${esc(t.r)}</span>` : ''}${battleKind(t) ? `<span class="tag tag-dbl">${esc(battleKind(t))}</span>` : ''}${t.v ? verTag(t.v) : ''}</div></div></div>`;
     }
-    h += `<div class="bh-where">${ICON.map}<span>${l ? `<a href="#/loc/${l.id}">${esc(l.name)}</a>` : esc(t.loc)}${t.a ? ' · ' + esc(t.a) : ''}</span></div>`;
+    h += `<div class="bh-where">${ICON.pin}<span>${l ? `<a href="#/loc/${l.id}">${esc(l.name)}</a>` : esc(t.loc)}${t.a ? ' · ' + esc(t.a) : ''}</span></div>`;
     const notes = [];
     if (t.note) notes.push(esc(t.note));
     if (t.bag && t.bag.length) notes.push(bagText(t.bag));
@@ -1663,7 +1785,7 @@
       : '<div class="bh-top">' + `<img class="tr px" src="${bossImg(b)}" alt="">` +
       `<div class="bh-mid"><div class="bh-name">${esc(bossName(b))}</div><div class="bh-full">${esc(bossFull(b))}</div>` +
       `<div class="bh-tags">${bossTag(b)}${BOSS_MATE[b.id] ? '<span class="tag tag-dbl">Double battle</span>' : bossKind(b) ? `<span class="tag tag-dbl">${esc(bossKind(b))}</span>` : ''}${b.sec === 'post' ? '<span class="tag tag-post">Postgame</span>' : ''}</div></div></div>`) +
-      `<div class="bh-where">${ICON.map}<span>${where}</span></div>` +
+      `<div class="bh-where">${ICON.pin}<span>${where}</span></div>` +
       (b.note.length ? `<ul class="bh-notes">${b.note.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : '') + '</div>';
     if (sel.hasS || sel.hasW || sel.hasV) {
       const need = sel.needS || sel.needW || sel.needV;
@@ -1858,11 +1980,11 @@
   }
   // ---------------------------------------------------------------- runs: teams and Nuzlockes of every game, one active at a time
   const ENC_OUT = { caught: 'Caught', ko: 'Knocked out', fled: 'Ran away' };
-  const RUN_KIND = { team: 'Team', nuz: 'Nuzlocke' };
+  const RUN_KIND = { team: 'Run', nuz: 'Nuzlocke' };
   const newUid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   function newRun(g, kind, name, mons) {
     const now = Date.now();
-    return { id: newUid(), name: name || (kind === 'nuz' ? 'Nuzlocke' : 'My team'), game: g, kind: kind === 'nuz' ? 'nuz' : 'team',
+    return { id: newUid(), name: name || (kind === 'nuz' ? 'Nuzlocke' : 'My run'), game: g, kind: kind === 'nuz' ? 'nuz' : 'team',
       created: now, used: now, team: mons || [], box: [], dead: [], enc: {}, opts: { ask: true, dupes: true } };
   }
   // A run of any game, checked only for its shape (the Pokémon of the active run are checked against this game's data)
@@ -1870,7 +1992,7 @@
     if (!r || typeof r !== 'object' || typeof r.id !== 'string' || !r.id || !GAMES[r.game]) return null;
     const arr = a => (Array.isArray(a) ? a.filter(m => m && typeof m === 'object' && typeof m.id === 'number') : []);
     return {
-      id: r.id.slice(0, 40), name: String(r.name || 'My team').slice(0, 40), game: r.game, kind: r.kind === 'nuz' ? 'nuz' : 'team',
+      id: r.id.slice(0, 40), name: String(r.name || 'My run').slice(0, 40), game: r.game, kind: r.kind === 'nuz' ? 'nuz' : 'team',
       created: +r.created || Date.now(), used: +r.used || +r.created || Date.now(),
       team: arr(r.team).slice(0, 6), box: arr(r.box).slice(0, 1000), dead: arr(r.dead).slice(0, 1000),
       enc: r.enc && typeof r.enc === 'object' && !Array.isArray(r.enc) ? r.enc : {},
@@ -1879,18 +2001,29 @@
       pend: typeof r.pend === 'string' ? r.pend.slice(0, 20) : ''
     };
   }
-  const runs = (() => { const a = store.get('runs', null); return Array.isArray(a) ? a : []; })().map(looseRun).filter(Boolean);
+  // A run starts with its first Pokémon: one without Pokémon and encounters is never kept or shown
+  const emptyRun = r => !r.team.length && !r.box.length && !r.dead.length && !Object.keys(r.enc).length && !r.pend;
+  const runs = (() => { const a = store.get('runs', null); return Array.isArray(a) ? a : []; })().map(looseRun).filter(r => r && !emptyRun(r));
   if (!store.get('runsV', 0)) {
     // First start with runs: the team of each game (app version 2.0) becomes a run
     GAMES.order.forEach(g => {
       const t = store.get(gkOf(g, 'team'), null);
-      if (Array.isArray(t) && t.length && !runs.some(r => r.game === g)) runs.push(looseRun(newRun(g, 'team', 'My team', t)));
+      if (Array.isArray(t) && t.length && !runs.some(r => r.game === g)) runs.push(looseRun(newRun(g, 'team', 'My run', t)));
     });
     store.set('runsV', 1);
   }
   const byUsed = (a, b) => b.used - a.used;
-  let RUN = runs.filter(r => r.id === store.get('activeRun', '') && r.game === GAME)[0] || runs.filter(r => r.game === GAME).sort(byUsed)[0];
-  if (!RUN) { RUN = newRun(GAME, 'team', 'My team'); runs.push(RUN); }
+  // The run being played: the one asked for, the last active one, else the last one of this game. Without any, an empty
+  // one that saveRuns() keeps as soon as it has a Pokémon.
+  const askRun = BOOT.run ? BOOT.run.id : store.get('activeRun', '');
+  const runName = (g, kind, name) => {
+    const base = name || (kind === 'nuz' ? 'Nuzlocke' : 'My run'), has = runs.filter(r => r.game === g).map(r => r.name);
+    let n = 1;
+    while (has.indexOf(n > 1 ? `${base} ${n}` : base) >= 0) n++;
+    return n > 1 ? `${base} ${n}` : base;
+  };
+  const RUN = runs.filter(r => r.id === askRun && r.game === GAME)[0] || (BOOT.run && BOOT.run.game === GAME && looseRun(BOOT.run)) ||
+    runs.filter(r => r.game === GAME).sort(byUsed)[0] || newRun(GAME, 'team', runName(GAME, 'team'));
   {
     const cl = a => a.map(cleanMon).filter(Boolean);
     RUN.team = cl(RUN.team).slice(0, 6); RUN.box = cl(RUN.box); RUN.dead = cl(RUN.dead);
@@ -1908,10 +2041,17 @@
   }
   const NUZ = RUN.kind === 'nuz';
   const team = RUN.team;
-  const saveRuns = () => store.set('runs', runs);
-  store.set('activeRun', RUN.id);
+  const hasRun = () => runs.indexOf(RUN) >= 0;
+  const saveRuns = () => {
+    if (switching) return; // the next start of the app has them already
+    const i = runs.indexOf(RUN), none = emptyRun(RUN);
+    if (none && i >= 0) runs.splice(i, 1);
+    if (!none && i < 0) runs.push(RUN);
+    store.set('runs', runs);
+    store.set('activeRun', none ? null : RUN.id);
+  };
   saveRuns();
-  const saveTeam = () => { RUN.used = Date.now(); saveRuns(); rendered.team = false; rendered.loc = false; };
+  const saveTeam = () => { RUN.used = Date.now(); saveRuns(); rendered.team = false; rendered.loc = false; topKey = ''; };
   function findMon(uid) {
     if (!uid) return null;
     let f = null;
@@ -1940,23 +2080,56 @@
     return team.length - 1;
   }
 
-  function teamCard(m, i) {
-    const p = mon(m.id), lk = look(p, m.fi);
-    const st = monStats(m);
-    return `<div class="card tm-card"><div class="tm-top"><a class="tm-img" href="#/dex/${p.id}"><img class="px" src="${monImg(m)}" alt=""></a>` +
-      `<div class="tm-mid"><a class="tm-name" href="#/dex/${p.id}">${esc(monName(m))}${m.nick ? ` <small>${esc(formName(m))}</small>` : ''}</a>` +
-      `<div class="types">${lk.types.map(t => typePill(t, true)).join('')}</div>` +
-      `<div class="tm-sub">${subLinks(m.ab, m.item, m.nat)}</div>` +
-      (NUZ && metText(m) ? `<div class="tm-sub tm-met">${esc(metText(m))}</div>` : '') + '</div>' +
-      `<div class="ms-lv"><small>Lv.</small>${m.lv}</div></div>` +
-      (m.mv.length ? `<div class="ms-moves">${m.mv.map(mi => moveChip(mi, { two: true })).join('')}</div>` : '<div class="ms-none">No moves set. Tap Edit to add them.</div>') +
+  // A Pokémon of the run in a list: a tap opens its sheet (monSheet)
+  function monCard(m, list, i) {
+    const lk = look(mon(m.id), m.fi);
+    const sub = list === 'dead' ? [m.cause, metText(m)].filter(Boolean).join(' · ') || 'Fainted' : [m.ab, m.item].filter(Boolean).join(' · ');
+    return `<button type="button" class="mc${list === 'dead' ? ' dead' : ''}" data-mon="${list}:${i}"><img class="px" loading="lazy" src="${monImg(m)}" alt="">` +
+      `<span class="mc-mid"><span class="mc-n">${esc(monName(m))}<small>Lv. ${m.lv}</small></span>` +
+      `<span class="mc-s">${esc(sub)}</span>` +
+      (list === 'team' ? `<span class="mc-m">${m.mv.length ? m.mv.map(mi => `<i style="--tc:${TC[MOVES[mi][1]] || '#888'}">${esc(MOVES[mi][0])}</i>`).join('') : '<em>No moves yet</em>'}</span>` : '') + '</span>' +
+      `<span class="types">${lk.types.map(t => typePill(t, true)).join('')}</span></button>`;
+  }
+  // Everything about one Pokémon of the run, and everything to do with it
+  function monSheet(list, i) {
+    const m = RUN[list][i];
+    if (!m) return;
+    const p = mon(m.id), lk = look(p, m.fi), st = monStats(m);
+    const b = (k, ic, label, cls) => `<button type="button" class="btn${cls ? ' ' + cls : ''}" data-do="${k}">${ICON[ic]}<span>${label}</span></button>`;
+    const met = metText(m);
+    openSheet(() => `<div class="ms-head"><img class="px" src="${monImg(m)}" alt=""><div><div class="ms-n">${esc(monName(m))}${m.nick ? ` <small>${esc(formName(m))}</small>` : ''}</div>` +
+      `<div class="types">${lk.types.map(t => typePill(t, true)).join('')}</div><div class="tm-sub">${subLinks(m.ab, m.item, m.nat)}</div>` +
+      (met || m.cause ? `<div class="tm-sub">${esc([met, list === 'dead' ? m.cause : ''].filter(Boolean).join(' · '))}</div>` : '') + `</div><div class="ms-lv"><small>Lv.</small>${m.lv}</div></div>` +
       `<div class="tm-stats">${st.map((x, k) => `<span><small>${STAT_ABBR[k]}</small>${x}</span>`).join('')}</div>` +
-      `<div class="tm-btns${NUZ && evoOptions(m).length ? ' six' : ''}"><a class="tbtn" href="#/dex/${p.id}">${ICON.dex}<span>Dex</span></a>` +
-      `<button type="button" class="tbtn" data-calcme="${i}">${ICON.calc}<span>Calc</span></button>` +
-      `<button type="button" class="tbtn" data-tobox="${i}" title="Move to the box">${ICON.down}<span>Box</span></button>` +
-      (evoOptions(m).length ? `<button type="button" class="tbtn evo" data-evolve="team:${i}" title="Evolve">${ICON.evolve}<span>Evolve</span></button>` : '') +
-      (NUZ ? `<button type="button" class="tbtn dead" data-dead="team:${i}" title="Mark as dead">${ICON.skull}<span>Dead</span></button>` : '') +
-      `<a class="tbtn" href="#/team/${i}">${ICON.edit}<span>Edit</span></a></div></div>`;
+      (m.mv.length ? `<div class="ms-moves">${m.mv.map(mi => moveChip(mi, { two: true })).join('')}</div>` : '') +
+      '<div class="ms-acts">' +
+      (list !== 'dead' && evoOptions(m).length ? b('evolve', 'evolve', 'Evolve', 'primary') : '') +
+      b('edit', 'edit', 'Edit') + b('dex', 'dex', 'Pokédex') +
+      (list === 'dead' ? '' : b('calc', 'calc', 'Calculator')) +
+      (list === 'team' ? b('box', 'down', 'To the box') : list === 'box' ? b('team', team.length >= 6 ? 'swap' : 'up', team.length >= 6 ? 'Swap into team' : 'To the team') : b('box', 'up', 'Revive')) +
+      (NUZ && list !== 'dead' ? b('dead', 'skull', 'Dead', 'danger') : '') + '</div>',
+    ev => {
+      if (itemClick(ev)) return;
+      const ab = ev.target.closest('[data-ability]'), mv = ev.target.closest('[data-move]'), d = ev.target.closest('[data-do]');
+      if (ab) { abilitySheet(ab.getAttribute('data-ability')); return; }
+      if (mv) { moveSheet(+mv.getAttribute('data-move')); return; }
+      if (!d) return;
+      const k = d.getAttribute('data-do');
+      closeSheet();
+      if (k === 'evolve') evolveSheet(list, i, runChanged);
+      else if (k === 'edit') go(list === 'team' ? '#/team/' + i : `#/team/${list}/${i}`);
+      else if (k === 'dex') go('#/dex/' + p.id);
+      else if (k === 'calc') useInCalc(i, list);
+      else if (k === 'team') boxToTeam(i, runChanged);
+      else if (k === 'dead') deadSheet(list, i, runChanged);
+      else if (k === 'box' && moveMon(list, i, 'box')) { toast(`${monName(m)} ${list === 'dead' ? 'is back, in the box' : 'went to the box'}`); runChanged(); }
+    });
+  }
+  // The run page after a change; without a Pokémon left the run is gone and the list shows
+  function runChanged() {
+    if (hasRun() || WIDE) { rerenderDetail(); return; }
+    state.stacks.team = [{ h: ROOTS.team, y: 0 }];
+    show();
   }
   // Team and box: swap, move, mark as dead
   function swapTeamBox(j, i) {
@@ -2064,12 +2237,6 @@
       if (done) done();
     });
   }
-  function rerenderTeam() {
-    const v = views.team, y = v.scrollTop;
-    renderTeamRoot(); rendered.team = true;
-    v.scrollTop = y;
-    if (WIDE && state.tab === 'team') { markSel(v); if (parse(cur().h).root === 'team') rerenderDetail(); }
-  }
   // Damage multiplier of an attacking type against a Pokémon, with its ability
   function defMult(types, ab, a) {
     let m = 1;
@@ -2150,7 +2317,7 @@
     // Platinum and Renegade Platinum write the same file: take the game that is played here
     const last = of('pt').concat(of('rp')).sort(byUsed)[0];
     const st = { game: r.game !== 'pt' ? r.game : GAME === 'pt' || GAME === 'rp' ? GAME : last ? last.game : 'rp', run: '' };
-    const first = () => { const l = of(st.game); st.run = st.game === GAME ? RUN.id : l.length ? l[0].id : 'new'; };
+    const first = () => { const l = of(st.game); st.run = st.game === GAME && hasRun() ? RUN.id : l.length ? l[0].id : 'new'; };
     first();
     const who = r.trainer ? ` · Trainer ${r.trainer}` : '';
     const name = m => { const n = window.SAVEIDS.sp[m.id] || '#' + m.id; return n + (m.nick && m.nick.toLowerCase() !== n.toLowerCase() ? ` “${m.nick}”` : ''); };
@@ -2177,12 +2344,12 @@
       closeSheet();
       if (a.getAttribute('data-act') !== 'yes') return;
       let run = runs.filter(x => x.id === st.run)[0];
-      if (!run) { run = newRun(st.game, 'team', r.trainer ? `${r.trainer}’s team` : 'My team'); runs.push(run); }
+      if (!run) run = newRun(st.game, 'team', runName(st.game, 'team', r.trainer ? `${r.trainer}’s run` : ''));
       // The save says which version it is
       if (r.ver) { const o = store.get('settings', {}) || {}; o[st.game + 'Side'] = r.ver; store.set('settings', o); }
-      // The page of the run's game opens and takes the team from here (applySave)
+      // The app starts with the run and its game and takes the team from here (applySave)
       store.set('saveTeam', { run: run.id, ver: r.ver, mons: r.mons });
-      activateRun(run, 'Team added', '#/team');
+      activateRun(run, 'Team added', '#/team/run');
     });
   }
   const SAVE_VER = { f: 'Pokémon FireRed', l: 'Pokémon LeafGreen', b: 'Pokémon Black', w: 'Pokémon White' };
@@ -2232,86 +2399,62 @@
     now.forEach(m => RUN.team.push(m));
     if (calc.me >= 0) calc.me = 0;
     saveTeam(); saveCalc();
-    store.set('flash', 'Team loaded: ' + [[fresh, 'new'], [upd, 'updated'], [dead, 'stayed in the graveyard']].filter(x => x[0]).map(x => x.join(' ')).join(', '));
+    BOOT.flash = 'Team loaded: ' + [[fresh, 'new'], [upd, 'updated'], [dead, 'stayed in the graveyard']].filter(x => x[0]).map(x => x.join(' ')).join(', ');
   }
+  // The Runs tab: every run of every game with its current team, the last played one first
   function renderTeamRoot() {
-    const v = views.team;
-    let h = runHead();
-    if (!team.length) {
-      h += NUZ
-        ? `<div class="empty-state">${ICON.skull}<p class="es-t">No Pokémon in your team</p>` +
-          '<p>Open a place on the Places tab and tap the first Pokémon you meet there. It goes straight into your team.</p>' +
-          `<button type="button" class="btn primary" data-tabgo="loc">${ICON.map}<span>Go to Places</span></button>` +
-          `<p class="muted small">A gift or your starter? <button type="button" class="linkbtn" data-addmon="1">Add a Pokémon</button>${SAVE_BTN ? ' or <button type="button" class="linkbtn" data-savefile="1">load your save file</button>' : ''}</p></div>`
-        : `<div class="empty-state">${ICON.ball}<p class="es-t">Track your team</p>` +
-          '<p>Add the Pokémon you use. You can open their Pokédex pages from here, see the team’s weaknesses and use them in the battle calculator.</p>' +
-          `<button type="button" class="btn primary" data-addmon="1">${ICON.add}<span>Add a Pokémon</span></button>` +
-          SAVE_BTN +
-          '<p class="muted small">Tip: “Add to team” is also on every Pokémon’s page. For a Nuzlocke, start a new run from Runs above.</p></div>';
-    } else {
-      h += `<div class="group-h">Team <small>${team.length} of 6</small></div>`;
-      team.forEach((m, i) => { h += teamCard(m, i); });
-      h += `<div class="pad-btn"><button type="button" class="btn block" data-addmon="1">${ICON.add}<span>${team.length >= 6 ? 'Add a Pokémon to the box' : 'Add a Pokémon'}</span></button></div>` + (SAVE_BTN ? `<div class="pad-btn">${SAVE_BTN}</div>` : '');
-    }
-    if (!WIDE) h += boxSection();
-    if (team.length) h += teamDefense();
-    v.innerHTML = h;
+    const list = runs.slice().sort(byUsed);
+    const btns = `<div class="run-btns"><button type="button" class="btn primary" data-newrun="1">${ICON.add}<span>New run</span></button>` +
+      (SAVE_BTN ? `<button type="button" class="btn" data-savefile="1">${ICON.upload}<span>Load a save file</span></button>` : '') + '</div>';
+    views.team.innerHTML = list.length ? btns + list.map(runCard).join('')
+      : `<div class="empty-state">${ICON.ball}<p class="es-t">No runs yet</p><p>A run is one playthrough of a game with the team you use in it. Start one with your first Pokémon${SAVE_BTN ? ', or load your save file to take over your team' : ''}.</p>${btns}</div>`;
   }
-  // Box and graveyard of the active run (big screen: on the right, next to the team)
-  function boxSection() {
-    let h = '';
-    if (RUN.box.length || team.length) {
-      h += `<div class="group-h">Box <small>${RUN.box.length}</small></div>` + (RUN.box.length
-        ? `<div class="card list">${RUN.box.map((m, i) => boxRow(m, 'box', i)).join('')}</div>`
-        : `<div class="card"><div class="prose"><p class="muted">${NUZ ? 'Pokémon you catch while the team is full go here.' : 'Pokémon you don’t use right now.'} “Box” on a team member moves it here; “Team” moves it back.</p></div></div>`);
+  // One run: its current team, box, graveyard and what the team is good and bad against
+  function renderRun() {
+    if (!hasRun()) {
+      return `<div class="run-page"><div class="empty-state"><span class="es-cover">${gameCover(GAME)}</span><p class="es-t">No run in ${esc(gameName(GAME))} yet</p>` +
+        '<p>A run starts with its first Pokémon. “Add to team” on a Pokémon’s page starts one too.</p>' +
+        `<div class="run-btns"><button type="button" class="btn primary" data-newrun="1">${ICON.add}<span>New run</span></button>` +
+        (SAVE_BTN ? `<button type="button" class="btn" data-savefile="1">${ICON.upload}<span>Load a save file</span></button>` : '') + '</div></div></div>';
     }
-    if (RUN.dead.length) h += `<div class="group-h">Graveyard <small>${RUN.dead.length}</small></div><div class="card list">${RUN.dead.map((m, i) => boxRow(m, 'dead', i)).join('')}</div>`;
-    return h;
+    let h = `<div class="run-page"><div class="card run-hero"><span class="rh-cover">${gameCover(GAME)}</span><div class="rh-mid"><div class="rh-name">${esc(RUN.name)}</div>` +
+      `<div class="rh-sub">${esc(GAME_NAME)}${settings.side ? ' · ' + esc(VER_LABEL[settings.side]) : ''}</div>${NUZ ? '<span class="badge b-nuz">Nuzlocke</span>' : ''}</div>` +
+      `<button type="button" class="icon-btn rr-menu" data-runmenu="${esc(RUN.id)}" title="Rename or delete" aria-label="Options for ${esc(RUN.name)}">${ICON.more}</button></div>`;
+    if (NUZ) {
+      const s = nuzStats(RUN), nx = nextOpenPlace();
+      h += `<div class="card run-nuz"><div class="rh-stats"><span><b>${s.enc}</b>Encounters</span><span><b>${s.caught}</b>Caught</span><span><b>${s.alive}</b>Alive</span><span><b>${s.dead}</b>Dead</span></div>` +
+        (nx ? `<a class="rh-next" href="#/loc/${nx.id}">${ICON.pin}<span>Next place without an encounter: <b>${esc(nx.name)}</b></span>${ICON.chev}</a>` : '') + '</div>';
+    }
+    const add = `<button type="button" class="mc add" data-addmon="1">${ICON.add}<span>${team.length >= 6 ? 'Add a Pokémon to the box' : 'Add a Pokémon'}</span></button>`;
+    h += `<div class="group-h">Current team <small>${team.length} of 6</small></div><div class="mc-grid">${team.map((m, i) => monCard(m, 'team', i)).join('')}${team.length < 6 ? add : ''}</div>`;
+    if (RUN.box.length || team.length >= 6) h += `<div class="group-h">Box <small>${RUN.box.length}</small></div><div class="mc-grid small">${RUN.box.map((m, i) => monCard(m, 'box', i)).join('')}${team.length >= 6 ? add : ''}</div>`;
+    if (RUN.dead.length) h += `<div class="group-h">Graveyard <small>${RUN.dead.length}</small></div><div class="mc-grid small">${RUN.dead.map((m, i) => monCard(m, 'dead', i)).join('')}</div>`;
+    if (SAVE_BTN) h += `<div class="run-btns"><button type="button" class="btn" data-savefile="1">${ICON.upload}<span>Update from a save file</span></button></div>`;
+    if (team.length) h += `<div class="run-an">${teamDefense()}</div>`;
+    return h + '</div>';
   }
-  function onTeamClick(ev) {
-    if (itemClick(ev)) return;
-    const ab = ev.target.closest('[data-ability]');
-    if (ab) { abilitySheet(ab.getAttribute('data-ability')); return; }
-    const tg = ev.target.closest('[data-tabgo]');
-    if (tg) { switchTab(tg.getAttribute('data-tabgo')); return; }
-    if (ev.target.closest('[data-savefile]')) { pickSaveFile(); return; }
+  // Clicks on the run page. True if it was one of its buttons
+  function onRunClick(ev) {
+    const mc = ev.target.closest('[data-mon]');
+    if (mc) { const x = mc.getAttribute('data-mon').split(':'); monSheet(x[0], +x[1]); return true; }
+    if (ev.target.closest('[data-savefile]')) { pickSaveFile(); return true; }
     if (ev.target.closest('[data-addmon]')) {
       speciesPicker(team.length >= 6 ? 'Add a Pokémon to the box' : 'Add a Pokémon', id => {
         const i = addToTeam(id);
         if (i >= 0) { toast(`${mon(id).name} added to your team`); go('#/team/' + i); }
         else if (RUN.box.length) go('#/team/box/' + (RUN.box.length - 1));
       });
-      return;
+      return true;
     }
-    const tb = ev.target.closest('[data-tobox]');
-    if (tb) {
-      const i = +tb.getAttribute('data-tobox'), m = team[i];
-      if (m && moveMon('team', i, 'box')) { toast(`${monName(m)} went to the box`); rerenderTeam(); }
-      return;
-    }
-    const bx = ev.target.closest('[data-bxteam]');
-    if (bx) { ev.preventDefault(); boxToTeam(+bx.getAttribute('data-bxteam'), () => rerenderTeam()); return; }
-    const dd = ev.target.closest('[data-dead]');
-    if (dd) {
-      ev.preventDefault();
-      const x = dd.getAttribute('data-dead').split(':');
-      deadSheet(x[0], +x[1], () => rerenderTeam());
-      return;
-    }
-    const evb = ev.target.closest('[data-evolve]');
-    if (evb) {
-      ev.preventDefault();
-      const x = evb.getAttribute('data-evolve').split(':');
-      evolveSheet(x[0], +x[1], () => rerenderTeam());
-      return;
-    }
-    const c = ev.target.closest('[data-calcme]');
-    if (c) { useInCalc(+c.getAttribute('data-calcme')); return; }
-    const mvb = ev.target.closest('[data-move]');
-    if (mvb) moveSheet(+mvb.getAttribute('data-move'));
+    return onRunsClick(ev);
   }
-  function useInCalc(i) {
-    calc.me = i; calc.meBox = '';
+  function onTeamClick(ev) {
+    if (ev.target.closest('[data-savefile]')) { pickSaveFile(); return; }
+    onRunsClick(ev);
+  }
+  function useInCalc(i, list) {
+    const x = list === 'box' ? RUN.box[i] : null;
+    if (x) { calc.meMon = null; calc.meBox = x.uid; } else { calc.me = i; calc.meBox = ''; }
     calc.meSt = freshSt();
     autoWeather(false);
     saveCalc();
@@ -2339,120 +2482,100 @@
     return { enc: e.length, caught: e.filter(x => x.s === 'caught').length, alive: r.team.length + r.box.length, dead: r.dead.length };
   }
   function runMeta(r) {
-    if (r.kind === 'nuz') {
-      const s = nuzStats(r);
-      return `${s.enc} encounter${s.enc === 1 ? '' : 's'} · ${s.alive} alive · ${s.dead} dead`;
-    }
-    return `${r.team.length} in the team · ${r.box.length} in the box`;
+    const n = r.team.length + r.box.length + r.dead.length;
+    return `${n} Pokémon` + (r.kind === 'nuz' ? ` and ${Object.keys(r.enc).length} encounters` : '');
   }
-  // The game of a run, as a small badge (games.js: badge and color)
-  const gameBadge = g => { const G = GAMES[g] || {}; return `<span class="gbadge" style="--gc:${G.color || '#607d8b'}" title="${esc(G.name || g)}">${esc(G.badge || String(g).toUpperCase())}</span>`; };
+  // Pictures of a game (img/games/, made from the box covers by tools/build_game_art.py). A game with two versions
+  // shows the one the player has, or both. gameIcon: a small square, gameCover: the cover
+  const sideOf = g => { const v = g === GAME ? settings.side : (store.get('settings', {}) || {})[g + 'Side']; return (GAMES[g].sides || []).indexOf(v) >= 0 ? v : ''; };
+  const gameIcon = g => { const v = sideOf(g); return `<img class="gicon" src="img/games/${g}${v ? '_' + v : ''}.webp" alt="" title="${esc(GAMES[g].name)}">`; };
+  const gameCover = g => {
+    const v = sideOf(g), S = GAMES[g].sides, im = x => `<img src="img/games/c_${g}${x ? '_' + x : ''}.webp" alt="">`;
+    return `<span class="gcover${S && !v ? ' two' : ''}">${!S ? im('') : v ? im(v) : S.map(im).join('')}</span>`;
+  };
   const gameName = g => GAMES[g].name.replace(/^Pokémon /, '');
   // Where a game is picked: by generation, a ROM hack after its original
   const GAME_SORT = GAMES.order.slice().sort((a, b) => GAMES[a].gen - GAMES[b].gen || (GAMES[a].base ? 1 : 0) - (GAMES[b].base ? 1 : 0));
-  // Inside a form: one tile per game
-  const gameGrid = cur => `<div class="ggrid" data-rs="game">${GAME_SORT.map(g => `<button type="button" data-v="${g}" class="${g === cur ? 'on' : ''}">${gameBadge(g)}<span>${esc(gameName(g))}</span></button>`).join('')}</div>`;
-  function gameSheet() {
-    let gen = 0;
-    openSheet(() => '<h3>Choose your game</h3><div class="glist">' + GAME_SORT.map(g => {
-      const G = GAMES[g], head = G.gen !== gen ? `<div class="gl-gen">Generation ${G.gen}</div>` : '';
-      gen = G.gen;
-      return head + `<button type="button" data-pick="${g}" class="${g === GAME ? 'on' : ''}"${g === GAME ? ' aria-current="true"' : ''}>${gameBadge(g)}<span class="gl-t">${esc(gameName(g))}<small>${esc(G.sub)}</small></span>${g === GAME ? ICON.check : ''}</button>`;
-    }).join('') + '</div>', ev => {
+  function gameSheet(pick) {
+    openSheet(() => '<h3>Choose your game</h3><div class="gpick">' + GAME_SORT.map(g => `<button type="button" data-pick="${g}" class="${g === GAME ? 'on' : ''}"${g === GAME ? ' aria-current="true"' : ''}>` +
+      `${gameCover(g)}<span class="gp-n">${esc(gameName(g))}</span><small>${esc(GAMES[g].sub)}</small></button>`).join('') + '</div>', ev => {
       const b = ev.target.closest('[data-pick]');
       if (!b) return;
+      const g = b.getAttribute('data-pick');
       closeSheet();
-      if (b.getAttribute('data-pick') !== GAME) switchGame(b.getAttribute('data-pick'));
+      if (pick) pick(g); else if (g !== GAME) switchTo(g);
     });
   }
+  // The six places of a run's team
+  function runTeam(r) {
+    let h = '';
+    for (let i = 0; i < 6; i++) {
+      const m = r.team[i];
+      h += m ? `<span><img class="px" loading="lazy" src="${r.id === RUN.id ? monImg(m) : runMonImg(r, m)}" alt=""><small>${m.lv || ''}</small></span>` : '<span class="none"><i></i></span>';
+    }
+    return h;
+  }
   function runCard(r) {
-    const on = r.id === RUN.id;
-    const mons = r.team.slice(0, 6).map(m => `<img class="px" loading="lazy" src="${runMonImg(r, m)}" alt="">`).join('');
-    return `<div class="card run-row${on ? ' on' : ''}"><button type="button" class="rr-main" data-run="${esc(r.id)}">` +
-      `<span class="rr-mid"><span class="rc-top"><span class="rc-name">${esc(r.name)}</span>` +
-      `<span class="badge ${r.kind === 'nuz' ? 'b-nuz' : 'b-team'}">${RUN_KIND[r.kind]}</span>${on ? '<span class="badge b-now">Active</span>' : ''}</span>` +
-      `<span class="rc-mons">${mons || '<span class="muted">No Pokémon yet</span>'}</span>` +
-      `<span class="rc-sub">${esc(runMeta(r))} · ${on ? 'playing now' : 'last played ' + ago(r.used)}</span></span>` +
-      gameBadge(r.game) + '</button>' +
-      `<button type="button" class="icon-btn rr-menu" data-runmenu="${esc(r.id)}" title="Rename or delete" aria-label="Options for ${esc(r.name)}">${ICON.more}</button></div>`;
+    const now = r.id === RUN.id, s = nuzStats(r);
+    const sub = [gameName(r.game), s.dead ? `${s.dead} dead` : '', now ? 'playing now' : ago(r.used)].filter(Boolean).join(' · ');
+    return `<div class="card run${now ? ' on' : ''}"><button type="button" class="run-go" data-run="${esc(r.id)}"${now ? ' aria-current="true"' : ''}>` +
+      `<span class="run-top"><span class="run-t"><span class="run-n">${esc(r.name)}${r.kind === 'nuz' ? ' <span class="badge b-nuz">Nuzlocke</span>' : ''}</span><small>${esc(sub)}</small></span>${gameIcon(r.game)}</span>` +
+      `<span class="run-team">${runTeam(r)}</span></button></div>`;
   }
-  function renderRuns() {
-    const list = runs.slice().sort(byUsed);
-    return '<div class="runs-page">' +
-      `<div class="pad-btn"><button type="button" class="btn primary block" data-newrun="1">${ICON.add}<span>New run</span></button></div>` +
-      `<div class="group-h">Your runs <small>${list.length} · last played first</small></div>` +
-      list.map(runCard).join('') + '</div>';
-  }
-  // Make a run the active one. A run of another game reloads the app with that game's data.
+  // Play a run: its game is shown from now on
   function activateRun(r, msg, hash) {
     r.used = Date.now();
     saveRuns();
-    store.set('activeRun', r.id);
-    const o = store.get('settings', {}) || {};
-    o.game = r.game;
-    store.set('settings', o);
-    store.set(gkOf(r.game, 'nav'), null);
-    store.set('flash', msg || `“${r.name}” is now your active run`);
-    leaving = true;
-    const keep = location.search.replace(/^\?/, '').split('&').filter(x => x && !/^game=/.test(x));
-    const page = location.pathname + (keep.length ? '?' + keep.join('&') : '');
-    const url = page + (hash || '#/team');
-    try {
-      if (page === location.pathname + location.search) { location.replace(url); location.reload(); } else location.replace(url);
-    } catch (e) { location.reload(); }
-  }
-  function latestRun(g) {
-    let r = runs.filter(x => x.game === g).sort(byUsed)[0];
-    if (!r) { r = newRun(g, 'team', 'My team'); runs.push(r); }
-    return r;
+    if (runs.indexOf(r) >= 0) store.set('activeRun', r.id);
+    switchTo(r.game, { run: r, hash: WIDE ? ROOTS.team : hash || '#/team/run', flash: msg });
   }
   const seg2 = (k, cur, opts) => `<div class="seg" data-rs="${k}">${opts.map(o => `<button type="button" data-v="${o[0]}" class="${cur === o[0] ? 'on' : ''}">${esc(o[1])}</button>`).join('')}</div>`;
   const toggleRow = (k, on, label, help) => `<button type="button" class="tgl${on ? ' on' : ''}" data-tgl="${k}"><span class="tg-t">${esc(label)}${help ? `<small>${esc(help)}</small>` : ''}</span><span class="sw"><i></i></span></button>`;
-  function newRunSheet() {
-    const rs = { name: '', game: GAME, kind: 'nuz', starter: settings.starter || '', ask: true, dupes: true };
+  // A new run: game, kind and its first Pokémon (there is no run without one)
+  function newRunSheet(o) {
+    const st0 = settings.starter && starterOf(settings.starter)[0] ? starterOf(settings.starter)[1] : 0;
+    const rs = Object.assign({ name: '', kind: 'nuz', first: st0, ask: true, dupes: true }, o || {});
+    const keep = () => { const i = $('#rs-name'); if (i) rs.name = i.value; };
+    const other = () => rs.first && !STARTERS.some(x => x[1] === rs.first);
+    const opt = (id, label) => `<button type="button" class="pick${rs.first === id ? ' on' : ''}" data-first="${id}"><img class="px" src="${spr(id)}" alt=""><span>${esc(label)}</span></button>`;
     const render = () => '<h3>New run</h3><div class="ns">' +
-      fld('Name', `<input type="text" id="rs-name" maxlength="40" value="${esc(rs.name)}" placeholder="${esc(rs.kind === 'nuz' ? 'Nuzlocke' : 'My team')} ${runs.filter(r => r.game === rs.game).length + 1}" autocomplete="off">`) +
-      '<div class="fld"><span class="fl">Game</span>' + gameGrid(rs.game) + '</div>' +
-      '<div class="fld"><span class="fl">Kind of run</span>' + seg2('kind', rs.kind, [['team', 'Team'], ['nuz', 'Nuzlocke']]) +
-      `<span class="fn">${rs.kind === 'nuz' ? 'Log the first Pokémon you meet on each route from the Places tab. Fainted Pokémon go to the graveyard.' : 'A plain team for the battle calculator, without Nuzlocke rules.'}</span></div>` +
-      (rs.kind === 'nuz' ? '<div class="fld"><span class="fl">Starter</span>' + seg2('starter', rs.starter, startersOf(rs.game).map(x => [x[0], x[2]]).concat([['', 'Later']])) + '</div>' +
-        toggleRow('ask', rs.ask, 'Ask for details when logging an encounter', 'Level, ability, nature and IVs. Off: one tap logs it as caught.') +
+      `<div class="fld"><span class="fl">Game</span><button type="button" class="gnow box" data-rgame="1">${gameIcon(GAME)}<span class="gl-t">${esc(gameName(GAME))}<small>${esc(GI.sub)}</small></span><b>Change</b></button></div>` +
+      '<div class="fld"><span class="fl">Kind of run</span>' + seg2('kind', rs.kind, [['nuz', 'Nuzlocke'], ['team', 'Normal']]) +
+      `<span class="fn">${rs.kind === 'nuz' ? 'Log the first Pokémon you meet in each place from the Places tab. Fainted Pokémon go to the graveyard.' : 'Your team and box, without Nuzlocke rules.'}</span></div>` +
+      '<div class="fld col"><span class="fl">First Pokémon</span><div class="picks">' + STARTERS.map(x => opt(x[1], x[2])).join('') +
+      (other() ? opt(rs.first, mon(rs.first).name) : '') + `<button type="button" class="pick" data-other="1">${ICON.search}<span>Other</span></button></div></div>` +
+      fld('Name', `<input type="text" id="rs-name" maxlength="40" value="${esc(rs.name)}" placeholder="${esc(runName(GAME, rs.kind))}" autocomplete="off">`) +
+      (rs.kind === 'nuz' ? toggleRow('ask', rs.ask, 'Ask for details when logging an encounter', 'Level, ability, nature and IVs. Off: one tap logs it as caught.') +
         toggleRow('dupes', rs.dupes, 'Mark dupes', 'Shows which Pokémon on a route are in an evolution family you already have.') : '') +
-      '</div><div class="actions"><button type="button" class="btn" data-act="no">Cancel</button><button type="button" class="btn primary" data-act="yes">Create &amp; play</button></div>';
+      `</div><div class="actions"><button type="button" class="btn" data-act="no">Cancel</button><button type="button" class="btn primary" data-act="yes"${rs.first ? '' : ' disabled'}>Start</button></div>`;
     openSheet(render, ev => {
-      const s = ev.target.closest('[data-rs] button');
-      if (s) {
-        rs.name = $('#rs-name').value;
-        const k = s.parentNode.getAttribute('data-rs'), was = rs.game;
-        rs[k] = s.getAttribute('data-v');
-        // Another game: the starter of the same type in that game
-        if (k === 'game' && rs.starter) { const i = startersOf(was).map(x => x[0]).indexOf(rs.starter); rs.starter = i >= 0 ? startersOf(rs.game)[i][0] : ''; }
-        refreshSheet(); return;
+      const t = ev.target, s = t.closest('[data-rs] button'), f = t.closest('[data-first]'), tg = t.closest('[data-tgl]'), a = t.closest('[data-act]');
+      if (s) { keep(); rs.kind = s.getAttribute('data-v'); refreshSheet(); return; }
+      if (f) { keep(); rs.first = +f.getAttribute('data-first'); refreshSheet(); return; }
+      if (t.closest('[data-other]')) { keep(); speciesPicker('First Pokémon', id => { rs.first = id; newRunSheet(rs); }); return; }
+      if (t.closest('[data-rgame]')) {
+        keep();
+        gameSheet(g => {
+          if (g === GAME) { newRunSheet(rs); return; }
+          switchTo(g, { newRun: { name: rs.name, kind: rs.kind, ask: rs.ask, dupes: rs.dupes } });
+        });
+        return;
       }
-      const tg = ev.target.closest('[data-tgl]');
       if (tg) { const k = tg.getAttribute('data-tgl'); rs[k] = !rs[k]; tg.classList.toggle('on', rs[k]); return; }
-      const a = ev.target.closest('[data-act]');
       if (!a) return;
       if (a.getAttribute('data-act') !== 'yes') { closeSheet(); return; }
-      const name = ($('#rs-name').value.trim() || $('#rs-name').getAttribute('placeholder')).slice(0, 40);
-      const r = newRun(rs.game, rs.kind, name);
+      if (!rs.first) return;
+      keep();
+      const r = newRun(GAME, rs.kind, (rs.name.trim() || runName(GAME, rs.kind)).slice(0, 40));
       r.opts = { ask: rs.ask, dupes: rs.dupes };
+      const m = newMon(rs.first, 5), st = STARTERS.filter(x => x[1] === rs.first)[0];
+      m.met = 'starter'; m.metLv = 5;
+      r.team.push(m);
       // The run's starter is also the game's starter on the Trainers page (rival teams)
-      if (rs.kind === 'nuz' && rs.starter) {
-        const o = store.get('settings', {}) || {};
-        o[rs.game === 'rp' ? 'starter' : rs.game + 'Starter'] = rs.starter;
-        store.set('settings', o);
-        if (rs.game === GAME) settings.starter = rs.starter;
-      }
-      if (rs.kind === 'nuz' && rs.starter && rs.game !== GAME) r.pend = rs.starter;
-      else if (rs.kind === 'nuz' && rs.starter) {
-        const st = starterOf(rs.starter), m = newMon(st[1], 5);
-        m.met = 'starter'; m.metLv = 5;
-        r.team.push(m);
-      }
+      if (st) { settings.starter = st[0]; saveSettings(); }
       runs.push(r);
       closeSheet();
-      activateRun(r, `“${r.name}” started`, r.kind === 'nuz' ? '#/loc' : '#/team');
+      activateRun(r, `“${r.name}” started`);
     });
   }
   function runSheet(r) {
@@ -2473,7 +2596,6 @@
       const b = ev.target.closest('[data-ra]');
       if (!b) return;
       const a = b.getAttribute('data-ra');
-      if (a === 'play') { closeSheet(); activateRun(r); return; }
       if (a === 'rename') {
         openSheet(() => '<h3>Rename run</h3><div class="ns">' + fld('Name', `<input type="text" id="rn-name" maxlength="40" value="${esc(r.name)}" autocomplete="off">`) + '</div>' +
           '<div class="actions"><button type="button" class="btn" data-act="no">Cancel</button><button type="button" class="btn primary" data-act="yes">Save</button></div>',
@@ -2482,8 +2604,8 @@
           if (!x) return;
           if (x.getAttribute('data-act') === 'yes') {
             r.name = ($('#rn-name').value.trim() || r.name).slice(0, 40);
-            saveRuns(); rerenderDetail(); rendered.team = false;
-            updateBar(parse(cur().h));
+            saveRuns(); rendered.team = false; topKey = '';
+            show();
           }
           closeSheet();
         });
@@ -2492,7 +2614,7 @@
       }
       if (a === 'delete') {
         openSheet(() => `<h3>Delete “${esc(r.name)}”?</h3><div class="prose"><p>${esc(runMeta(r))}. This can’t be undone` +
-          (on ? '. Your most recent other run becomes active.' : '.') + '</p></div>' +
+          '.' + '</p></div>' +
           '<div class="actions"><button type="button" class="btn" data-act="no">Cancel</button><button type="button" class="btn primary" data-act="yes">Delete</button></div>',
         e2 => {
           const x = e2.target.closest('[data-act]');
@@ -2500,10 +2622,10 @@
           closeSheet();
           if (x.getAttribute('data-act') !== 'yes') return;
           runs.splice(runs.indexOf(r), 1);
-          saveRuns();
-          if (!on) { toast(`“${r.name}” deleted`); rerenderDetail(); return; }
-          const next = runs.filter(x2 => x2.game === GAME).sort(byUsed)[0] || runs.slice().sort(byUsed)[0] || latestRun(GAME);
-          activateRun(next, `Run deleted. “${next.name}” is now active`, '#/team/runs');
+          if (!on) { saveRuns(); toast(`“${r.name}” deleted`); rendered.team = false; show(); return; }
+          store.set('runs', runs);
+          store.set('activeRun', null);
+          switchTo(GAME, { hash: ROOTS.team, flash: `“${r.name}” deleted` });
         });
       }
     });
@@ -2516,8 +2638,9 @@
     if (c) {
       const r = runs.filter(x => x.id === c.getAttribute('data-run'))[0];
       if (!r) return true;
-      if (r.id === RUN.id) { saveScroll(); state.tab = 'team'; state.stacks.team = [{ h: ROOTS.team, y: 0 }]; show(); }
-      else activateRun(r, `Now playing “${r.name}” · ${(GAMES[r.game] || {}).name || r.game}`, '#/team');
+      if (r.id !== RUN.id) activateRun(r);
+      else if (WIDE) { state.stacks.team = [{ h: ROOTS.team, y: 0 }]; show(); }
+      else go('#/team/run');
       return true;
     }
     return false;
@@ -2847,31 +2970,6 @@
     return true;
   }
   const metText = m => (m.met === 'starter' ? 'Starter' : m.met && LOC[m.met] ? 'Met on ' + LOC[m.met].name : '') + (m.metLv && m.met ? `, Lv. ${m.metLv}` : '');
-  function boxRow(m, list, i) {
-    const p = mon(m.id), lk = look(p, m.fi);
-    const sub = list === 'dead' ? [m.cause, metText(m)].filter(Boolean).join(' · ') : [metText(m), m.nat, m.ab].filter(Boolean).join(' · ');
-    const link = `<a class="row box-row${list === 'dead' ? ' dead' : ''}" href="#/team/${list}/${i}"><img class="px" loading="lazy" src="${monImg(m)}" alt="">` +
-      `<div class="mid"><div class="nm">${esc(monName(m))}${m.nick ? ` <small>${esc(formName(m))}</small>` : ''}</div><div class="sub">${esc(sub)}</div></div>` +
-      `<div class="types">${lk.types.map(t => typePill(t, true)).join('')}</div><span class="bx-lv">Lv. ${m.lv}</span></a>`;
-    if (list !== 'box') return link;
-    return `<div class="bx-item">${link}<div class="bx-acts">` +
-      `<button type="button" class="bx-btn" data-bxteam="${i}" title="${team.length >= 6 ? 'Swap into the team' : 'Move to the team'}">${team.length >= 6 ? ICON.swap : ICON.up}<span>Team</span></button>` +
-      (evoOptions(m).length ? `<button type="button" class="bx-btn evo" data-evolve="box:${i}" title="Evolve">${ICON.evolve}<span>Evolve</span></button>` : '') +
-      (NUZ ? `<button type="button" class="bx-btn dead" data-dead="box:${i}" title="Mark as dead">${ICON.skull}<span>Dead</span></button>` : '') + '</div></div>';
-  }
-  function runHead() {
-    const n = runs.length;
-    let stats = '';
-    if (NUZ) {
-      const s = nuzStats(RUN), nx = nextOpenPlace();
-      stats = `<div class="rh-stats"><span><b>${s.enc}</b>Encounters</span><span><b>${s.caught}</b>Caught</span><span><b>${s.alive}</b>Alive</span><span><b>${s.dead}</b>Dead</span></div>` +
-        (nx ? `<a class="rh-next" href="#/loc/${nx.id}">${ICON.map}<span>Next place without an encounter: <b>${esc(nx.name)}</b></span>${ICON.chev}</a>` : '');
-    }
-    return `<div class="card run-head"><a class="rh-top" href="#/team/runs"><span class="rh-ic">${ICON[NUZ ? 'skull' : 'ball']}</span>` +
-      `<div class="rh-mid"><div class="rh-name">${esc(RUN.name)}</div><div class="rh-sub">${RUN_KIND[RUN.kind]} · ${esc(GAME_NAME)}</div></div>` +
-      `<span class="rh-all">${n > 1 ? `All runs <b>${n}</b>` : 'Runs'}${ICON.chev}</span></a>${stats}</div>`;
-  }
-
   // ---------------------------------------------------------------- pickers (bottom sheets with search)
   function pickerSheet(o) {
     let q = '';
@@ -3605,13 +3703,14 @@
 
   // ---------------------------------------------------------------- More tab
   const TM_LINE = '<p>Pokémon and all related names are trademarks of Nintendo, Game Freak and The Pokémon Company. This is a free fan project, not affiliated with them';
+  const ART_LINE = '<p>Pictures of the games: box covers from the <a href="https://github.com/libretro-thumbnails">libretro-thumbnails</a> project, and fan-made covers of the ROM hacks from the <a href="https://gamesdb.launchbox-app.com">LaunchBox Games Database</a>.</p>';
   const ABOUT = '<p><b>RunDex</b> is an unofficial Pokédex, team and Nuzlocke tracker and battle calculator for your runs.</p>' + ({
     pt: '<p><b>Platinum mode</b> covers the original <i>Pokémon Platinum</i>, English version. It works without internet.</p>' +
       '<p><b>Data sources</b></p><ul>' +
       '<li>Wild Pokémon, trainers, items, TMs, gifts and events from the <a href="https://github.com/pret/pokeplatinum">pret/pokeplatinum</a> decompilation of the game.</li>' +
       '<li>Base data such as abilities, types, base stats, learnsets, evolutions, catch rates and weights from <a href="https://pokeapi.co/">PokéAPI</a>.</li>' +
       '<li>Sprites from FredericDlugi\'s <a href="https://github.com/FredericDlugi/platinum-renegade-wiki">Platinum Renegade wiki</a>.</li></ul>' +
-      TM_LINE + '.</p>',
+      ART_LINE + TM_LINE + '.</p>',
     rp: '<p><b>Renegade Platinum mode</b> covers Drayano\'s <i>Pokémon Renegade Platinum</i> v1.3.0. It works without internet.</p>' +
       '<p><b>Data sources</b></p><ul>' +
       '<li>Drayano\'s official Renegade Platinum documentation of special events, trades, honey trees, item places, the Classic version and what changed, from the <a href="https://github.com/zhenga8533-archive/renegade-platinum-wiki">renegade-platinum-wiki archive</a> by zhenga8533.</li>' +
@@ -3619,7 +3718,7 @@
       '<li>Pokémon and trainer sprites and move descriptions from FredericDlugi\'s <a href="https://github.com/FredericDlugi/platinum-renegade-wiki">Platinum Renegade wiki</a>.</li>' +
       '<li>Evolution chains and weights from <a href="https://pokeapi.co/">PokéAPI</a>.</li>' +
       '<li>Battle mechanics, move effects and Pokémon Center trainer days from the <a href="https://github.com/pret/pokeplatinum">pret/pokeplatinum</a> decompilation.</li></ul>' +
-      TM_LINE + ' or with Drayano.</p>',
+      ART_LINE + TM_LINE + ' or with Drayano.</p>',
     bw: '<p><b>Black / White mode</b> covers the original <i>Pokémon Black</i> and <i>Pokémon White</i>, English versions. It works without internet.</p>' +
       '<p><b>Data sources</b></p><ul>' +
       '<li>Pokémon, moves, learnsets, wild Pokémon, mass outbreaks, trainers with natures and abilities, items, shops, TMs and the item map from the files of the Black and White cartridges.</li>' +
@@ -3627,7 +3726,7 @@
       '<li>English names, tutor moves, gift and trade Pokémon and item texts from <a href="https://pokeapi.co/">PokéAPI</a>.</li>' +
       '<li>Pokémon, trainer and encounter sprites from zhenga8533\'s <a href="https://github.com/zhenga8533/bbvw-wiki">Blaze Black / Volt White wiki</a>, MIT license.</li>' +
       '<li>The battle calculator uses the Black and White damage rules as the <a href="https://github.com/smogon/damage-calc">Smogon damage calculator</a> and <a href="https://github.com/smogon/pokemon-showdown">Pokémon Showdown</a> write them.</li></ul>' +
-      TM_LINE + '.</p>',
+      ART_LINE + TM_LINE + '.</p>',
     b2w2: '<p><b>Black 2 / White 2 mode</b> covers the original <i>Pokémon Black 2</i> and <i>Pokémon White 2</i>, English versions. It works without internet.</p>' +
       '<p><b>Data sources</b></p><ul>' +
       '<li>Pokémon, moves, learnsets, wild Pokémon, mass outbreaks, Hidden Grottoes, trainers with natures and abilities, trainer sprites, items, shops, TMs, move tutors and the item map from the files of the Black 2 and White 2 cartridges.</li>' +
@@ -3635,19 +3734,19 @@
       '<li>Trainer teams checked against hzla\'s <a href="https://github.com/hzla/Dynamic-Calc">Dynamic Calc</a>.</li>' +
       '<li>Pokémon and encounter sprites from zhenga8533\'s <a href="https://github.com/zhenga8533/bbvw-wiki">Blaze Black / Volt White wiki</a>, MIT license.</li>' +
       '<li>The battle calculator uses the Generation 5 damage rules as the <a href="https://github.com/smogon/damage-calc">Smogon damage calculator</a> and <a href="https://github.com/smogon/pokemon-showdown">Pokémon Showdown</a> write them.</li></ul>' +
-      TM_LINE + '.</p>',
+      ART_LINE + TM_LINE + '.</p>',
     em: '<p><b>Emerald mode</b> covers the original <i>Pokémon Emerald</i>, English version. It works without internet.</p>' +
       '<p><b>Data sources</b></p><ul>' +
       '<li>Pokémon, moves, learnsets, wild Pokémon, trainers, items, shops, sprites and the item map from the files of the Emerald cartridge.</li>' +
       '<li>The names of places and people, story events, gifts and the battle rules from the <a href="https://github.com/pret/pokeemerald">pret/pokeemerald</a> decompilation of the game.</li>' +
       '<li>Spelling of names and evolution texts from <a href="https://pokeapi.co/">PokéAPI</a>.</li></ul>' +
-      TM_LINE + '.</p>',
+      ART_LINE + TM_LINE + '.</p>',
     fr: '<p><b>FireRed / LeafGreen mode</b> covers the original <i>Pokémon FireRed</i> and <i>Pokémon LeafGreen</i>, English versions. It works without internet.</p>' +
       '<p><b>Data sources</b></p><ul>' +
       '<li>Pokémon, moves, learnsets, wild Pokémon, trainers, items, shops, sprites and the item map from the files of the FireRed cartridge, revision 1.</li>' +
       '<li>What is different in LeafGreen, the names of places and people, story events, gifts and the battle rules from the <a href="https://github.com/pret/pokefirered">pret/pokefirered</a> decompilation, which covers both versions.</li>' +
       '<li>Spelling of names and evolution texts from <a href="https://pokeapi.co/">PokéAPI</a>.</li></ul>' +
-      TM_LINE + '.</p>',
+      ART_LINE + TM_LINE + '.</p>',
     bbvw: '<p><b>Blaze Black / Volt White mode</b> covers Drayano\'s <i>Pokémon Blaze Black</i> and <i>Volt White</i>. It follows the full version of the hack, not the “clean” one. It works without internet.</p>' +
       '<p><b>Data sources</b></p><ul>' +
       '<li>Drayano\'s documentation of the hack, with its Pokémon changes, wild Pokémon, item and trade changes and trainer rosters, and the Pokémon, trainer and encounter sprites, from zhenga8533\'s <a href="https://github.com/zhenga8533/bbvw-wiki">Blaze Black / Volt White wiki</a>, MIT license.</li>' +
@@ -3655,7 +3754,7 @@
       '<li>Maps, events, wild levels and the places of trainers from the Black and White game files in the <a href="https://github.com/squiddonaut/pokeblack">squiddonaut/pokeblack</a> disassembly.</li>' +
       '<li>English names and item texts from <a href="https://pokeapi.co/">PokéAPI</a>.</li>' +
       '<li>The battle calculator uses the Black and White damage rules as the <a href="https://github.com/smogon/damage-calc">Smogon damage calculator</a> and <a href="https://github.com/smogon/pokemon-showdown">Pokémon Showdown</a> write them.</li></ul>' +
-      TM_LINE + ' or with Drayano.</p>'
+      ART_LINE + TM_LINE + ' or with Drayano.</p>'
   }[GAME] || '');
   function menuLink(h, icon, title, sub) {
     return `<a href="${h}">${ICON[icon]}<span class="t">${esc(title)}<small>${esc(sub)}</small></span>${ICON.chev}</a>`;
@@ -3664,7 +3763,7 @@
     const seg = (k, opts, cls) => `<div class="seg${cls ? ' ' + cls : ''}" data-set="${k}">${opts.map(o => `<button type="button" data-v="${o[0]}" class="${settings[k] === o[0] ? 'on' : ''}">${o[1]}</button>`).join('')}</div>`;
     views.more.innerHTML =
       '<div class="group-h">Game</div><div class="card">' +
-      `<button type="button" class="gnow" data-games="1">${gameBadge(GAME)}<span class="gl-t">${esc(gameName(GAME))}<small>${esc(GI.sub)}</small></span><b>Change</b></button>` +
+      `<button type="button" class="gnow" data-games="1">${gameIcon(GAME)}<span class="gl-t">${esc(gameName(GAME))}<small>${esc(GI.sub)}</small></span><b>Change</b></button>` +
       (RP ? `<div class="setting"><div class="lbl">Renegade Platinum version</div>${seg('ver', [['complete', 'Complete'], ['classic', 'Classic']])}` +
         '<div class="help">Renegade Platinum comes as two patches. <b>Complete</b> is the standard one. <b>Classic</b> leaves out the base stat changes and the new type changes. Wild Pokémon, items and events are the same in both.</div></div>' : '') +
       (BASE ? `<div class="setting"><div class="lbl">Changes from ${esc(BASE_SHORT)} on Pokémon pages</div>${seg('chg', [['btn', 'On a button'], ['always', 'Always shown']])}` +
@@ -3677,12 +3776,10 @@
       `<div class="setting"><div class="lbl">Theme</div>${seg('theme', [['auto', 'System'], ['light', 'Light'], ['dark', 'Dark']])}</div>` +
       '</div>' +
       '<div class="group-h">Runs</div><div class="card menu">' +
-      menuLink('#/team/runs', 'ball', `Teams & Nuzlockes (${runs.length})`, `Active: ${RUN.name} · ${RUN_KIND[RUN.kind]}`) +
       menuLink('#/more/backup', 'download', 'Backup', 'Export or import your runs, to move them between the app and the website') +
       '</div>' +
       '<div class="group-h">Guides</div><div class="card menu">' +
       menuLink('#/more/events', 'gift', 'Gifts & events', 'Gift Pokémon, legendaries, trades') +
-      (OW ? menuLink('#/map', 'map', 'Item map', 'Every item ball and hidden item, on the map of ' + REGION) : '') +
       menuLink('#/more/items', 'bag', 'Item locations', PT || GEN3 ? 'Evolution items, held items and more' : 'Evolution stones, held items and more') +
       menuLink('#/more/tms', 'disc', 'TMs & HMs', 'Where to get every TM and HM') +
       menuLink('#/more/notes', 'info', 'Game notes', EM ? 'Tides, outbreaks, Feebas, fishing, rematches' : FR ? 'Versions, fishing, hidden items, the Sevii Islands' : B2 ? 'Seasons, versions, Challenge Mode, Hidden Grottoes, move tutors' : GEN5 ? 'Seasons, versions, rustling grass, dust clouds, ripples' : PT ? 'Times of day, swarms, dual-slot, Honey Trees' : 'Times of day, fishing, Honey Trees, Poké Radar') +
@@ -3694,12 +3791,6 @@
       '</div></div>' +
       `<div class="group-h">About</div><div class="card"><div class="prose">${ABOUT}</div></div>` +
       `<div class="version">${esc(DATA_LINE)} · app version ${APP_VERSION}</div>`;
-  }
-  // Switch game: the last run of that game becomes active, and the app starts on its Pokédex
-  function switchGame(g) {
-    if (!GAMES[g]) return;
-    const r = latestRun(g);
-    activateRun(r, `Now showing ${GAMES[g].name} · run “${r.name}”`, '#/dex');
   }
   function onMoreClick(ev) {
     const b = ev.target.closest('[data-set] button');
@@ -3737,7 +3828,7 @@
   function backupText() {
     const c = {};
     GAMES.order.forEach(g => { const a = g === GAME ? Array.from(caught) : store.get(gkOf(g, 'caught'), null); if (Array.isArray(a) && a.length) c[g] = a; });
-    return JSON.stringify({ app: 'rpdex', v: 1, date: new Date().toISOString(), active: RUN.id, runs: runs, caught: c });
+    return JSON.stringify({ app: 'rpdex', v: 1, date: new Date().toISOString(), active: hasRun() ? RUN.id : '', runs: runs, caught: c });
   }
   function renderBackup() {
     const nm = runs.reduce((n, r) => n + r.team.length + r.box.length + r.dead.length, 0);
@@ -3768,7 +3859,7 @@
     try { d = JSON.parse(String(text || '').trim()); } catch (e) { d = null; }
     if (!d || d.app !== 'rpdex' || !Array.isArray(d.runs)) { toast('That is not a backup of this app'); return; }
     let added = 0, updated = 0;
-    d.runs.map(looseRun).filter(Boolean).forEach(r => {
+    d.runs.map(looseRun).filter(r => r && !emptyRun(r)).forEach(r => {
       const i = runs.map(x => x.id).indexOf(r.id);
       if (i < 0) { runs.push(r); added++; } else if (r.used > runs[i].used) { runs[i] = r; updated++; }
     });
@@ -3780,19 +3871,11 @@
         else store.set(gkOf(g, 'caught'), uniq((store.get(gkOf(g, 'caught'), []) || []).concat(ids)));
       });
     }
-    // A fresh install: drop its empty starting run and continue with the run that was active in the backup
-    const act = runs.filter(r => r.id === d.active)[0];
-    const empty = r => !r.team.length && !r.box.length && !r.dead.length && !Object.keys(r.enc).length;
-    if (act && act.id !== RUN.id && empty(RUN) && (d.runs.map(x => x && x.id).indexOf(RUN.id) < 0)) {
-      runs.splice(runs.indexOf(RUN), 1);
-      saveRuns();
-      activateRun(act, `Backup imported: ${added} new run${added === 1 ? '' : 's'}, ${updated} updated`, '#/team');
-      return;
-    }
-    saveRuns();
-    store.set('flash', `Backup imported: ${added} new run${added === 1 ? '' : 's'}, ${updated} updated`);
-    leaving = true;
-    location.reload();
+    // Without a run of its own, the app goes on with the one that was active in the backup
+    const act = runs.filter(r => r.id === d.active)[0], none = emptyRun(RUN);
+    const msg = `Backup imported: ${added} new run${added === 1 ? '' : 's'}, ${updated} updated`;
+    store.set('runs', runs);
+    if (none && act) { store.set('activeRun', act.id); switchTo(act.game, { run: act, hash: ROOTS.team, flash: msg }); } else switchTo(GAME, { flash: msg });
   }
   function onBackupClick(ev) {
     const b = ev.target.closest('[data-bk]');
@@ -4590,6 +4673,15 @@
       '</div>';
   }
 
+  // Only the games whose files the maps could be drawn from have one
+  function renderNoMap() {
+    const near = GAMES.order.filter(g => GAMES[g].map && GAMES[g].region === GI.region && g === GI.base)[0];
+    return `<div class="empty-state">${ICON.map}<p class="es-t">No map for ${esc(gameName(GAME))}</p>` +
+      '<p>The maps are drawn from the files of the games, and those of this one were not at hand. Its items are listed with their places.</p>' +
+      `<a class="btn primary" href="#/more/items">${ICON.bag}<span>Item locations</span></a>` +
+      (near ? `<p class="muted small">The places are the same as in ${esc(gameName(near))}, but the items differ. <button type="button" class="linkbtn" data-game="${near}">Open that map</button></p>` : '') + '</div>';
+  }
+
   function mapMount(r, e) {
     const m = MAP_BY_ID[r.id], el = $('#mapv');
     if (!el || !m) return;
@@ -4621,19 +4713,19 @@
     mapDirty();
   }
   function mapInitView(r, e) {
-    const m = MV.m, marks = mapMarks(m), f = r.f || '';
+    const m = MV.m, marks = mapMarks(m), f = r.f || '', mv = e.mv; // (mapCenter and mapFit write e.mv)
     let mm;
     const at = /^\d+$/.test(f) && marks.find(e => e.i === +f);
     if (at) {
       MV.sel = at;
-      mapCenter((MV.sel.x + 0.5) * MAPD.px, (MV.sel.z + 0.5) * MAPD.px, Math.max(1, e.mv && e.mv.id === m.id ? e.mv.s : 0));
+      mapCenter((MV.sel.x + 0.5) * MAPD.px, (MV.sel.z + 0.5) * MAPD.px, Math.max(1, mv && mv.id === m.id ? mv.s : 0));
     } else if ((mm = /^@(\d+),(\d+)$/.exec(f))) {
       mapCenter((+mm[1] + 0.5) * MAPD.px, (+mm[2] + 0.5) * MAPD.px, 0.9);
     } else if (f && LOC[f]) {
       const pts = marks.filter(x => x.p === f).map(x => [x.x, x.z]).concat(m.labels.filter(lb => lb[3] === f).map(lb => [lb[0], lb[1]]));
       mapFit(pts.length ? ptsBox(pts, 7) : null);
     } else mapFit(null);
-    if (e.mv && e.mv.id === m.id && !/^\d+$/.test(f)) { MV.s = clampS(e.mv.s); MV.x = e.mv.x; MV.y = e.mv.y; mapClamp(); }
+    if (mv && mv.id === m.id && !/^\d+$/.test(f)) { MV.s = clampS(mv.s); MV.x = mv.x; MV.y = mv.y; mapClamp(); }
   }
   function mapUnmount() {
     if (MV.raf) cancelAnimationFrame(MV.raf);
@@ -5155,9 +5247,10 @@
     else if (r.page === 'items') html = renderItems();
     else if (r.page === 'tms') html = renderTms();
     else if (r.page === 'notes') html = renderNotes();
-    else if (r.page === 'runs') html = renderRuns();
+    else if (r.page === 'run') html = renderRun();
     else if (r.page === 'backup') html = renderBackup();
     else if (r.page === 'map') html = renderMap(r);
+    else if (r.page === 'nomap') html = renderNoMap();
     if (MV.cv) mapUnmount();
     views.detail.innerHTML = html;
     views.detail.classList.toggle('v-map', r.page === 'map');
@@ -5189,18 +5282,16 @@
       if (dexF.caught !== 'all') applyDex();
     }
     rendered.loc = false; rendered.events = false; rendered.more = false;
-    if (WIDE) markSel(views[state.tab]);
+    if (WIDE && views[state.tab]) markSel(views[state.tab]);
     return on;
   }
 
   function onDetailClick(ev) {
     const t = ev.target;
-    let r0 = parse(cur().h);
-    if (WIDE && r0.root === 'team') {
-      if (t.closest('[data-bxteam], [data-dead], [data-addmon], [data-evolve]')) { onTeamClick(ev); return; }
-      r0 = { page: 'runs' };
-    }
-    if (r0.page === 'runs' && onRunsClick(ev)) return;
+    const r0 = parse(cur().h);
+    if ((r0.page === 'run' || r0.root === 'team') && onRunClick(ev)) return;
+    const og = t.closest('[data-game]');
+    if (og) { switchTo(og.getAttribute('data-game')); return; }
     if (r0.page === 'backup' && onBackupClick(ev)) return;
     const en = t.closest('[data-enc]');
     if (en && r0.page === 'loc') { onEncTap(en); return; }
@@ -5299,7 +5390,7 @@
   }
 
   // ---------------------------------------------------------------- theme
-  let sysNight = /[?&]night=1/.test(location.search) ? true : (/[?&]night=0/.test(location.search) ? false : null);
+  let sysNight = BOOT.carry ? BOOT.carry.night : /[?&]night=1/.test(location.search) ? true : (/[?&]night=0/.test(location.search) ? false : null);
   function applyTheme() {
     let dark = settings.theme === 'dark';
     if (settings.theme === 'auto') dark = sysNight != null ? sysNight : !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
@@ -5315,7 +5406,7 @@
     const h = location.hash;
     if (!h || h.length < 3) return;
     const r = parse(h);
-    if (r.root && ROOTS[r.root] !== h) return; // a page that no longer exists (or a Pokémon no longer in the team)
+    if (r.root && ROOTS[r.root] !== h) { state.tab = tabOf(h); return; } // a page that no longer exists (or a Pokémon no longer in the team): its list
     const saved = store.get(gk('nav'), null);
     try {
       if (saved && saved.stacks && ROOTS[saved.tab] && Object.keys(ROOTS).every(k => Array.isArray(saved.stacks[k]) && saved.stacks[k].length)) {
@@ -5332,14 +5423,14 @@
     if (window.matchMedia) {
       const mq = window.matchMedia('(prefers-color-scheme: dark)');
       const fn = () => { if (sysNight == null) applyTheme(); };
-      if (mq.addEventListener) mq.addEventListener('change', fn); else if (mq.addListener) mq.addListener(fn);
+      if (mq.addEventListener) on(mq, 'change', fn); else if (mq.addListener) { mq.addListener(fn); STOP.push(() => mq.removeListener(fn)); }
     }
     $('#back').innerHTML = ICON.back;
-    $('#back').addEventListener('click', () => back());
+    on($('#back'), 'click', () => back());
     const WIDE_TAB = { calc: 'Calculator' };
     $('#tabs').innerHTML = TABS.map(t => `<a href="${ROOTS[t[0]]}" data-tab="${t[0]}">${ICON[t[2]]}<span class="tl">${t[1]}</span><span class="tw">${WIDE_TAB[t[0]] || t[1]}</span></a>`).join('');
     // Top bar of the website on a big screen
-    $('#top').addEventListener('click', ev => {
+    on($('#top'), 'click', ev => {
       if (ev.target.closest('#brand')) { ev.preventDefault(); switchTab('dex'); return; }
       if (ev.target.closest('[data-runs]')) {
         saveScroll();
@@ -5354,20 +5445,20 @@
         if (state.tab === 'more') show();
       }
     });
-    document.addEventListener('click', ev => {
+    on(document, 'click', ev => {
       listClick = WIDE && !!ev.target.closest('.view.pane-l');
       setTimeout(() => { listClick = false; }, 0);
     }, true);
-    document.addEventListener('mousedown', ev => {
+    on(document, 'mousedown', ev => {
       if (ev.target.closest('.view.pane-l')) keyPane = 'l'; else if (ev.target.closest('.view.pane-r, .view.pane-f')) keyPane = 'r';
     });
-    $('#tabs').addEventListener('click', ev => {
+    on($('#tabs'), 'click', ev => {
       const a = ev.target.closest('a[data-tab]');
       if (!a) return;
       ev.preventDefault();
       switchTab(a.getAttribute('data-tab'));
     });
-    document.addEventListener('click', ev => {
+    on(document, 'click', ev => {
       if (ev.defaultPrevented) return;
       if (ev.target.closest('[data-games]')) { gameSheet(); return; }
       const clr = ev.target.closest('[data-clear]');
@@ -5383,30 +5474,30 @@
       const href = a.getAttribute('href');
       if (href.charAt(0) === '#') { ev.preventDefault(); if (href.charAt(1) === '/') go(href); }
     });
-    views.detail.addEventListener('click', onDetailClick);
-    views.detail.addEventListener('input', ev => {
+    on(views.detail, 'click', onDetailClick);
+    on(views.detail, 'input', ev => {
       const id = ev.target.id;
       if (id === 'it-q') filterRows('#it-list', '#it-count', ev.target.value, 'items');
       else if (id === 'tm-q') filterRows('#tm-list', '#tm-count', ev.target.value, 'TMs and HMs');
       const clr = $(`[data-clear="${id}"]`);
       if (clr) clr.hidden = !ev.target.value;
     });
-    views.detail.addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev.target.tagName === 'INPUT') ev.target.blur(); });
-    views.detail.addEventListener('change', onEditInput);
-    views.detail.addEventListener('input', onEditInput);
-    views.more.addEventListener('click', onMoreClick);
-    views.boss.addEventListener('click', onBossRootClick);
-    views.team.addEventListener('click', onTeamClick);
-    views.calc.addEventListener('click', onCalcClick);
-    views.calc.addEventListener('change', onCalcChange);
-    views.calc.addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev.target.tagName === 'INPUT') ev.target.blur(); });
-    scrim.addEventListener('click', closeSheet);
+    on(views.detail, 'keydown', ev => { if (ev.key === 'Enter' && ev.target.tagName === 'INPUT') ev.target.blur(); });
+    on(views.detail, 'change', onEditInput);
+    on(views.detail, 'input', onEditInput);
+    on(views.more, 'click', onMoreClick);
+    on(views.boss, 'click', onBossRootClick);
+    on(views.team, 'click', onTeamClick);
+    on(views.calc, 'click', onCalcClick);
+    on(views.calc, 'change', onCalcChange);
+    on(views.calc, 'keydown', ev => { if (ev.key === 'Enter' && ev.target.tagName === 'INPUT') ev.target.blur(); });
+    on(scrim, 'click', closeSheet);
     // Hide the keyboard when the list is scrolled
-    Object.keys(views).forEach(k => views[k].addEventListener('touchmove', () => {
+    Object.keys(views).forEach(k => on(views[k], 'touchmove', () => {
       const a = document.activeElement;
       if (a && a.tagName === 'INPUT') a.blur();
     }, { passive: true }));
-    document.addEventListener('keydown', ev => {
+    on(document, 'keydown', ev => {
       if (ev.key === 'Escape') { back(); return; }
       if (!WIDE || sheetOpen || ev.ctrlKey || ev.metaKey || ev.altKey) return;
       const a = document.activeElement;
@@ -5435,7 +5526,7 @@
     });
     // Hide the bottom tabs while the on-screen keyboard is open
     let baseW = window.innerWidth, maxH = window.innerHeight;
-    window.addEventListener('resize', () => {
+    on(window, 'resize', () => {
       if (wideNow() !== WIDE) setWide(!WIDE);
       if (WIDE) { fitTop(); return; }
       const w = window.innerWidth, h = window.innerHeight;
@@ -5444,28 +5535,36 @@
       document.body.classList.toggle('kb', h < maxH * 0.75);
     });
     applySave();
-    restoreNav();
+    if (BOOT.carry) {
+      dexQ = BOOT.carry.dexQ; MV.q = BOOT.carry.mapQ;
+      carriedNav(BOOT.carry, BOOT.hash);
+      const rest = location.search.replace(/^\?/, '').split('&').filter(x => x && !/^game=/.test(x)).join('&');
+      try { history.replaceState(history.state, '', location.pathname + (rest ? '?' + rest : '') + cur().h); } catch (e) { /* ignore */ }
+    } else restoreNav();
     if (WIDE) setWide(true); else show();
     // Website: the browser's back button (and the back gesture or mouse button) works like the app's.
     // One extra history entry is kept; going back to it runs back() and puts the entry back.
     if (!ANDROID) {
       try {
-        history.replaceState({ rp: 'base' }, '', cur().h);
-        history.pushState({ rp: 'top' }, '', cur().h);
-        window.addEventListener('popstate', ev => {
-          if (leaving || (ev.state && ev.state.rp === 'top')) return;
+        if (BOOT.first) {
+          history.replaceState({ rp: 'base' }, '', cur().h);
+          history.pushState({ rp: 'top' }, '', cur().h);
+        }
+        on(window, 'popstate', ev => {
+          if (ev.state && ev.state.rp === 'top') return;
           if (back()) { history.pushState({ rp: 'top' }, '', cur().h); return; }
           store.set(gk('nav'), null);
           history.back();
         });
       } catch (e) { /* ignore */ }
       // Installable, offline website (only where it is served over http(s))
-      if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
-        window.addEventListener('load', () => { try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) { /* ignore */ } });
+      if (BOOT.first && 'serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+        on(window, 'load', () => { try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) { /* ignore */ } });
       }
     }
-    const flash = store.get('flash', null);
-    if (flash) { store.set('flash', null); setTimeout(() => toast(String(flash)), 300); }
+    document.title = `${APP_TITLE} · ${GAME_NAME}`;
+    if (BOOT.flash) toast(BOOT.flash);
+    if (BOOT.newRun) newRunSheet(BOOT.newRun);
   }
 
   // Called by the Android app when the back button is pressed. Returns true if handled.
@@ -5476,4 +5575,5 @@
   };
 
   init();
-})();
+};
+window.RPAPP({ first: true });
