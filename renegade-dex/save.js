@@ -1,5 +1,4 @@
-/* Reads the team out of a save file of Emerald, FireRed / LeafGreen, Platinum (and Renegade Platinum), Black / White and
-   Black 2 / White 2.
+/* Reads the team out of a save file of every game of the app but Blaze Black / Volt White: Generation 1 to 5.
    RPSAVE.read(bytes) -> { game, ver, trainer, mons: [...], eggs, bad } or { err: a text for the player }.
    The file is only read, never changed, and it stays on the device. Numbers become names with web/save_ids.js. */
 (function () {
@@ -59,12 +58,63 @@
     // Ruby and Sapphire have nothing at this place and stop at 0x890; Emerald writes more
     let more = !!code;
     for (let i = 0x890; i < 0xF2C && !more; i++) more = b[s2 + i] !== 0;
-    if (!more) return { err: 'This is a Ruby or Sapphire save. The app does not have those games.' };
-    const game = code === 1 ? 'fr' : 'em', at = s1 + (game === 'fr' ? 0x34 : 0x234);
+    const game = !more ? 'rs' : code === 1 ? 'fr' : 'em', at = s1 + (game === 'fr' ? 0x34 : 0x234);
     const out = { game, trainer: text3(b, s2, 7), ver: '', mons: [], eggs: 0, bad: 0 }, me = u32(b, s2 + 10);
     collect(out, u8(b, at), i => mon3(b, at + 4 + 100 * i));
-    // FireRed and LeafGreen write the same file: a Pokémon you caught yourself knows which of them it is
-    if (game === 'fr') out.mons.forEach(m => { if (!out.ver && m.ot === me && (m.from === 4 || m.from === 5)) out.ver = m.from === 4 ? 'f' : 'l'; });
+    version(out, me);
+    return out;
+  }
+  // Both versions of a pair write the same file: a Pokémon you caught yourself knows which of them it is
+  const FROM = { rs: { 1: 's', 2: 'r' }, fr: { 4: 'f', 5: 'l' }, dp: { 10: 'd', 11: 'p' }, hgss: { 7: 'h', 8: 's' } };
+  function version(out, me) {
+    const f = FROM[out.game] || {};
+    out.mons.forEach(m => { if (!out.ver && m.ot === me && f[m.from]) out.ver = f[m.from]; });
+  }
+
+  // ------------------------------------------------------------------ Gen 1 and 2
+  const be = (b, o) => b[o] << 8 | b[o + 1];
+  const text1 = (b, o, n) => { let s = ''; for (let i = 0; i < n && b[o + i] !== 0x50; i++) s += b[o + i] === 0x7F ? ' ' : IDS.ch1[b[o + i] - 0x80] || ''; return s.trim(); };
+  const sum1 = (b, o, end) => { let s = 0; for (let i = o; i < end; i++) s += b[i]; return s; };
+  // DVs: Attack, Defense, Speed, Special with 4 bits each; the HP DV is made of their last bits
+  function dvs(b, o) {
+    const a = b[o] >> 4, d = b[o] & 15, e = b[o + 1] >> 4, c = b[o + 1] & 15;
+    return [(a & 1) << 3 | (d & 1) << 2 | (e & 1) << 1 | c & 1, a, d, c, c, e];
+  }
+  // Stat Exp. is stored as HP, Attack, Defense, Speed, Special
+  const statExp = (b, o) => [0, 1, 2, 4, 4, 3].map(i => be(b, o + 2 * i));
+  // A team: the count, six species and an end mark, the Pokémon, their Trainers' names, their nicknames
+  function team1(b, at, size, get) {
+    const n = b[at];
+    if (n < 1 || n > 6 || b[at + 1 + n] !== 0xFF) return n ? { bad: 1 } : { mons: [] };
+    return { mons: Array.from({ length: n }, (_, i) => get(at + 8 + size * i, at + 8 + 6 * size + 66 + 11 * i, b[at + 1 + i])) };
+  }
+  function one(b, o, nick, m, id, ot, dv) {
+    const mv = [0, 1, 2, 3].map(i => b[o + m + i]).filter(Boolean);
+    return { id, form: 0, item: 0, mv, iv: dvs(b, dv), ev: statExp(b, dv - 10), nat: null, nick: text1(b, nick, 11), egg: false, key: 'g' + be(b, ot).toString(16) + '-' + be(b, dv).toString(16), ot: be(b, ot), from: 0 };
+  }
+  function read1(b) {
+    if ((~sum1(b, 0x2598, 0x3523) & 255) !== b[0x3523]) return null;
+    const t = team1(b, 0x2F2C, 44, (o, nick, sp) => {
+      const id = IDS.sp1[b[o]];
+      return id && b[o] === sp ? Object.assign(one(b, o, nick, 8, id, o + 12, o + 27), { lv: b[o + 33] }) : null;
+    });
+    // Yellow keeps the happiness of Pikachu where Red and Blue have nothing
+    return gbOut(b, b[0x271C] ? 'ye' : 'rb', 0x2598, t);
+  }
+  function read2(b) {
+    if (b[0x2008] !== 99) return null;
+    const sum = end => sum1(b, 0x2009, end) & 0xFFFF;
+    const cr = b[0x2D0F] === 127 && sum(0x2B83) === u16(b, 0x2D0D);
+    if (!cr && !(b[0x2D6B] === 127 && sum(0x2D69) === u16(b, 0x2D69))) return null;
+    const t = team1(b, cr ? 0x2865 : 0x288A, 48, (o, nick, sp) => {
+      const id = b[o];
+      return id >= 1 && id <= 251 ? Object.assign(one(b, o, nick, 2, id, o + 6, o + 21), { item: b[o + 1], lv: b[o + 31], egg: sp === 253 }) : null;
+    });
+    return gbOut(b, cr ? 'cr' : 'gs', 0x200B, t);
+  }
+  function gbOut(b, game, name, t) {
+    const out = { game, trainer: text1(b, name, 11), ver: '', mons: [], eggs: 0, bad: t.bad || 0 };
+    if (t.mons) collect(out, t.mons.length, i => t.mons[i]);
     return out;
   }
 
@@ -92,21 +142,20 @@
       lv: d[0x8C], nick: w >>> 31 ? (gen === 5 ? text5 : text4)(d, 0x48, 11) : '', egg: !!(w >>> 30 & 1), key: pid.toString(16) + '-' + ot.toString(16), ot, from: d[0x5F] };
   }
   function read4(b) {
-    const SIZE = 0xCF2C;
-    const size = (o, n) => u32(b, o + n - 12) === n;
+    // Length of the part with the team, of its footer, places of the Trainer and of the team
+    const KINDS = [['pt', 0xCF2C, 20, 0x68, 0x9C], ['dp', 0xC100, 20, 0x64, 0x94], ['hgss', 0xF628, 16, 0x64, 0x94]];
     let best = null;
-    [0, 0x40000].forEach(o => {                         // two copies; the footer counts the saves
-      if (!size(o, SIZE) || crc16(b, o, SIZE - 20) !== u16(b, o + SIZE - 2)) return;
-      const x = { o, a: u32(b, o + SIZE - 20), b: u32(b, o + SIZE - 16) };
+    [0, 0x40000].forEach(o => KINDS.forEach(k => {      // two copies; the footer counts the saves
+      const n = k[1], foot = o + n - k[2];
+      if (u32(b, o + n - 12) !== n || crc16(b, o, n - k[2]) !== u16(b, o + n - 2)) return;
+      const x = { o, k, a: u32(b, foot), b: k[2] === 20 ? u32(b, foot + 4) : 0 };
       if (!best || x.a > best.a || x.a === best.a && x.b > best.b) best = x;
-    });
-    if (!best) {
-      if ([0, 0x40000].some(o => size(o, 0xC100))) return { err: 'This is a Diamond or Pearl save. The app does not have those games.' };
-      if ([0, 0x40000].some(o => size(o, 0xF628))) return { err: 'This is a HeartGold or SoulSilver save. The app does not have those games.' };
-      return null;
-    }
-    const out = { game: 'pt', trainer: text4(b, best.o + 0x68, 8), ver: '', mons: [], eggs: 0, bad: 0 }, at = best.o + 0x9C;
+    }));
+    if (!best) return null;
+    const me = best.o + best.k[3], at = best.o + best.k[4];
+    const out = { game: best.k[0], trainer: text4(b, me, 8), ver: '', mons: [], eggs: 0, bad: 0 };
     collect(out, u8(b, at), i => mon45(b, at + 4 + 236 * i, 4));
+    version(out, u32(b, me + 16));
     return out;
   }
   function read5(b) {
@@ -128,7 +177,8 @@
   }
 
   // Item, move and ability names of a Pokémon in the game (Platinum and Renegade Platinum write the same file)
-  const itemName = (g, i) => (g === 'rp' && IDS.it.rp[i]) || (g === 'b2w2' && IDS.it.b2w2[i]) || (IDS.it[{ rp: 'pt', b2w2: 'bw' }[g] || g] || [])[i] || '';
+  const LIKE = { rp: 'pt', hgss: 'pt', dp: 'pt', b2w2: 'bw', rs: 'em', gs: 'cr' };
+  const itemName = (g, i) => (LIKE[g] && (IDS.it[g] || {})[i]) || (IDS.it[LIKE[g] || g] || [])[i] || '';
   const moveName = (g, i) => (g === 'rp' && IDS.mvrp[i]) || IDS.mv[i] || '';
 
   function read(bytes) {
@@ -136,6 +186,7 @@
     // Some tools put 500 bytes in front of a DS save (Action Replay)
     if (bytes.length >= 0x80000) [bytes, bytes.length >= 0x80000 + 500 ? bytes.subarray(500) : null].forEach(b => { if (b && !r) r = read4(b) || read5(b); });
     if (!r && bytes.length >= 0xE000) r = read3(bytes);
+    if (!r && bytes.length >= 0x8000) r = read2(bytes) || read1(bytes);
     if (!r) return { err: 'No save of these games found in this file. Pick the save file the game writes when you save in the game. It often ends in .sav, .srm or .dsv. A save state of an emulator does not work.' };
     if (!r.err && !r.mons.length) return { err: r.bad ? 'The team in this save file is damaged. Save again in the game and try once more.' : 'There is no Pokémon in the team of this save yet.' };
     return r;

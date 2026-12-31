@@ -15,7 +15,7 @@ window.RPAPP = function (BOOT) {
   const GAMES = window.RPGAMES || { order: ['rp'], rp: { name: 'Renegade Platinum', short: 'Renegade', file: 'data.js', global: 'RPDEX' } };
   const GAME = GAMES[window.RPDEX_GAME] && window[GAMES[window.RPDEX_GAME].global] ? window.RPDEX_GAME : 'rp';
   const GI = GAMES[GAME];
-  const PT = GAME === 'pt';
+  const PT = GAME === 'pt', DP = GAME === 'dp', HG = GAME === 'hgss';
   const RP = GAME === 'rp';
   const D = window[GI.global];
   const CALC = window.RPCalc;
@@ -27,9 +27,13 @@ window.RPAPP = function (BOOT) {
   const GEN5 = D.gen === 5;
   // Generation 3 (Emerald and FireRed / LeafGreen): no time of day in the wild tables, their own sprites and items
   const GEN3 = D.gen === 3;
-  // Wild tables with a method, version, seasons and their own levels: Gen 3 and Gen 5
-  const TABLES = GEN5 || GEN3;
-  const EM = GAME === 'em', FR = GAME === 'fr', B2 = GAME === 'b2w2';
+  // Generation 1 and 2 (the Game Boy games): DVs instead of IVs, no natures or abilities. Gen 1 has one Special stat.
+  const GEN1 = D.gen === 1, GEN2 = D.gen === 2, GB = GEN1 || GEN2;
+  // Wild tables with a method, version, seasons or times of day and their own levels: every game but Platinum and its hack
+  const TABLES = GEN5 || GEN3 || GB || DP || HG;
+  // Tables that hold for a time of day
+  const TIMED = GEN2 || DP || HG;
+  const EM = GAME === 'em', FR = GAME === 'fr', B2 = GAME === 'b2w2', RS = GAME === 'rs', YE = GAME === 'ye', CR = GAME === 'cr', GS = GAME === 'gs';
   // A ROM hack and the game it changes (Renegade Platinum: Platinum). The original games have no base.
   const BASE = GI.base && GAMES[GI.base] ? GAMES[GI.base] : null;
   const BASE_NAME = BASE ? BASE.name : '';
@@ -40,7 +44,7 @@ window.RPAPP = function (BOOT) {
   const VER_LABEL = {};
   VERSIONS.forEach(v => { VER_LABEL[v[0]] = v[1]; });
   const DATA_LINE = RP ? `Renegade Platinum v${D.version} data` : `${GAME_NAME} data`;
-  const APP_VERSION = '3.4.1';
+  const APP_VERSION = '3.5';
 
   // ---------------------------------------------------------------- helpers
   const $ = (s, r) => (r || document).querySelector(s);
@@ -94,7 +98,7 @@ window.RPAPP = function (BOOT) {
   };
   // The version the player has ('' while not picked: both versions are shown)
   const sideOk = v => !v || !settings.side || v === settings.side;
-  const verTag = v => (v && VER_LABEL[v] ? `<span class="tag tag-v v-${v}">${esc(VER_LABEL[v])}</span>` : '');
+  const verTag = v => (v && VER_LABEL[v] ? `<span class="tag tag-v v-${VERSIONS.length && !GEN5 && !FR ? norm(VER_LABEL[v]) : v}">${esc(VER_LABEL[v])}</span>` : '');
   const caught = new Set(store.get(gk('caught'), []).filter(n => typeof n === 'number'));
   const saveCaught = () => store.set(gk('caught'), Array.from(caught));
 
@@ -200,7 +204,37 @@ window.RPAPP = function (BOOT) {
   // Wild encounters: the method [name, icon, what it is], in the order the pages list them.
   // The icon is a file in img/enc5 (Gen 5) or [class, the icon itself] (Gen 3)
   const rodPic = k => ['', `<img class="px" src="img/items/${k}-rod.png" alt="">`];
-  const METHOD = GEN3 ? {
+  const TV = ['kind', '📺'], SAFARI = ['grass', ICON.park], BLOCKS = 'needs blocks: the numbers say how many of them count';
+  const METHOD = GB ? {
+    grass: ['Grass', ['grass', ICON.grass], ''], cave: ['Cave', ['cave', ICON.cave], ''], walk: ['Walking', ['cave', ICON.route], ''],
+    surf: ['Surfing', ['surf', ICON.surf], ''], rock: ['Rock Smash', ['cave', ICON.alert], 'in the rocks you break'],
+    old: ['Old Rod', rodPic('old'), ''], good: ['Good Rod', rodPic('good'), ''], super: ['Super Rod', rodPic('super'), ''],
+    headbutt: ['Headbutt', ['grass', ICON.park], 'most trees'], headbutt2: ['Headbutt, rare trees', ['grass', ICON.park], 'your Trainer ID decides which trees'],
+    contest: ['Bug-Catching Contest', ['kind', '🏆'], 'Tuesday, Thursday and Saturday'],
+    swarm: ['Swarm', ['kind', '📞'], 'after a phone call tells you about it'], 'swarm-good': ['Good Rod, swarm', rodPic('good'), 'after a phone call tells you about it'],
+    'swarm-super': ['Super Rod, swarm', rodPic('super'), 'after a phone call tells you about it']
+  } : HG ? {
+    walk: ['Walking', ['grass', ICON.grass], ''], surf: ['Surfing', ['surf', ICON.surf], ''], rock: ['Rock Smash', ['cave', ICON.alert], 'in the rocks you break'],
+    old: ['Old Rod', rodPic('old'), ''], good: ['Good Rod', rodPic('good'), ''], super: ['Super Rod', rodPic('super'), ''],
+    headbutt: ['Headbutt', ['grass', ICON.park], 'common trees'], headbutt2: ['Headbutt, rare trees', ['grass', ICON.park], 'your Trainer ID decides which trees'],
+    headbutt3: ['Headbutt, special trees', ['grass', ICON.park], 'trees you can only reach later'],
+    contest: ['Bug-Catching Contest', ['kind', '🏆'], 'Tuesday, Thursday and Saturday'],
+    swarm: ['Swarm', TV, 'on some days, when the radio or a phone call reports it'], 'swarm-surf': ['Surfing, swarm', TV, 'on some days'], 'swarm-old': ['Old Rod, swarm', TV, 'on some days'],
+    'swarm-good': ['Good Rod, swarm', TV, 'on some days'], 'swarm-super': ['Super Rod, swarm', TV, 'on some days'],
+    hoenn: ['Hoenn Sound', ['kind', '📻'], 'Pokégear radio, Wednesday'], sinnoh: ['Sinnoh Sound', ['kind', '📻'], 'Pokégear radio, Thursday'],
+    blocks: ['Walking, with blocks', SAFARI, BLOCKS], 'blocks-surf': ['Surfing, with blocks', SAFARI, BLOCKS], 'blocks-old': ['Old Rod, with blocks', SAFARI, BLOCKS],
+    'blocks-good': ['Good Rod, with blocks', SAFARI, BLOCKS], 'blocks-super': ['Super Rod, with blocks', SAFARI, BLOCKS]
+  } : DP ? {
+    walk: ['Walking', ['grass', ICON.grass], ''], surf: ['Surfing', ['surf', ICON.surf], ''],
+    old: ['Old Rod', rodPic('old'), ''], good: ['Good Rod', rodPic('good'), ''], super: ['Super Rod', rodPic('super'), ''],
+    honey: ['Honey Tree', ['', '<img class="px" src="img/items/honey.png" alt="">'], ''],
+    swarm: ['Swarm', TV, 'when the TV news reports one here'], radar: ['Poké Radar', ['', '<img class="px" src="img/items/poke-radar.png" alt="">'], 'after the National Pokédex'],
+    backlot: ['Trophy Garden', ['kind', '📅'], 'one of these each day, after the National Pokédex'], marsh: ['Great Marsh daily', ['kind', '📅'], 'some of these each day'],
+    marsh2: ['Great Marsh daily', ['kind', '📅'], 'after the National Pokédex'],
+    ruby: ['Dual-slot: Ruby', ['gba', 'GBA'], 'with Pokémon Ruby in the DS'], sapphire: ['Dual-slot: Sapphire', ['gba', 'GBA'], 'with Pokémon Sapphire in the DS'],
+    emerald: ['Dual-slot: Emerald', ['gba', 'GBA'], 'with Pokémon Emerald in the DS'], firered: ['Dual-slot: FireRed', ['gba', 'GBA'], 'with Pokémon FireRed in the DS'],
+    leafgreen: ['Dual-slot: LeafGreen', ['gba', 'GBA'], 'with Pokémon LeafGreen in the DS']
+  } : GEN3 ? {
     grass: ['Grass', ['grass', ICON.grass], ''], cave: ['Cave', ['cave', ICON.cave], ''], sand: ['Desert', ['cave', ICON.park], 'in the sand'],
     walk: ['Walking', ['cave', ICON.route], ''], surf: ['Surfing', ['surf', ICON.surf], ''], dive: ['Diving', ['surf', ICON.down], 'in the seaweed underwater'],
     rock: ['Rock Smash', ['cave', ICON.alert], 'in the rocks you break'], old: ['Old Rod', rodPic('old'), ''], good: ['Good Rod', rodPic('good'), ''],
@@ -217,8 +251,8 @@ window.RPAPP = function (BOOT) {
   };
   const METHOD_ORDER = Object.keys(METHOD);
   const encIcon = m => {
-    const ic = (METHOD[m] || METHOD.grass)[1];
-    return GEN3 ? `<span class="mi ${ic[0]}">${ic[1]}</span>` : `<img class="px enc5" src="img/enc5/${ic}.png" alt="">`;
+    const ic = (METHOD[m] || METHOD.grass || METHOD.walk)[1];
+    return Array.isArray(ic) ? `<span class="mi ${ic[0]}">${ic[1]}</span>` : `<img class="px enc5" src="img/enc5/${ic}.png" alt="">`;
   };
   // Seasons change every month: January is spring, February summer, March autumn, April winter, May spring again
   const SEASONS = ['sp', 'su', 'au', 'wi'];
@@ -226,7 +260,6 @@ window.RPAPP = function (BOOT) {
   const SEASON_EMOJI = { sp: '🌸', su: '☀️', au: '🍂', wi: '❄️' };
   const SEASON_MONTHS = { sp: 'January, May, September', su: 'February, June, October', au: 'March, July, November', wi: 'April, August, December' };
   const nowSeason = () => SEASONS[new Date().getMonth() % 4];
-  const seasonText = z => (z && z.length < 4 ? z.map(s => SEASON[s]).join(', ') : '');
 
   const WALK = ['morning', 'day', 'night'];
   const RODS = ['old', 'good', 'super'];
@@ -243,7 +276,29 @@ window.RPAPP = function (BOOT) {
   const PERIOD = { morning: 'Morning', day: 'Day', night: 'Night' };
   const PERIOD_TIME = { morning: '4:00–9:59', day: '10:00–19:59', night: '20:00–3:59' };
   const EMOJI = { morning: '🌅', day: '🌞', night: '🌙' };
-  const nowPeriod = () => { const h = new Date().getHours(); return h >= 4 && h < 10 ? 'morning' : (h >= 10 && h < 20 ? 'day' : 'night'); };
+  // Night starts at 20:00 in the DS games and at 18:00 in Gold, Silver and Crystal
+  const NIGHT = GEN2 ? 18 : 20;
+  const nowPeriod = () => { const h = new Date().getHours(); return h >= 4 && h < 10 ? 'morning' : (h >= 10 && h < NIGHT ? 'day' : 'night'); };
+  // The parts a wild table can be limited to (z): seasons in Gen 5, times of day in Gen 2, Diamond / Pearl and HeartGold / SoulSilver
+  const TIMES = ['mo', 'da', 'ni'], TIME = { mo: 'morning', da: 'day', ni: 'night' };
+  const TIME_HOURS = { mo: '4:00\u2060–\u20609:59', da: `10:00\u2060–\u2060${NIGHT - 1}:59`, ni: `${NIGHT}:00\u2060–\u20603:59` };
+  const ZS = TIMED ? TIMES : SEASONS;
+  const zName = z => (TIMED ? PERIOD[TIME[z]] : SEASON[z]);
+  const zText = z => (z && z.length < ZS.length ? z.map(zName).join(', ') : '');
+  const zNow = () => (TIMED ? TIMES.filter(z => TIME[z] === nowPeriod())[0] : nowSeason());
+  if (TIMED) {
+    // Morning, day and night tables become one "walk" table each; equal ones are put together. A table for all day has no z.
+    LOCS.forEach(l => l.areas.forEach(a => {
+      const out = [];
+      a.t.forEach(t => {
+        const w = WALK.indexOf(t.m), n = Object.assign({}, t, w >= 0 ? { m: 'walk', z: [TIMES[w]] } : {}), key = JSON.stringify([n.m, n.v || '', n.s]);
+        const same = out.filter(o => o.key === key && o.t.z && n.z)[0];
+        if (same) same.t.z = TIMES.filter(z => same.t.z.indexOf(z) >= 0 || n.z.indexOf(z) >= 0);
+        else out.push({ key: key, t: n });
+      });
+      a.t = out.map(o => { if (o.t.z && o.t.z.length > 2) delete o.t.z; return o.t; });
+    }));
+  }
 
   const KIND = {
     gift: { label: 'Gift', cls: 'b-gift', icon: 'gift' },
@@ -263,7 +318,18 @@ window.RPAPP = function (BOOT) {
   };
   const CAT = { physical: 'Phys', special: 'Spec', status: 'Status' };
   const CAT_LONG = { physical: 'Physical', special: 'Special', status: 'Status' };
-  const STAT_NAMES = ['HP', 'Attack', 'Defense', 'Sp. Atk', 'Sp. Def', 'Speed'];
+  const STAT_NAMES = ['HP', 'Attack', 'Defense', GEN1 ? 'Special' : 'Sp. Atk', 'Sp. Def', 'Speed'];
+  const STAT_ABBR = ['HP', 'Atk', 'Def', GEN1 ? 'Spc' : 'SpA', 'SpD', 'Spe'];
+  // Stats are kept as six numbers in every game. In Gen 1 both special ones are the same Special stat and one is shown.
+  const STAT_IDX = GEN1 ? [0, 1, 2, 3, 5] : [0, 1, 2, 3, 4, 5];
+  const perStat = fn => STAT_IDX.map(fn).join('');
+  const six = v => [v, v, v, v, v, v];
+  // Gen 1 and 2: DVs (0 to 15) and Stat Exp. (0 to 65535 for each stat), no natures
+  const IV_MAX = GB ? 15 : 31, EV_MAX = GB ? 65535 : 255, IVN = GB ? 'DV' : 'IV', EVN = GB ? 'Stat Exp.' : 'EV';
+  const statsAt = (base, lv, iv, ev, nat, id) => (GB ? CALC.calcStatsGB(base, lv, iv, ev) : CALC.calcStats(base, lv, iv, ev, nat, id));
+  // The HP DV is made of the last bits of the other four
+  const hpDv = iv => (iv[1] & 1) << 3 | (iv[2] & 1) << 2 | (iv[5] & 1) << 1 | iv[3] & 1;
+  const dvText = iv => (GEN1 ? [1, 2, 5, 3] : [1, 2, 5, 3]).map(k => `${k === 3 ? 'Spc' : STAT_ABBR[k]} ${iv[k]}`).join(' · ');
   const COSMETIC = {
     201: 'abcdefghijklmnopqrstuvwxyz'.split('').concat(['exclamation', 'question']),
     351: ['sunny', 'rainy', 'snowy'],
@@ -273,6 +339,7 @@ window.RPAPP = function (BOOT) {
     423: ['west', 'east'],
     493: TYPES.filter(t => t !== 'fairy')
   };
+  if (GB) delete COSMETIC[201];      // the pictures show one letter
   if (GEN5) {
     COSMETIC[585] = COSMETIC[586] = ['spring', 'summer', 'autumn', 'winter'];
     COSMETIC[649] = ['douse', 'shock', 'burn', 'chill'];
@@ -305,8 +372,9 @@ window.RPAPP = function (BOOT) {
           const e = get(sl[0]);
           let ar = null;
           e.areas.forEach(x => { if (x.ai === ai) ar = x; });
-          if (!ar) { ar = { a: a, ai: ai, r: {}, lv: {} }; e.areas.push(ar); }
+          if (!ar) { ar = { a: a, ai: ai, r: {}, lv: {}, c: {} }; e.areas.push(ar); }
           ar.r[key] = (ar.r[key] || 0) + sl[1];
+          if (sl[5]) ar.c[key] = (ar.c[key] ? ar.c[key] + ' or ' : '') + sl[5];   // Safari Zone: the blocks it needs
           if (sl.length > 3) {   // Platinum, Gen 3 and Gen 5 slots carry their own levels
             const k = TABLES ? key : WALK.indexOf(t.m) >= 0 ? 'walk' : t.m, o = ar.lv[k];
             ar.lv[k] = o ? [Math.min(o[0], sl[2]), Math.max(o[1], sl[3])] : [sl[2], sl[3]];
@@ -385,12 +453,15 @@ window.RPAPP = function (BOOT) {
 
   // Sprites: Platinum's for the Gen 4 games, Black and White's for the Gen 5 games, Emerald's for the Gen 3 games.
   // FireRed and LeafGreen drew some Pokémon in another way (items3.js: SPR3F): those are in pokemon3/f
-  const SPR_DIR = GEN5 ? 'img/pokemon5/' : GEN3 ? 'img/pokemon3/' : 'img/pokemon/';
-  const TRAINER_DIR = B2 ? 'img/trainer5/b2w2/' : GEN5 ? 'img/trainer5/' : GEN3 ? `img/trainer3/${GAME}/` : 'img/trainer/';
-  const SPR_F = {};
-  if (FR) (window.SPR3F || []).forEach(n => { SPR_F[n] = 1; });
-  const spr = (id, key) => { const n = pad3(id) + (key ? '-' + key : ''); return `${SPR_DIR}${SPR_F[n] ? 'f/' : ''}${n}.png`; };
-  const formSprite = (p, f) => (!f || (p.id === 479 && f.key === 'normal')) ? spr(p.id) : spr(p.id, f.key);
+  // Ruby / Sapphire (SPR3R) have theirs in pokemon3/r, Diamond / Pearl and HeartGold / SoulSilver (items4.js: SPR4) in pokemon4
+  const SPR_OF = { 1: 'img/pokemon1/rb/', 2: 'img/pokemon2/cr/', 3: 'img/pokemon3/', 4: 'img/pokemon/', 5: 'img/pokemon5/', ye: 'img/pokemon1/ye/', gs: 'img/pokemon2/g/' };
+  const sprDirOf = g => SPR_OF[g] || SPR_OF[(GAMES[g] || {}).gen] || SPR_OF[4];
+  const SPR_DIR = GS && settings.side === 's' ? 'img/pokemon2/s/' : sprDirOf(GAME);
+  const TRAINER_DIR = B2 ? 'img/trainer5/b2w2/' : GEN5 ? 'img/trainer5/' : PT || RP ? 'img/trainer/' : `img/trainer${D.gen}/${GAME}/`;
+  const SPR_OWN = {}, SPR_OWN_DIR = FR ? 'img/pokemon3/f/' : RS ? 'img/pokemon3/r/' : `img/pokemon4/${GAME}/`;
+  (FR ? window.SPR3F : RS ? window.SPR3R : DP || HG ? (window.SPR4 || {})[GAME] : []).forEach(n => { SPR_OWN[n] = 1; });
+  const spr = (id, key) => { const n = pad3(id) + (key ? '-' + key : ''); return `${SPR_OWN[n] ? SPR_OWN_DIR : SPR_DIR}${n}.png`; };
+  const formSprite = (p, f) => (!f || ((p.id === 479 || p.id === 172) && f.key === 'normal')) ? spr(p.id) : spr(p.id, f.key);
   // A wild slot's form ([species, %, lo, hi, form]): its own form, or a look such as Shellos's East Sea
   const slotKey = sl => {
     const p = mon(sl[0]), fi = sl[4] || 0;
@@ -405,6 +476,7 @@ window.RPAPP = function (BOOT) {
   const itemIcon = n => `<span class="mi"><img class="px" src="img/items/${n}.png" alt=""></span>`;
 
   function genderText(g) {
+    if (g == null) return '';
     if (g < 0) return 'Genderless';
     if (g === 0) return '♂ 100%';
     if (g === 8) return '♀ 100%';
@@ -862,10 +934,15 @@ window.RPAPP = function (BOOT) {
   }
 
   // ---------------------------------------------------------------- Pokédex list
-  const dexF = Object.assign({ types: [], src: 'all', caught: 'all', sort: 'num', chg: 'all' }, store.get(gk('dexf'), {}));
+  const dexF = Object.assign({ types: [], gens: [], src: 'all', caught: 'all', sort: 'num', chg: 'all' }, store.get(gk('dexf'), {}));
   if (!BASE) dexF.chg = 'all';
   dexF.types = (dexF.types || []).filter(t => TYPES.indexOf(t) >= 0);
   if (!Array.isArray(dexF.types)) dexF.types = [];
+  // The generation a Pokémon first appeared in
+  const GENS = [[1, 151, 'Kanto'], [2, 251, 'Johto'], [3, 386, 'Hoenn'], [4, 493, 'Sinnoh'], [5, 649, 'Unova']];
+  const genOf = id => (GENS.filter(g => id <= g[1])[0] || GENS[GENS.length - 1])[0];
+  const DEX_GENS = GENS.filter(g => MON.some(p => genOf(p.id) === g[0]));
+  dexF.gens = (Array.isArray(dexF.gens) ? dexF.gens : []).filter(n => DEX_GENS.length > 1 && DEX_GENS.some(g => g[0] === n));
   let dexQ = '', dexRows = null, dexCount = MON.length;
   const SRC_LABEL = { wild: 'Found in the wild', event: 'Gifts & events', evo: 'Evolution only' };
   const SORT_LABEL = { name: 'Sorted by name', loc: 'Sorted by where found first' };
@@ -879,7 +956,12 @@ window.RPAPP = function (BOOT) {
       const ms = {};
       areas.forEach(x => Object.keys(x.r).forEach(k => { ms[rateKey(k).m] = 1; }));
       const m = METHOD_ORDER.filter(k => ms[k])[0];
-      return m ? METHOD[m][0] : 'Wild';
+      if (!m) return 'Wild';
+      if (!TIMED) return METHOD[m][0];
+      const zs = {};
+      areas.forEach(x => Object.keys(x.r).forEach(k => { const o = rateKey(k); if (o.m === m) (o.z || TIMES).forEach(z => { zs[z] = 1; }); }));
+      const z = TIMES.filter(k => zs[k]);
+      return METHOD[m][0] + (z.length < 3 ? ` (${z.map(k => zName(k).toLowerCase()).join(', ')})` : '');
     }
     const r = {};
     areas.forEach(x => Object.keys(x.r).forEach(m => { r[m] = (r[m] || 0) + x.r[m]; }));
@@ -943,6 +1025,7 @@ window.RPAPP = function (BOOT) {
   function passFilters(p) {
     const lk = look(p);
     if (dexF.types.length && !dexF.types.every(t => lk.types.indexOf(t) >= 0)) return false;
+    if (dexF.gens.length && dexF.gens.indexOf(genOf(p.id)) < 0) return false;
     const s = SRC[p.id];
     if (dexF.src === 'wild' && !s.wild) return false;
     if (dexF.src === 'event' && !s.event) return false;
@@ -981,6 +1064,7 @@ window.RPAPP = function (BOOT) {
 
     const chips = [];
     dexF.types.forEach(t => chips.push(['type:' + t, 'Type: ' + cap(t)]));
+    dexF.gens.forEach(n => chips.push(['gen:' + n, 'Generation ' + n]));
     if (dexF.src !== 'all') chips.push(['src', SRC_LABEL[dexF.src]]);
     if (dexF.caught !== 'all') chips.push(['caught', dexF.caught === 'yes' ? 'Caught' : 'Not caught yet']);
     if (dexF.chg !== 'all' && CHG_LABEL[dexF.chg]) chips.push(['chg', CHG_LABEL[dexF.chg]]);
@@ -995,6 +1079,7 @@ window.RPAPP = function (BOOT) {
   }
   function removeDexFilter(k) {
     if (k.indexOf('type:') === 0) dexF.types = dexF.types.filter(t => 'type:' + t !== k);
+    else if (k.indexOf('gen:') === 0) dexF.gens = dexF.gens.filter(n => 'gen:' + n !== k);
     else if (k === 'src') dexF.src = 'all';
     else if (k === 'caught') dexF.caught = 'all';
     else if (k === 'sort') dexF.sort = 'num';
@@ -1002,7 +1087,7 @@ window.RPAPP = function (BOOT) {
     applyDex();
   }
   function resetDexFilters() {
-    dexF.types = []; dexF.src = 'all'; dexF.caught = 'all'; dexF.sort = 'num'; dexF.chg = 'all';
+    dexF.types = []; dexF.gens = []; dexF.src = 'all'; dexF.caught = 'all'; dexF.sort = 'num'; dexF.chg = 'all';
     applyDex();
   }
   function openDexFilter() {
@@ -1010,14 +1095,21 @@ window.RPAPP = function (BOOT) {
     openSheet(() =>
       '<h3>Type <small>pick up to two</small></h3>' +
       `<div class="typegrid">${TYPES.map(t => `<button type="button" class="t-${t}${dexF.types.indexOf(t) >= 0 ? ' on' : ''}" data-type="${t}">${t}</button>`).join('')}</div>` +
+      (DEX_GENS.length < 2 ? '' : `<h3>Generation <small>pick any</small></h3><div class="opts">` +
+        `<button type="button" class="chip${dexF.gens.length ? '' : ' on'}" data-gen="0">All</button>` +
+        DEX_GENS.map(g => `<button type="button" class="chip${dexF.gens.indexOf(g[0]) >= 0 ? ' on' : ''}" data-gen="${g[0]}">${g[0]} · ${g[2]}</button>`).join('') + '</div>') +
       `<h3>How to get it</h3><div class="opts">${opt('src', 'all', 'All')}${opt('src', 'wild', 'In the wild')}${opt('src', 'event', 'Gifts & events')}${opt('src', 'evo', 'Evolution only')}</div>` +
       `<h3>Caught</h3><div class="opts">${opt('caught', 'all', 'All')}${opt('caught', 'yes', 'Caught')}${opt('caught', 'no', 'Not caught yet')}</div>` +
       (!BASE ? '' : `<h3>Changed in ${esc(GAME_NAME)}</h3><div class="opts">${opt('chg', 'all', 'All')}${opt('chg', 'any', 'Any change')}${opt('chg', 'type', 'Type')}${opt('chg', 'stats', 'Base stats')}${opt('chg', 'ab', 'Abilities')}${opt('chg', 'evo', 'Evolution')}${opt('chg', 'moves', 'New moves')}</div>`) +
       `<h3>Sort by</h3><div class="opts">${opt('sort', 'num', 'Number')}${opt('sort', 'name', 'Name')}${opt('sort', 'loc', 'Where found first')}</div>` +
       `<div class="actions"><button type="button" class="btn" data-act="reset">Reset</button><button type="button" class="btn primary" data-act="done">Show ${dexCount} Pokémon</button></div>`,
       ev => {
-        const t = ev.target.closest('[data-type]'), o = ev.target.closest('[data-k]'), a = ev.target.closest('[data-act]');
-        if (t) {
+        const t = ev.target.closest('[data-type]'), o = ev.target.closest('[data-k]'), a = ev.target.closest('[data-act]'), g = ev.target.closest('[data-gen]');
+        if (g) {
+          const n = +g.getAttribute('data-gen');
+          dexF.gens = !n ? [] : dexF.gens.indexOf(n) >= 0 ? dexF.gens.filter(x => x !== n) : dexF.gens.concat(n).sort();
+          applyDex();
+        } else if (t) {
           const ty = t.getAttribute('data-type');
           const i = dexF.types.indexOf(ty);
           if (i >= 0) dexF.types.splice(i, 1);
@@ -1142,7 +1234,8 @@ window.RPAPP = function (BOOT) {
   const isPartnerBoss = b => !!b && b.cat === 'partner';
   const PARTNER_IDS = {};
   (D.bosses || []).forEach(b => { if (isPartnerBoss(b)) PARTNER_IDS[b.id] = 1; });
-  const BOSSES = (D.bosses || []).filter(b => !(PT && PARTNER_IDS[b.id]));
+  // only: a boss of one version (Team Magma and Team Aqua in Ruby and Sapphire)
+  const BOSSES = (D.bosses || []).filter(b => !((PT || DP) && PARTNER_IDS[b.id]) && sideOk(b.only));
   const BSETS = D.bossSets || [];     // [pokémon, level, item, nature, ability, flags, moves, note, form]
   const BOSS = {};
   BOSSES.forEach(b => { BOSS[b.id] = b; });
@@ -1150,14 +1243,18 @@ window.RPAPP = function (BOOT) {
   const STARTERS_GEN = { 4: [['turtwig', 387, 'Turtwig'], ['chimchar', 390, 'Chimchar'], ['piplup', 393, 'Piplup']],
     5: [['snivy', 495, 'Snivy'], ['tepig', 498, 'Tepig'], ['oshawott', 501, 'Oshawott']],
     em: [['treecko', 252, 'Treecko'], ['torchic', 255, 'Torchic'], ['mudkip', 258, 'Mudkip']],
-    fr: [['bulbasaur', 1, 'Bulbasaur'], ['charmander', 4, 'Charmander'], ['squirtle', 7, 'Squirtle']] };
+    fr: [['bulbasaur', 1, 'Bulbasaur'], ['charmander', 4, 'Charmander'], ['squirtle', 7, 'Squirtle']],
+    ye: [['pikachu', 25, 'Pikachu']], gs: [['chikorita', 152, 'Chikorita'], ['cyndaquil', 155, 'Cyndaquil'], ['totodile', 158, 'Totodile']] };
+  STARTERS_GEN.rs = STARTERS_GEN.em; STARTERS_GEN.rb = STARTERS_GEN.fr; STARTERS_GEN.cr = STARTERS_GEN.hgss = STARTERS_GEN.gs;
   const startersOf = g => STARTERS_GEN[g] || STARTERS_GEN[(GAMES[g] || {}).gen === 5 ? 5 : 4];
   const STARTERS = TABLES && D.starters ? D.starters.map(x => [x[0], x[1], cap(x[0])]) : startersOf(GAME);
   // Gen 4: Dawn's or Lucas's team depends on who you play as. Emerald: the same with Brendan and May.
   // Gen 5 and FireRed / LeafGreen: no such battle, but the version matters.
-  const HEROES = EM ? [['brendan', 'Brendan'], ['may', 'May']] : TABLES ? [] : [['lucas', 'Lucas'], ['dawn', 'Dawn']];
+  const HEROES = EM || RS ? [['brendan', 'Brendan'], ['may', 'May']] : TABLES ? [] : [['lucas', 'Lucas'], ['dawn', 'Dawn']];
   // The legendary on the box of each version
-  const VER_MASCOT = { b: 643, w: 644, f: 6, l: 3 };
+  const VER_MASCOT = { rs: { r: 383, s: 382 }, rb: { r: 6, b: 9 }, gs: { g: 250, s: 249 }, dp: { d: 483, p: 484 }, hgss: { h: 250, s: 249 } }[GAME] || { b: 643, w: 644, f: 6, l: 3 };
+  // Yellow has one starter, so its rival's teams do not depend on it
+  const PICK_STARTER = STARTERS.length > 1;
   const BOSS_CATS = [['all', 'All'], ['gym', 'Gym Leaders'], ['rival', 'Rivals'], ['galactic', 'Team Galactic'], ['plasma', 'Team Plasma'],
     ['aqua', 'Team Aqua'], ['magma', 'Team Magma'], ['rocket', 'Team Rocket'], ['league', 'League'], ['partner', 'Partners'], ['frontier', 'Battle Frontier'], ['master', 'Type Masters'], ['other', 'Others']];
   const STAT_SHORT = ['HP', 'Atk', 'Def', 'SpA', 'SpD', 'Spe'];
@@ -1187,6 +1284,7 @@ window.RPAPP = function (BOOT) {
     const s = { i: i, p: r[0], lv: r[1], full: r.length > 2, item: r[2] || '', nat: r[3] || '', ab: r[4] || '', fl: r[5] || 0,
       mv: (r[6] || []).slice(), extra: r[7] || '', form: r[8] || '', fi: 0, iv: r[9] };
     if (s.form && p.forms) p.forms.forEach((f, k) => { if (f.key === s.form) s.fi = k; });
+    s.ivs = Array.isArray(s.iv) ? s.iv : null;     // Gen 1 and 2: its DVs
     s.img = s.fi ? formSprite(p, p.forms[s.fi]) : spr(p.id);
     if (s.iv == null) { const m = /(\d+) IV/.exec(s.extra); s.iv = m ? +m[1] : 31; s.ivGuess = !m; }
     if (/^\d+ IV$/.test(s.extra)) s.extra = '';
@@ -1232,7 +1330,7 @@ window.RPAPP = function (BOOT) {
 
   // Gym Leaders and the League stand out in the lists: their type's color and badge
   const GYM_TYPE = { roark: 'rock', gardenia: 'grass', fantina: 'ghost', maylene: 'fighting', wake: 'water', byron: 'steel', candice: 'ice', volkner: 'electric',
-    aaron: 'bug', bertha: 'ground', flint: 'fire', lucian: 'psychic',
+    clair: 'dragon', aaron: 'bug', bertha: 'ground', flint: 'fire', lucian: 'psychic',
     chili: 'fire', cress: 'water', cilan: 'grass', lenora: 'normal', burgh: 'bug', elesa: 'electric', clay: 'ground', skyla: 'flying',
     brycen: 'ice', drayden: 'dragon', iris: 'dragon', 'drayden / iris': 'dragon', shauntal: 'ghost', marshal: 'fighting', grimsley: 'dark', caitlin: 'psychic' };
   const bossType = b => b.type || GYM_TYPE[bossOne(b) || String(b.name).toLowerCase().replace(/^crasher /, '')] || '';
@@ -1280,6 +1378,7 @@ window.RPAPP = function (BOOT) {
   }
   function setupCard() {
     const needW = HEROES.length > 0, needV = VERSIONS.length > 0;
+    if (!PICK_STARTER && !needW && !needV) return '';
     if (settings.starter && (settings.hero || !needW) && (settings.side || !needV) && !setupOpen) {
       const st = starterOf(settings.starter);
       return `<div class="card setup mini"><img class="px" src="${spr(st[1])}" alt="">` +
@@ -1287,11 +1386,14 @@ window.RPAPP = function (BOOT) {
         `<small>${VERSIONS.length ? 'Teams match your game' : 'Rival teams match your game'}</small></div>` +
         '<button type="button" class="btn small" data-setup="open">Change</button></div>';
     }
-    return `<div class="card setup">${gamePickers(true, needW, needV)}` +
+    return `<div class="card setup">${gamePickers(PICK_STARTER, needW, needV)}` +
       (B2 ? '<div class="help">Hugh’s team depends on your starter. Some wild Pokémon, legendaries, gifts and trades are only in one version. Picking yours hides what the other version has.</div>'
         : GEN5 ? '<div class="help">Cheren’s and Bianca’s teams and the first Gym Leader depend on your starter. The last Gym Leader and N’s last team depend on your version, and so do some wild Pokémon. Picking your version hides what the other version has.</div>'
+        : HG || GEN2 ? `<div class="help">Your rival’s team depends on your starter.${needV ? ' Some wild Pokémon, gifts and items are only in one version. Picking yours hides what the other version has.' : ''}</div>`
+        : RS ? '<div class="help">Your rival’s team depends on your starter. You battle May if you play as Brendan, and Brendan if you play as May. You face Team Magma in Ruby and Team Aqua in Sapphire. Picking your version hides what the other version has.</div>'
+        : DP ? '<div class="help">Barry’s team depends on your starter. Some wild Pokémon and items are only in one version. Picking yours hides what the other version has.</div>'
         : EM ? '<div class="help">Your rival’s team depends on your starter. You battle May if you play as Brendan, and Brendan if you play as May.</div>'
-        : FR ? '<div class="help">Your rival’s team depends on your starter. Some wild Pokémon, gifts and trades are only in one version. Picking yours hides what the other version has.</div>'
+        : FR || GEN1 ? '<div class="help">Your rival’s team depends on your starter. Some wild Pokémon, gifts and trades are only in one version. Picking yours hides what the other version has.</div>'
         : '<div class="help">Barry’s team depends on your starter. Dawn’s or Lucas’s team depends on your starter and on who you play as.</div>') +
       (setupOpen ? '<div class="setup-done"><button type="button" class="btn small" data-setup="close">Done</button></div>' : '') + '</div>';
   }
@@ -1369,7 +1471,7 @@ window.RPAPP = function (BOOT) {
     $('#boss-list').innerHTML = html;
     $('#boss-count').textContent = `${n} battle${n === 1 ? '' : 's'}` + (q ? '' : ', in story order');
     $('#boss-empty').hidden = n > 0;
-    $('#boss-setup').hidden = (B2 ? ['all', 'rival', 'other'] : GEN5 ? ['all', 'rival', 'gym', 'plasma'] : FR ? ['all', 'rival', 'league'] : ['all', 'rival', 'partner']).indexOf(bossF.cat) < 0;
+    $('#boss-setup').hidden = (B2 ? ['all', 'rival', 'other'] : GEN5 ? ['all', 'rival', 'gym', 'plasma'] : FR || GEN1 ? ['all', 'rival', 'league'] : RS ? ['all', 'rival', 'magma', 'aqua'] : ['all', 'rival', 'partner']).indexOf(bossF.cat) < 0;
     $('[data-clear="boss-q"]').hidden = !bossF.q;
   }
   function onBossRootClick(ev) {
@@ -1397,7 +1499,7 @@ window.RPAPP = function (BOOT) {
 
   // ---- every trainer
   // Gen 5: a trainer of the other version is left out once the player picked theirs (Black City, Opelucid Gym)
-  const TRAINERS = (D.trainers || []).filter(t => !(PT && t.b && PARTNER_IDS[t.b]) && (!TABLES || sideOk(t.v)));
+  const TRAINERS = (D.trainers || []).filter(t => !((PT || DP) && t.b && PARTNER_IDS[t.b]) && (!TABLES || sideOk(t.v)));
   const TR = {};
   TRAINERS.forEach((t, i) => { t.idx = i; TR[t.id] = t; });
   // Double battles against two trainers at once (from the game's battle scripts). They are shown as one battle.
@@ -1524,7 +1626,7 @@ window.RPAPP = function (BOOT) {
     'Waiter': 'waiter', 'Waitress': 'waitress', 'Worker': 'worker', 'Youngster': 'youngster' };
   const TR5_KEYS = Object.keys(TR5_CLASS).sort((a, b) => b.length - a.length);
   const trSprite = t => {
-    if (GEN3 || B2) return t.p ? `${TRAINER_DIR}${t.p}.png` : null;   // the picture the game itself gives this trainer
+    if (GEN3 || B2 || GB || DP || HG) return t.p ? `${TRAINER_DIR}${t.p}.png` : null;   // the picture the game itself gives this trainer
     if (GEN5) {
       const k = TR5_KEYS.filter(c => t.n.indexOf(c + ' ') === 0)[0];
       return k ? `img/trainer5/c/${TR5_CLASS[k]}.png` : null;
@@ -1690,7 +1792,10 @@ window.RPAPP = function (BOOT) {
         setStats(s, lk) + '<div class="ms-note">The documentation lists only the species and level here. The moves shown are the last four it learns by level-up, which is what the game gives a Pokémon without a custom moveset.</div></div>';
     }
     const nat = NATURE[s.nat];
-    h += '<div class="ms-kv">' +
+    if (GB) {
+      h += '<div class="ms-kv">' + (GEN1 ? '' : `<div><span class="k">Item</span><span class="v">${s.item ? itemLink(s.item) : '<span class="muted">None</span>'}</span></div>`) +
+        `<div><span class="k">DVs</span><span class="v">${dvText(s.ivs || six(s.iv))}</span></div></div>`;
+    } else h += '<div class="ms-kv">' +
       `<div><span class="k">Item</span><span class="v">${s.item ? itemLink(s.item) : '<span class="muted">None</span>'}</span></div>` +
       `<div><span class="k">Ability</span><span class="v">${s.ab ? `<button type="button" class="ab-link" data-ability="${esc(s.ab)}">${esc(s.ab)}</button>` : '<span class="muted">Not listed</span>'}` +
       `${s.fl & 1 ? ' <span class="tag tag-ver">Complete only</span>' : ''}</span></div>` +
@@ -1708,20 +1813,20 @@ window.RPAPP = function (BOOT) {
   }
   // Stats of a trainer's Pokémon at its level. Without a known nature: the range from a lowering to a raising nature.
   function setStats(s, lk) {
-    const iv = six(s.iv), ev = six(0);
-    const st = n => CALC.calcStats(lk.stats, s.lv, iv, ev, n, s.p);
+    const iv = s.ivs || six(s.iv), ev = six(0);
+    const st = n => statsAt(lk.stats, s.lv, iv, ev, n, s.p);
     let vals;
-    if (NATURES.indexOf(s.nat) >= 0) vals = st(s.nat).map(String);
+    if (GB || NATURES.indexOf(s.nat) >= 0) vals = st(s.nat).map(String);
     else {
       const all = NATURES.map(st), lo = all[0].slice(), hi = all[0].slice();
       all.forEach(a => a.forEach((v, k) => { lo[k] = Math.min(lo[k], v); hi[k] = Math.max(hi[k], v); }));
       vals = lo.map((v, k) => (v === hi[k] ? String(v) : `${v}–${hi[k]}`));
     }
-    const nat = NATURES.indexOf(s.nat) < 0 ? 'Nature unknown: lowest to highest' : '';
-    return `<div class="ms-stats"><div class="mst-row mst-h"><span></span>${STAT_SHORT.map(x => `<span>${x}</span>`).join('')}</div>` +
-      `<div class="mst-row mst-base"><span>Base</span>${lk.stats.map(x => `<span>${x}</span>`).join('')}</div>` +
-      `<div class="mst-row mst-val${NATURES.indexOf(s.nat) >= 0 ? '' : ' range'}"><span>Lv. ${s.lv}</span>${vals.map(x => `<span>${x}</span>`).join('')}</div>` +
-      `<div class="mst-note">${[nat, `IVs ${s.iv}${s.ivGuess ? ' (assumed)' : ''}`, 'no EVs'].filter(Boolean).join(' · ')}</div></div>`;
+    const nat = !GB && NATURES.indexOf(s.nat) < 0 ? 'Nature unknown: lowest to highest' : '';
+    return `<div class="ms-stats"><div class="mst-row mst-h"><span></span>${perStat(k => `<span>${STAT_ABBR[k]}</span>`)}</div>` +
+      `<div class="mst-row mst-base"><span>Base</span>${perStat(k => `<span>${lk.stats[k]}</span>`)}</div>` +
+      `<div class="mst-row mst-val${GB || NATURES.indexOf(s.nat) >= 0 ? '' : ' range'}"><span>Lv. ${s.lv}</span>${perStat(k => `<span>${vals[k]}</span>`)}</div>` +
+      `<div class="mst-note">${GB ? 'With these DVs and no Stat Exp.' : [nat, `IVs ${s.iv}${s.ivGuess ? ' (assumed)' : ''}`, 'no EVs'].filter(Boolean).join(' · ')}</div></div>`;
   }
   // The items a trainer uses in battle
   function bagText(bag) {
@@ -1801,11 +1906,12 @@ window.RPAPP = function (BOOT) {
       return h + `<div class="group-h">${list.length} possible teams</div><div class="card">${list.map(v => variantRow(v, sel, b)).join('')}</div>`;
     }
     let tv = sel.list[0];
-    if (b.rand) {
+    const lab = b.v.some(v => v.lab);
+    if (b.rand || lab) {
       const k = Math.max(0, Math.min(e.team || 0, b.v.length - 1));
       tv = b.v[k];
-      h += '<div class="group-h">Which team? <small>Tap the one you see</small></div><div class="card teams">' + b.v.map((v, j) =>
-        `<button type="button" class="team-pick${j === k ? ' on' : ''}" data-team="${j}"><span class="tl">Team ${j + 1}</span><span class="minis">${miniImgs(v.m.map(bset))}</span></button>`).join('') + '</div>';
+      h += `<div class="group-h">${lab ? 'His Eevee evolved into' : 'Which team?'} <small>Tap the one you see</small></div>` + '<div class="card teams">' + b.v.map((v, j) =>
+        `<button type="button" class="team-pick${j === k ? ' on' : ''}" data-team="${j}"><span class="tl">${v.lab ? esc(v.lab) : `Team ${j + 1}`}</span><span class="minis">${miniImgs(v.m.map(bset))}</span></button>`).join('') + '</div>';
     }
     if (!tv) return h + '<div class="empty">No team found.</div>';
     // Double battle against two bosses: both teams on the page
@@ -1844,8 +1950,9 @@ window.RPAPP = function (BOOT) {
   const ICONS5 = window.ITEMICON5 || { n: 8, i: {}, alias: {} };
   // Items only the Gen 3 games have (img/item_icons3.png, items3.js), and what items do in those games
   const ICONS3 = window.ITEMICON3 || { n: 8, i: {} };
-  const ICON_SETS = [[ICONS, 'img/item_icons.png']].concat(GEN5 ? [[ICONS5, 'img/item_icons5.png']] : GEN3 ? [[ICONS3, 'img/item_icons3.png']] : []);
-  const ITEMFX = Object.assign({}, window.ITEMFX, GEN3 ? window.ITEMFX3 : null);
+  // Items of the Game Boy games (items2.js) and those only the other Gen 4 games have (items4.js)
+  const ICON_SETS = (GB ? [[window.ITEMICON2 || { n: 8, i: {} }, 'img/item_icons2.png']] : []).concat([[ICONS, 'img/item_icons.png']], DP || HG ? [[window.ITEMICON4 || { n: 8, i: {} }, 'img/item_icons4.png']] : GEN5 ? [[ICONS5, 'img/item_icons5.png']] : GEN3 ? [[ICONS3, 'img/item_icons3.png']] : []);
+  const ITEMFX = GB ? (GEN1 ? window.ITEMFX1 : window.ITEMFX2) || {} : Object.assign({}, window.ITEMFX, GEN3 ? window.ITEMFX3 : HG ? window.ITEMFX4 : null);
   // Gen 3 and 5 TMs teach other moves than in Platinum: the disc with the color of the move's type
   const DISC = { dragon: 'tm02', psychic: 'tm04', poison: 'tm06', fighting: 'tm08', ice: 'tm14', normal: 'tm15', water: 'tm03', grass: 'tm22',
     electric: 'tm24', ground: 'tm26', ghost: 'tm30', fire: 'tm35', rock: 'tm39', flying: 'tm40', dark: 'tm41', steel: 'tm47', bug: 'tm62' };
@@ -1866,6 +1973,11 @@ window.RPAPP = function (BOOT) {
       `background-position:-${(c % A.n) * s}px -${Math.floor(c / A.n) * s}px"></span>`;
   }
   const HELD = D.held || ((window.HELD || {})[PT ? 'pt' : 'rp']) || {};
+  // Held items with another rate in each version (Diamond / Pearl)
+  Object.keys(D.heldV || {}).forEach(id => {
+    const o = D.heldV[id], own = settings.side ? o[settings.side] : null, all = [].concat.apply([], VERSIONS.map(v => o[v[0]] || []));
+    HELD[id] = own || uniq(all.map(x => x[0])).map(n => { const r = all.filter(x => x[0] === n).map(x => x[1]).sort((a, b) => a - b); return [n, uniq([r[0], r[r.length - 1]]).join('–')]; });
+  });
   const heldChips = id => (HELD[id] || []).map(x => `<button type="button" class="hl-item" data-item="${esc(x[0])}">${itIcon(x[0], 24)}<span>${esc(x[0])}</span><b>${x[1]}%</b></button>`).join('');
   // The Pokémon of a place that may hold an item: wild slots, then legendaries and static encounters
   function locHeld(l) {
@@ -1879,10 +1991,12 @@ window.RPAPP = function (BOOT) {
     return `<div class="area" id="area-held"><div class="area-h">Held items <small class="muted">&nbsp;${ids.length} Pokémon here may hold one</small></div><div class="card held-list">` +
       ids.map(id => `<div class="hl-row"><a class="hl-mon" href="#/dex/${id}"><img class="px" loading="lazy" src="${spr(id)}" alt=""><span>${esc(mon(id).name)}</span></a>` +
         `<div class="hl-items">${heldChips(id)}</div></div>`).join('') +
-      `</div><div class="mini-note">Wild Pokémon sometimes hold an item: catch them, or take it with Thief or Covet. Tap an item to see what it does.` +
+      `</div><div class="mini-note">Wild Pokémon sometimes hold an item: catch them, or take it with Thief${GEN2 ? '' : ' or Covet'}. Tap an item to see what it does.` +
       (GAME === 'bbvw' ? ' Blaze Black and Volt White change some of the items wild Pokémon hold (Drayano’s Pokémon Changes).' : '') + '</div></div>';
   }
   // "Ability · Item · Nature" with the ability and the item tappable
+  // Nature shown in lists; Gen 1 and 2 have none
+  const natOf = m => (GB ? '' : m.nat);
   const subLinks = (ab, item, rest) => [ab ? `<button type="button" class="ab-link" data-ability="${esc(ab)}">${esc(ab)}</button>` : '',
     item ? itemLink(item) : '', esc(rest || '')].filter(Boolean).join(' · ');
   // What an item does, where to find it and who holds it (the body of its sheet)
@@ -1943,12 +2057,10 @@ window.RPAPP = function (BOOT) {
 
   // ---------------------------------------------------------------- team
   const NATURES = CALC.NATURES;
-  const STAT_ABBR = ['HP', 'Atk', 'Def', 'SpA', 'SpD', 'Spe'];
-  const six = v => [v, v, v, v, v, v];
   const clampInt = (v, lo, hi, d) => { v = parseInt(v, 10); return isNaN(v) ? d : Math.max(lo, Math.min(hi, v)); };
   const natLabel = n => { const x = CALC.NATURE[n]; return x ? ` (+${STAT_ABBR[x[0]]} −${STAT_ABBR[x[1]]})` : ' (neutral)'; };
   // IVs that are not known (flag ivu): the average is used until the stats are typed in
-  const IV_AVG = 15;
+  const IV_AVG = GB ? 8 : 15;
   function newMon(id, lv) {
     const p = mon(id), level = lv || 5;
     return { id: id, fi: 0, nick: '', lv: level, nat: 'Hardy', ab: look(p, 0).abilities[0] || '', item: '',
@@ -1966,8 +2078,8 @@ window.RPAPP = function (BOOT) {
       ab: typeof m.ab === 'string' ? m.ab : '',
       item: typeof m.item === 'string' ? m.item : '',
       mv: (Array.isArray(m.mv) ? m.mv : []).filter(x => typeof x === 'number' && MOVES[x]).slice(0, 4),
-      iv: Array.isArray(m.iv) && m.iv.length === 6 ? m.iv.map(x => clampInt(x, 0, 31, IV_AVG)) : six(IV_AVG),
-      ev: Array.isArray(m.ev) && m.ev.length === 6 ? m.ev.map(x => clampInt(x, 0, 255, 0)) : six(0),
+      iv: Array.isArray(m.iv) && m.iv.length === 6 ? m.iv.map(x => clampInt(x, 0, IV_MAX, IV_AVG)) : six(IV_AVG),
+      ev: Array.isArray(m.ev) && m.ev.length === 6 ? m.ev.map(x => clampInt(x, 0, EV_MAX, 0)) : six(0),
       st: Array.isArray(m.st) && m.st.length === 6 && m.st.every(x => x > 0) ? m.st.map(x => clampInt(x, 1, 999, 1)) : null
     };
     ['guess', 'natUnknown', 'abUnknown', 'ivGuess', 'ivu', 'evGuess'].forEach(k => { if (m[k]) o[k] = true; });
@@ -2075,7 +2187,7 @@ window.RPAPP = function (BOOT) {
   const monTypes = m => look(mon(m.id), m.fi).types;
   function monStats(m) {
     if (m.st) return m.st.slice();
-    return CALC.calcStats(look(mon(m.id), m.fi).stats, m.lv, m.iv, m.ev, m.nat, m.id);
+    return statsAt(look(mon(m.id), m.fi).stats, m.lv, m.iv, m.ev, m.nat, m.id);
   }
   const defaultLv = () => (team.length ? Math.max.apply(null, team.map(m => m.lv)) : 5);
   // Puts a Pokémon into the team, or into the box when the team is full. Returns its page
@@ -2089,7 +2201,7 @@ window.RPAPP = function (BOOT) {
   // A Pokémon of the run in a list: a tap opens its sheet (monSheet)
   function monCard(m, list, i) {
     const lk = look(mon(m.id), m.fi);
-    const sub = list === 'dead' ? [m.cause, metText(m)].filter(Boolean).join(' · ') || 'Fainted' : [m.ab, m.item, m.ivu ? 'IVs not known' : ''].filter(Boolean).join(' · ');
+    const sub = list === 'dead' ? [m.cause, metText(m)].filter(Boolean).join(' · ') || 'Fainted' : [m.ab, m.item, m.ivu ? IVN + 's not known' : ''].filter(Boolean).join(' · ');
     return `<button type="button" class="mc${list === 'dead' ? ' dead' : ''}" data-mon="${list}:${i}"><img class="px" loading="lazy" src="${monImg(m)}" alt="">` +
       `<span class="mc-mid"><span class="mc-n">${esc(monName(m))}<small>Lv. ${m.lv}</small></span>` +
       `<span class="mc-s">${esc(sub)}</span>` +
@@ -2104,11 +2216,11 @@ window.RPAPP = function (BOOT) {
     const b = (k, ic, label, cls) => `<button type="button" class="btn${cls ? ' ' + cls : ''}" data-do="${k}">${ICON[ic]}<span>${label}</span></button>`;
     const met = metText(m);
     openSheet(() => `<div class="ms-head"><img class="px" src="${monImg(m)}" alt=""><div><div class="ms-n">${esc(monName(m))}${m.nick ? ` <small>${esc(formName(m))}</small>` : ''}</div>` +
-      `<div class="types">${lk.types.map(t => typePill(t, true)).join('')}</div><div class="tm-sub">${subLinks(m.ab, m.item, m.nat)}</div>` +
+      `<div class="types">${lk.types.map(t => typePill(t, true)).join('')}</div><div class="tm-sub">${subLinks(m.ab, m.item, natOf(m))}</div>` +
       (met || m.cause ? `<div class="tm-sub">${esc([met, list === 'dead' ? m.cause : ''].filter(Boolean).join(' · '))}</div>` : '') + `</div><div class="ms-lv"><small>Lv.</small>${m.lv}</div></div>` +
-      `<div class="tm-stats">${st.map((x, k) => `<span><small>${STAT_ABBR[k]}</small>${x}</span>`).join('')}</div>` +
+      `<div class="tm-stats">${perStat(k => `<span><small>${STAT_ABBR[k]}</small>${st[k]}</span>`)}</div>` +
       (m.mv.length ? `<div class="ms-moves">${m.mv.map(mi => moveChip(mi, { two: true })).join('')}</div>` : '') +
-      (m.ivu && list !== 'dead' ? '<div class="mini-note">Its IVs are not known, so these stats are an average. Type in the real ones to work them out.</div>' : '') +
+      (m.ivu && list !== 'dead' ? '<div class="mini-note">Its ' + IVN + 's are not known, so these stats are an average. Type in the real ones to work them out.</div>' : '') +
       '<div class="ms-acts">' +
       (list !== 'dead' && evoOptions(m).length ? b('evolve', 'evolve', 'Evolve', 'primary') : '') +
       (list === 'dead' ? '' : b('stats', 'edit', 'Enter its stats')) + b('edit', 'edit', 'Edit') + b('dex', 'dex', 'Pokédex') +
@@ -2233,7 +2345,7 @@ window.RPAPP = function (BOOT) {
       return `<button type="button" class="evo-opt" data-evto="${e.to}"><img class="px" src="${spr(p.id)}" alt="">` +
         `<span class="eo-mid"><span class="eo-name">${esc(p.name)}</span><span class="types">${look(p, 0).types.map(t => typePill(t, true)).join('')}</span>` +
         `<span class="eo-how">${esc(e.methods.join(' or '))}${need && m.lv < need ? ` · yours is Lv. ${m.lv}` : ''}</span></span>${ICON.evolve}</button>`;
-    }).join('') + '</div><div class="mini-note">It keeps its level, nature, moves, IVs, EVs and nickname. The ability stays in the same slot.</div>' +
+    }).join('') + '</div><div class="mini-note">' + (GB ? 'It keeps its level, moves, DVs, Stat Exp. and nickname.' : 'It keeps its level, nature, moves, IVs, EVs and nickname. The ability stays in the same slot.') + '</div>' +
       '<div class="actions"><button type="button" class="btn" data-act="no">Cancel</button></div>',
     e2 => {
       const b = e2.target.closest('[data-evto]');
@@ -2293,7 +2405,6 @@ window.RPAPP = function (BOOT) {
   // ---------------------------------------------------------------- save files (save.js reads them)
   // Only for the games whose ROM was at hand to check the numbers with: not for Blaze Black / Volt White
   const SAVE_BTN = window.RPSAVE && GAME !== 'bbvw' ? `<button type="button" class="btn block" data-savefile="1">${ICON.upload}<span>Load team from a save file</span></button>` : '';
-  const SPR_OF = { 3: 'img/pokemon3/', 4: 'img/pokemon/', 5: 'img/pokemon5/' };
   function pickSaveFile() {
     let f = $('#save-file');
     if (!f) {
@@ -2332,8 +2443,8 @@ window.RPAPP = function (BOOT) {
     const name = m => { const n = window.SAVEIDS.sp[m.id] || '#' + m.id; return n + (m.nick && m.nick.toLowerCase() !== n.toLowerCase() ? ` “${m.nick}”` : ''); };
     const render = () => {
       const l = of(st.game).slice(0, 5);
-      return `<h3>Team from your save<small>${esc((r.game === 'pt' ? 'Platinum save' : r.ver ? SAVE_VER[r.ver] + (r.game === 'b2w2' ? ' 2' : '') : GAMES[r.game].name) + who)}</small></h3><div class="ns">` +
-        `<div class="sv-list">${r.mons.map(m => `<div class="sv-mon"><img class="px" src="${SPR_OF[GAMES[st.game].gen]}${pad3(m.id)}.png" alt=""><span>${esc(name(m))}</span><small>Lv. ${m.lv}</small></div>`).join('')}</div>` +
+      return `<h3>Team from your save<small>${esc((r.game === 'pt' ? 'Platinum save' : r.ver ? 'Pokémon ' + SAVE_VER[r.game][r.ver] : GAMES[r.game].name) + who)}</small></h3><div class="ns">` +
+        `<div class="sv-list">${r.mons.map(m => `<div class="sv-mon"><img class="px" src="${sprDirOf(st.game)}${pad3(m.id)}.png" alt=""><span>${esc(name(m))}</span><small>Lv. ${m.lv}</small></div>`).join('')}</div>` +
         (r.eggs || r.bad ? `<div class="mini-note">${r.eggs ? `${r.eggs === 1 ? 'An Egg was' : r.eggs + ' Eggs were'} left out. ` : ''}${r.bad ? `${r.bad} Pokémon could not be read.` : ''}</div>` : '') +
         (r.game === 'pt' ? '<div class="fld"><span class="fl">Which game is it?</span>' + seg2('game', st.game, [['rp', GAMES.rp.name], ['pt', GAMES.pt.name]]) + '<span class="fn">Both games write the same kind of file.</span></div>' : '') +
         '<div class="fld"><span class="fl">Add to</span>' + seg2('run', st.run, l.map(x => [x.id, x.name]).concat([['new', 'New run']])).replace('class="seg"', `class="seg${l.length > 1 ? ' wrap' : ''}"`) +
@@ -2361,21 +2472,22 @@ window.RPAPP = function (BOOT) {
       activateRun(run, 'Team added', '#/team/run');
     });
   }
-  const SAVE_VER = { f: 'Pokémon FireRed', l: 'Pokémon LeafGreen', b: 'Pokémon Black', w: 'Pokémon White' };
+  const SAVE_VER = { fr: { f: 'FireRed', l: 'LeafGreen' }, bw: { b: 'Black', w: 'White' }, b2w2: { b: 'Black 2', w: 'White 2' }, rs: { r: 'Ruby', s: 'Sapphire' },
+    dp: { d: 'Diamond', p: 'Pearl' }, hgss: { h: 'HeartGold', s: 'SoulSilver' } };
   function monOfSave(x, ver) {
     const p = mon(x.id);
     if (!p) return null;
     const S = window.RPSAVE, m = newMon(x.id, clampInt(x.lv, 1, 100, 5));
     // Gen 3: Deoxys has the one form of its game
-    m.fi = !p.forms ? 0 : GEN3 ? (ver === 'l' ? Math.min(1, p.forms.length - 1) : 0) : clampInt(x.form, 0, p.forms.length - 1, 0);
-    const abs = look(p, m.fi).abilities, ab = x.slot != null ? abs[x.slot] : S.abilityName(x.ab);
+    m.fi = !p.forms || GB ? 0 : GEN3 ? (ver === 'l' ? Math.min(1, p.forms.length - 1) : 0) : clampInt(x.form, 0, p.forms.length - 1, 0);
+    const abs = look(p, m.fi).abilities, ab = x.slot != null ? abs[x.slot] : x.ab != null ? S.abilityName(x.ab) : '';
     m.ab = Object.keys(D.abilities).filter(a => ab && itemKey(a) === itemKey(ab))[0] || abs[0] || '';
     const it = x.item ? S.itemName(GAME, x.item) : '', ik = itemKey(it);
     m.item = !it ? '' : ITEM_BY_KEY[ik] || (!TABLES && ITEMFX[ik] ? ITEMFX[ik][0] : it);
     const mk = x.mv.map(i => itemKey(S.moveName(GAME, i)));
     m.mv = mk.map(k => MOVES.map(v => itemKey(v[0])).indexOf(k)).filter(i => i >= 0);
     m.nat = NATURES[x.nat] || 'Hardy'; m.iv = x.iv; m.ev = x.ev; delete m.ivu;
-    const plain = s => s.toUpperCase().replace(/[’']/g, '');
+    const plain = s => s.toUpperCase().replace(/[’'. ]/g, '');
     m.nick = x.nick && plain(x.nick) !== plain(p.name) ? x.nick : '';
     m.sv = x.key;
     return cleanMon(m);
@@ -2481,7 +2593,7 @@ window.RPAPP = function (BOOT) {
     return n === 1 ? 'yesterday' : n + ' days ago';
   };
   // A run of another game shows that game's pictures
-  const runMonImg = (r, m) => (r.game === GAME ? spr(m.id) : `${SPR_OF[(GAMES[r.game] || {}).gen] || SPR_OF[4]}${pad3(m.id)}.png`);
+  const runMonImg = (r, m) => (r.game === GAME ? spr(m.id) : `${sprDirOf(r.game)}${pad3(m.id)}.png`);
   function nuzStats(r) {
     const e = Object.keys(r.enc).map(k => r.enc[k]);
     return { enc: e.length, caught: e.filter(x => x.s === 'caught').length, alive: r.team.length + r.box.length, dead: r.dead.length };
@@ -2550,7 +2662,7 @@ window.RPAPP = function (BOOT) {
       '<div class="fld col"><span class="fl">First Pokémon</span><div class="picks">' + STARTERS.map(x => opt(x[1], x[2])).join('') +
       (other() ? opt(rs.first, mon(rs.first).name) : '') + `<button type="button" class="pick" data-other="1">${ICON.search}<span>Other</span></button></div></div>` +
       fld('Name', `<input type="text" id="rs-name" maxlength="40" value="${esc(rs.name)}" placeholder="${esc(runName(GAME, rs.kind))}" autocomplete="off">`) +
-      (rs.kind === 'nuz' ? toggleRow('ask', rs.ask, 'Ask for details when logging an encounter', 'Level, ability, nature and IVs. Off: one tap logs it as caught.') +
+      (rs.kind === 'nuz' ? toggleRow('ask', rs.ask, 'Ask for details when logging an encounter', (GB ? 'Level and stats.' : 'Level, ability, nature and stats.') + ' Off: one tap logs it as caught.') +
         toggleRow('dupes', rs.dupes, 'Mark dupes', 'Shows which Pokémon on a route are in an evolution family you already have.') : '') +
       `</div><div class="actions"><button type="button" class="btn" data-act="no">Cancel</button><button type="button" class="btn primary" data-act="yes"${rs.first ? '' : ' disabled'}>Start</button></div>`;
     openSheet(render, ev => {
@@ -2716,7 +2828,36 @@ window.RPAPP = function (BOOT) {
   // they are not known: then every IV counts that some amount of EVs brings to that stat, at most 510 in total.
   // prev: ranges known from before, [[lo, hi], …]. Returns {ok: six sorted lists, need: the fewest EVs for each IV}
   // or null when the stats do not fit.
+  // Gen 1 and 2: DVs and Stat Exp. The Special stats share both, and the HP DV follows from the other four.
+  const seOf = e => (e ? (4 * e - 1) * (4 * e - 1) + 1 : 0);        // the least Stat Exp. that counts as e
+  function dvFit(m, st, ev, prev) {
+    const base = look(mon(m.id), m.fi).stats, need = six(0).map(() => ({}));
+    const fits = (k, s) => !(st[k] > 0) || s[k] === st[k];
+    for (let dv = 0; dv < 16; dv++) {
+      for (let e = 0; e < (ev ? 1 : 64); e++) {
+        const x = ev || six(seOf(e)), s = statsAt(base, m.lv, six(dv), x);
+        [0, 1, 2, 5].forEach(k => { if (need[k][dv] == null && fits(k, s)) need[k][dv] = x[k]; });
+        if (need[3][dv] == null && fits(3, s) && (GEN1 || fits(4, s))) need[3][dv] = x[3];
+      }
+    }
+    const cuts = [need];
+    if (prev) cuts.unshift(need.map((n, k) => { const o = {}; Object.keys(n).forEach(v => { if (v >= prev[k][0] && v <= prev[k][1]) o[v] = n[v]; }); return o; }));
+    for (const c of cuts) {
+      const on = six(0).map(() => ({})), bits = [[1, 8], [2, 4], [5, 2], [3, 1]];
+      Object.keys(c[0]).forEach(h => {
+        const l = bits.map(b => Object.keys(c[b[0]]).filter(v => (v & 1) === (h & b[1] ? 1 : 0)));
+        if (!l.every(x => x.length)) return;
+        on[0][h] = 1;
+        l.forEach((x, i) => x.forEach(v => { on[bits[i][0]][v] = 1; }));
+      });
+      if (!Object.keys(on[0]).length) continue;
+      on[4] = on[3]; c[4] = c[3];
+      return { ok: on.map(o => Object.keys(o).map(Number).sort((a, b) => a - b)), need: c, open: !ev };
+    }
+    return null;
+  }
   function ivFit(m, st, ev, prev) {
+    if (GB) return dvFit(m, st, ev, prev);
     const base = look(mon(m.id), m.fi).stats;
     let need = six(0).map(() => ({}));
     for (let iv = 0; iv < 32; iv++) {
@@ -2745,7 +2886,21 @@ window.RPAPP = function (BOOT) {
   // Takes the middle of each range, and EVs that give exactly the stats that were typed in
   function useFit(m, f) {
     const iv = f.ok.map(ivMid), evOf = () => iv.map((v, k) => f.need[k][v]);
-    while (f.open && sum(evOf()) > 510) {
+    if (GB) {
+      // The DVs nearest to the middle that go with one of the possible HP DVs
+      let best = null;
+      f.ok[0].forEach(h => {
+        const o = [h, 0, 0, 0, 0, 0], d = sum([[1, 8], [2, 4], [5, 2], [3, 1]].map(b => {
+          const c = f.ok[b[0]].filter(v => (v & 1) === (h & b[1] ? 1 : 0)).map(v => [Math.abs(v - iv[b[0]]), v]).sort((x, y) => x[0] - y[0])[0];
+          o[b[0]] = c ? c[1] : 0;
+          return c ? c[0] : 99;
+        }));
+        if (!best || d < best[0]) best = [d, o];
+      });
+      best[1].forEach((v, k) => { iv[k] = v; });
+      iv[4] = iv[3];
+    }
+    while (f.open && !GB && sum(evOf()) > 510) {
       let k = -1;
       for (let j = 0; j < 6; j++) if (f.ok[j].indexOf(iv[j]) < f.ok[j].length - 1 && (k < 0 || f.need[j][iv[j]] > f.need[k][iv[k]])) k = j;
       if (k < 0) break;
@@ -2758,7 +2913,7 @@ window.RPAPP = function (BOOT) {
   }
   function ivText(a) {
     if (!a.length) return '<b class="bad">?</b>';
-    if (a.length === 32) return '<span class="muted">0–31</span>';
+    if (a.length > IV_MAX) return `<span class="muted">0–${IV_MAX}</span>`;
     if (a.length === 1) return `<b>${a[0]}</b>`;
     return `${a[0]}–${a[a.length - 1]}`;
   }
@@ -2802,13 +2957,13 @@ window.RPAPP = function (BOOT) {
       if (lvs.length && lvs.length <= 16) h += `<div class="es-chips">${lvs.map(v => `<button type="button" class="chip${v === s.lv ? ' on' : ''}" data-eslv="${v}">${v}</button>`).join('')}</div>`;
       else h += `<input type="number" inputmode="numeric" class="es-in" id="es-lv" min="1" max="100" value="${s.lv || ''}" placeholder="Level">`;
       h += '</div>';
-      h += `<div class="es-sec"><div class="es-l">Nature${s.nat ? ` <small>${esc(s.nat)}${esc(natLabel(s.nat))}</small>` : ''}</div>${natGrid(s.nat, 'data-esnat')}</div>`;
-      h += '<div class="es-sec es-iv"><div class="es-l">Stats <small>from its summary screen; its IVs come from these</small></div><div class="es-stats">' +
-        STAT_ABBR.map((n, k) => `<label><span>${n}</span><input type="number" inputmode="numeric" min="1" max="999" data-esst="${k}" value="${s.st[k] || ''}"><i data-esiv="${k}"></i></label>`).join('') + '</div>' +
-        (s.l ? '' : `<div class="es-ev">${seg2('tr', s.tr, [['0', 'No EVs yet'], ['1', 'Has battled']])}</div>`) +
+      if (!GB) h += `<div class="es-sec"><div class="es-l">Nature${s.nat ? ` <small>${esc(s.nat)}${esc(natLabel(s.nat))}</small>` : ''}</div>${natGrid(s.nat, 'data-esnat')}</div>`;
+      h += '<div class="es-sec es-iv"><div class="es-l">Stats <small>from its summary screen; its ' + IVN + 's come from these</small></div><div class="es-stats">' +
+        perStat(k => `<label><span>${STAT_ABBR[k]}</span><input type="number" inputmode="numeric" min="1" max="999" data-esst="${k}" value="${s.st[k] || ''}"><i data-esiv="${k}"></i></label>`) + '</div>' +
+        (s.l ? '' : `<div class="es-ev">${seg2('tr', s.tr, [['0', GB ? 'Not battled yet' : 'No EVs yet'], ['1', 'Has battled']])}</div>`) +
         '<div class="es-note" id="es-ivnote"></div></div>';
       if (!s.m) {
-      h += `<div class="es-sec"><div class="es-l">Ability${abil.length === 1 ? ' <small>only one possible</small>' : ''}</div><div class="es-chips">` +
+      if (!GB) h += `<div class="es-sec"><div class="es-l">Ability${abil.length === 1 ? ' <small>only one possible</small>' : ''}</div><div class="es-chips">` +
         abil.map(a => `<button type="button" class="chip${a === s.ab ? ' on' : ''}" data-esab="${esc(a)}">${esc(a)}</button>`).join('') + '</div>' +
         (s.ab && D.abilities[s.ab] ? `<div class="es-note">${esc(D.abilities[s.ab])}</div>` : '') + '</div>';
       const lv = s.lv || (s.lvr ? s.lvr[0] : 0);
@@ -2835,13 +2990,18 @@ window.RPAPP = function (BOOT) {
     if (!s || s.out !== 'caught') return;
     const note = $('#es-ivnote');
     if (!note) return;
-    const put = f => $$('[data-esiv]').forEach(el => { el.innerHTML = f ? 'IV ' + ivText(f.ok[+el.getAttribute('data-esiv')]) : ''; });
-    if (!s.st.some(x => x > 0)) { put(null); note.textContent = `Left empty, its IVs count as not known and ${IV_AVG} is used for each.`; return; }
+    const put = f => $$('[data-esiv]').forEach(el => { el.innerHTML = f ? IVN + ' ' + ivText(f.ok[+el.getAttribute('data-esiv')]) : ''; });
+    if (!s.st.some(x => x > 0)) { put(null); note.textContent = `Left empty, its ${IVN}s count as not known and ${IV_AVG} is used for each.`; return; }
     if (!s.lv) { put(null); note.textContent = 'Pick its level first.'; return; }
     const f = esFit(s);
     put(f);
-    if (!f) { note.innerHTML = '<b class="bad">These stats don’t fit.</b> Check the level, the nature and the numbers.'; return; }
+    if (!f) { note.innerHTML = '<b class="bad">These stats don’t fit.</b> Check the level' + (GB ? '' : ', the nature') + ' and the numbers.'; return; }
     const wide = f.ok.some(a => a.length > 6);
+    if (GB) {
+      note.innerHTML = (f.open ? (s.tr === '1' ? '' : 'These stats only fit with Stat Exp. from battles. ') + 'Its Stat Exp. is not known, so each DV is a range. ' : '') +
+        (wide ? 'Type its stats in again at a higher level to narrow the ranges down.' : '');
+      return;
+    }
     note.innerHTML = (s.nat ? '' : '<b>Pick the nature</b> to get the right IVs, a neutral one is assumed. ') +
       (f.open ? (s.tr === '1' ? '' : 'These stats only fit with EVs. ') + 'Its EVs are not known, so each IV is a range. ' : '') +
       (wide && s.nat ? 'Type its stats in again at a higher level to narrow the ranges down.' : '');
@@ -2887,7 +3047,12 @@ window.RPAPP = function (BOOT) {
     const el = ev.target;
     if (el.id === 'es-nick') ES.nick = el.value.trim().slice(0, 12);
     else if (el.id === 'es-lv') { ES.lv = clampInt(el.value, 1, 100, 0); encIvRefresh(); }
-    else if (el.hasAttribute('data-esst')) { ES.st[+el.getAttribute('data-esst')] = clampInt(el.value, 0, 999, 0) || ''; encIvRefresh(); }
+    else if (el.hasAttribute('data-esst')) {
+      const k = +el.getAttribute('data-esst');
+      ES.st[k] = clampInt(el.value, 0, 999, 0) || '';
+      if (GEN1 && k === 3) ES.st[4] = ES.st[3];
+      encIvRefresh();
+    }
   }
   function refreshEnc() {
     const y = sheet.scrollTop;
@@ -2922,13 +3087,13 @@ window.RPAPP = function (BOOT) {
   function saveByHand() {
     const s = ES, p = s.p, typed = s.st.some(x => x > 0), f = typed ? esFit(s) : null;
     if (!s.lv) { toast('Type in its level'); return; }
-    if (typed && !f) { toast('These stats don’t fit: check the level, nature and numbers'); return; }
+    if (typed && !f) { toast(`These stats don’t fit: check the level${GB ? '' : ', nature'} and numbers`); return; }
     ES = null;
     closeSheet();
     if (s.m) {
       s.m.lv = s.lv;
       if (s.nat) s.m.nat = s.nat;
-      if (f) { useFit(s.m, f); toast(`IVs of ${monName(s.m)} worked out`); }
+      if (f) { useFit(s.m, f); toast(`${IVN}s of ${monName(s.m)} worked out`); }
       s.done();
       return;
     }
@@ -3119,7 +3284,7 @@ window.RPAPP = function (BOOT) {
   function itemSelect(cur) {
     const known = [];
     let h = `<select data-f="item"><option value=""${cur ? '' : ' selected'}>None</option>`;
-    (GEN5 ? CALC.BATTLE_ITEMS5 : GEN3 ? CALC.BATTLE_ITEMS3 : CALC.BATTLE_ITEMS).forEach(g => {
+    (GEN2 ? CALC.BATTLE_ITEMS2 : GEN5 ? CALC.BATTLE_ITEMS5 : GEN3 ? CALC.BATTLE_ITEMS3 : CALC.BATTLE_ITEMS).forEach(g => {
       h += `<optgroup label="${esc(g[0])}">` + g[1].map(n => { known.push(n); return `<option${n === cur ? ' selected' : ''}>${esc(n)}</option>`; }).join('') + '</optgroup>';
     });
     if (cur && known.indexOf(cur) < 0) h += `<option selected>${esc(cur)}</option>`;
@@ -3127,24 +3292,24 @@ window.RPAPP = function (BOOT) {
   }
   const fld = (label, input, note) => `<label class="fld"><span class="fl">${label}</span>${input}${note ? `<span class="fn">${note}</span>` : ''}</label>`;
   function statRows(m, lk) {
-    const calcd = CALC.calcStats(lk.stats, m.lv, m.iv, m.ev, m.nat, m.id);
-    const nat = CALC.NATURE[m.nat];
+    const calcd = statsAt(lk.stats, m.lv, m.iv, m.ev, m.nat, m.id);
+    const nat = GB ? null : CALC.NATURE[m.nat];
     const mark = k => (nat && nat[0] === k ? '<i class="up">+</i>' : nat && nat[1] === k ? '<i class="dn">−</i>' : '');
     if (m.st) {
       const f = ivFitAuto(m, m.st, false);
-      return '<div class="st-grid exact"><span class="sh">Stat</span><span class="sh">Base</span><span class="sh">In game</span><span class="sh">From IVs</span><span class="sh">IVs</span>' +
-        STAT_ABBR.map((n, k) => `<span class="sn">${n}${mark(k)}</span><span class="sb">${lk.stats[k]}</span>` +
+      return '<div class="st-grid exact"><span class="sh">Stat</span><span class="sh">Base</span><span class="sh">In game</span><span class="sh">From ' + IVN + 's</span><span class="sh">' + IVN + 's</span>' +
+        perStat(k => `<span class="sn">${STAT_ABBR[k]}${mark(k)}</span><span class="sb">${lk.stats[k]}</span>` +
           `<input type="number" inputmode="numeric" min="1" max="999" data-st="${k}" value="${m.st[k]}"><span class="sv muted" data-stv="${k}">${calcd[k]}</span>` +
-          `<span class="sv ivr" data-ivr="${k}">${ivText(f ? f.ok[k] : [])}</span>`).join('') + '</div>' +
-        '<div class="ed-acts2"><button type="button" class="linkbtn" data-useivs="1">Use these IVs (and go back to IVs &amp; EVs)</button></div>';
+          `<span class="sv ivr" data-ivr="${k}">${ivText(f ? f.ok[k] : [])}</span>`) + '</div>' +
+        '<div class="ed-acts2"><button type="button" class="linkbtn" data-useivs="1">Use these ' + IVN + 's</button></div>';
     }
-    return '<div class="st-grid"><span class="sh">Stat</span><span class="sh">Base</span><span class="sh">IV</span><span class="sh">EV</span><span class="sh">Value</span>' +
-      STAT_ABBR.map((n, k) => `<span class="sn">${n}${mark(k)}</span><span class="sb">${lk.stats[k]}</span>` +
-        `<input type="number" inputmode="numeric" min="0" max="31" data-iv="${k}" value="${m.iv[k]}">` +
-        `<input type="number" inputmode="numeric" min="0" max="255" step="4" data-ev="${k}" value="${m.ev[k]}">` +
-        `<span class="sv" data-stv="${k}">${calcd[k]}</span>`).join('') + '</div>' +
-      (m.ivr ? `<div class="mini-note ivr-note">IVs worked out from its stats: ${m.ivr.map((x, k) => `${STAT_ABBR[k]} <b>${x[0] === x[1] ? x[0] : x[0] + '–' + x[1]}</b>`).join(' · ')}. The middle of each range is used${m.evGuess ? ', with EVs that give the stats you typed in' : ''}.</div>`
-        : m.ivu ? `<div class="mini-note ivr-note">Its IVs are not known, ${IV_AVG} is used for each. Its level, nature and stats are enough to work them out.</div>` : '');
+    return `<div class="st-grid${GB ? ' gb' : ''}"><span class="sh">Stat</span><span class="sh">Base</span><span class="sh">${IVN}</span><span class="sh">${EVN}</span><span class="sh">Value</span>` +
+      perStat(k => `<span class="sn">${STAT_ABBR[k]}${mark(k)}</span><span class="sb">${lk.stats[k]}</span>` +
+        `<input type="number" inputmode="numeric" min="0" max="${IV_MAX}" data-iv="${k}" value="${m.iv[k]}"${GB && k === 0 ? ' readonly title="Follows from the other DVs"' : ''}>` +
+        `<input type="number" inputmode="numeric" min="0" max="${EV_MAX}"${GB ? '' : ' step="4"'} data-ev="${k}" value="${m.ev[k]}">` +
+        `<span class="sv" data-stv="${k}">${calcd[k]}</span>`) + '</div>' +
+      (m.ivr ? `<div class="mini-note ivr-note">${IVN}s worked out from its stats: ${STAT_IDX.map(k => { const x = m.ivr[k]; return `${STAT_ABBR[k]} <b>${x[0] === x[1] ? x[0] : x[0] + '–' + x[1]}</b>`; }).join(' · ')}. The middle of each range is used${m.evGuess ? `, with ${GB ? 'Stat Exp. that gives' : 'EVs that give'} the stats you typed in` : ''}.</div>`
+        : m.ivu ? `<div class="mini-note ivr-note">Its ${IVN}s are not known, ${IV_AVG} is used for each. Its level${GB ? '' : ', nature'} and stats are enough to work them out.</div>` : '');
   }
   function renderEdit(r) {
     const g = editTarget(r);
@@ -3170,10 +3335,10 @@ window.RPAPP = function (BOOT) {
       (g.kind === 'team' ? fld('Nickname', `<input type="text" data-f="nick" maxlength="12" value="${esc(m.nick)}" placeholder="${esc(formName(m))}" autocomplete="off">`) : '') +
       (g.list === 'dead' ? fld('How it fainted', `<input type="text" data-f="cause" maxlength="80" value="${esc(m.cause || '')}" placeholder="e.g. Roark’s Onix, Rock Slide crit" autocomplete="off">`) : '') +
       fld('Level', `<input type="number" inputmode="numeric" data-f="lv" min="1" max="100" value="${m.lv}">`) +
-      fld('Nature', `<select data-f="nat">${NATURES.map(n => `<option value="${n}"${n === m.nat ? ' selected' : ''}>${n}${natLabel(n)}</option>`).join('')}</select>`) +
+      (GB ? '' : fld('Nature', `<select data-f="nat">${NATURES.map(n => `<option value="${n}"${n === m.nat ? ' selected' : ''}>${n}${natLabel(n)}</option>`).join('')}</select>`) +
       fld('Ability', `<select data-f="ab">${abil.map(a => `<option${a === m.ab ? ' selected' : ''}>${esc(a)}</option>`).join('')}</select>`,
-        m.ab && D.abilities[m.ab] ? esc(D.abilities[m.ab]) : '') +
-      fld('Held item', itemSelect(m.item)) + '</div>';
+        m.ab && D.abilities[m.ab] ? esc(D.abilities[m.ab]) : '')) +
+      (GEN1 ? '' : fld('Held item', itemSelect(m.item))) + '</div>';
     const hl = h; h = '';
     h += '<div class="card"><h2>Moves</h2><div class="ed-moves">' + [0, 1, 2, 3].map(k => {
       const mi = m.mv[k], mv = mi != null ? MOVES[mi] : null;
@@ -3183,11 +3348,11 @@ window.RPAPP = function (BOOT) {
     }).join('') + '</div>' +
       (g.kind === 'team' ? '<div class="ed-acts2"><button type="button" class="linkbtn" data-defmoves="1">Use its level-up moves for this level</button></div>' : '') + '</div>';
     const evSum = sum(m.ev);
-    h += `<div class="card"><h2>Stats<span class="meta" data-evsum>${m.st ? '' : `EVs ${evSum} / 510`}</span></h2>` +
-      (m.st || g.kind === 'opp' ? `<div class="seg ed-mode"><button type="button" data-stmode="calc" class="${m.st ? '' : 'on'}">From IVs &amp; EVs</button><button type="button" data-stmode="exact" class="${m.st ? 'on' : ''}">Type in stats</button></div>` : '') +
+    h += `<div class="card"><h2>Stats<span class="meta" data-evsum>${m.st || GB ? '' : `EVs ${evSum} / 510`}</span></h2>` +
+      (m.st || g.kind === 'opp' ? `<div class="seg ed-mode"><button type="button" data-stmode="calc" class="${m.st ? '' : 'on'}">From ${IVN}s${GB ? '' : ' &amp; EVs'}</button><button type="button" data-stmode="exact" class="${m.st ? 'on' : ''}">Type in stats</button></div>` : '') +
       `<div id="st-wrap">${statRows(m, lk)}</div>` +
       (m.st ? '<div class="mini-note">Copy the stats from the summary screen in your game. The calculator uses these exactly.</div>'
-        : g.kind === 'opp' || g.list === 'dead' ? '' : `<div class="ed-acts2"><button type="button" class="btn${m.ivu ? ' primary' : ''}" data-fromstats="1">${ICON.edit}<span>Work out IVs from its stats</span></button></div>`) + '</div>';
+        : g.kind === 'opp' || g.list === 'dead' ? '' : `<div class="ed-acts2"><button type="button" class="btn${m.ivu ? ' primary' : ''}" data-fromstats="1">${ICON.edit}<span>Work out ${IVN}s from its stats</span></button></div>`) + '</div>';
     const hr = h; h = '';
     h += '<div class="card ed-acts">';
     const faintBtn = NUZ ? `<button type="button" class="btn danger" data-faint="1">${ICON.skull}<span>Dead</span></button>` : '';
@@ -3219,14 +3384,26 @@ window.RPAPP = function (BOOT) {
   // Live update of the stat values while typing
   function refreshEditStats(g) {
     const m = g.mon, lk = look(mon(m.id), m.fi);
-    const calcd = CALC.calcStats(lk.stats, m.lv, m.iv, m.ev, m.nat, m.id);
+    const calcd = statsAt(lk.stats, m.lv, m.iv, m.ev, m.nat, m.id);
     $$('[data-stv]', views.detail).forEach(el => { el.textContent = calcd[+el.getAttribute('data-stv')]; });
     if (m.st) {
       const f = ivFitAuto(m, m.st, false);
       $$('[data-ivr]', views.detail).forEach(el => { el.innerHTML = ivText(f ? f.ok[+el.getAttribute('data-ivr')] : []); });
     }
     const evs = $('[data-evsum]', views.detail);
-    if (evs && !m.st) { const n = sum(m.ev); evs.textContent = `EVs ${n} / 510`; evs.classList.toggle('bad', n > 510); }
+    if (evs && !m.st && !GB) { const n = sum(m.ev); evs.textContent = `EVs ${n} / 510`; evs.classList.toggle('bad', n > 510); }
+  }
+  // Gen 1 and 2: both Special stats share one DV and one Stat Exp. value, and the HP DV follows from the others
+  function setPair(m, key, k, v) {
+    m[key][k] = v;
+    if (!GB || (k !== 3 && k !== 4)) return;
+    m[key][7 - k] = v;
+    $$(`[data-${key}="${7 - k}"]`, views.detail).forEach(el => { el.value = v; });
+  }
+  function setIv(m, k, v) {
+    if (GB && k === 0) return;
+    setPair(m, 'iv', k, v);
+    if (GB) { m.iv[0] = hpDv(m.iv); const el = $('[data-iv="0"]', views.detail); if (el) el.value = m.iv[0]; }
   }
   function onEditInput(ev) {
     const r = parse(cur().h);
@@ -3241,9 +3418,9 @@ window.RPAPP = function (BOOT) {
     else if (f === 'nat') m.nat = el.value;
     else if (f === 'ab') m.ab = el.value;
     else if (f === 'item') m.item = el.value;
-    else if (el.hasAttribute('data-iv')) { if (el.value === '') return; m.iv[+el.getAttribute('data-iv')] = clampInt(el.value, 0, 31, IV_AVG); delete m.ivGuess; delete m.ivu; delete m.ivr; const n = $('.ivr-note', views.detail); if (n) n.remove(); }
-    else if (el.hasAttribute('data-ev')) { if (el.value === '') return; m.ev[+el.getAttribute('data-ev')] = clampInt(el.value, 0, 255, 0); delete m.evGuess; }
-    else if (el.hasAttribute('data-st')) { if (el.value === '') return; m.st[+el.getAttribute('data-st')] = clampInt(el.value, 1, 999, 1); }
+    else if (el.hasAttribute('data-iv')) { if (el.value === '') return; setIv(m, +el.getAttribute('data-iv'), clampInt(el.value, 0, IV_MAX, IV_AVG)); delete m.ivGuess; delete m.ivu; delete m.ivr; const n = $('.ivr-note', views.detail); if (n) n.remove(); }
+    else if (el.hasAttribute('data-ev')) { if (el.value === '') return; setPair(m, 'ev', +el.getAttribute('data-ev'), clampInt(el.value, 0, EV_MAX, 0)); delete m.evGuess; }
+    else if (el.hasAttribute('data-st')) { if (el.value === '') return; const k = +el.getAttribute('data-st'); m.st[k] = clampInt(el.value, 1, 999, 1); if (GEN1 && k === 3) m.st[4] = m.st[3]; }
     else return;
     refreshEditStats(g);
     if (!live) editChanged(g, f === 'nat' || f === 'ab');
@@ -3316,10 +3493,10 @@ window.RPAPP = function (BOOT) {
     }
     if (t.closest('[data-useivs]') && m.st) {
       const f = ivFitAuto(m, m.st, false);
-      if (!f) { toast('These stats don’t fit: check the level, nature and EVs'); return true; }
+      if (!f) { toast(`These stats don’t fit: check the level${GB ? '' : ', nature'} and ${EVN}${GB ? '' : 's'}`); return true; }
       useFit(m, f);
       editChanged(g, true);
-      toast('IVs set from the stats');
+      toast(IVN + 's set from the stats');
       return true;
     }
     if (t.closest('[data-remove]') && g.kind === 'team') {
@@ -3356,10 +3533,13 @@ window.RPAPP = function (BOOT) {
 
   // ---------------------------------------------------------------- battle calculator
   const STATUSES = [['', 'None'], ['brn', 'Burn'], ['par', 'Paralysis'], ['psn', 'Poison'], ['tox', 'Bad poison'], ['slp', 'Sleep'], ['frz', 'Freeze']];
-  const BOOSTS = ['Atk', 'Def', 'SpA', 'SpD', 'Spe', 'Accuracy', 'Evasion'];
-  const WEATHERS = [['', 'None'], ['sun', 'Sun'], ['rain', 'Rain'], ['sand', 'Sand'], ['hail', 'Hail']];
+  const BOOSTS = ['Atk', 'Def', GEN1 ? 'Special' : 'SpA', 'SpD', 'Spe', 'Accuracy', 'Evasion'];
+  const WEATHERS = GEN1 ? [] : [['', 'None'], ['sun', 'Sun'], ['rain', 'Rain'], ['sand', 'Sand']].concat(GEN2 ? [] : [['hail', 'Hail']]);
   // Gen 3: the Badges that raise the stats of your Pokémon (each step holds until the next one)
-  const BADGE_STEPS = [[0, 'None'], [1, '1 or 2'], [3, '3 or 4'], [5, '5 or 6'], [7, '7 or 8']];
+  const BADGE_STEPS = GEN2 ? [[0, 'None'], [1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5'], [6, '6'], [7, '7'], [8, '8'], [16, 'All 16']] : [[0, 'None'], [1, '1 or 2'], [3, '3 or 4'], [5, '5 or 6'], [7, '7 or 8']];
+  const BADGE_TEXT = GEN1 ? 'Badges raise the stats of your own Pokémon by an eighth: Attack with the Boulder Badge, Defense with the Thunder Badge, Speed with the Soul Badge, Special with the Volcano Badge.'
+    : GEN2 ? 'Johto Badges raise the stats of your own Pokémon by an eighth: Attack with the 1st, Speed with the 3rd, Defense with the 6th, Sp. Atk and sometimes Sp. Def with the 7th. Each Badge also makes moves of its Gym’s type an eighth stronger.'
+      : 'Badges raise the stats of your own Pokémon by 10%: Attack with the 1st Badge, Speed with the 3rd, Defense with the 5th, Sp. Atk and Sp. Def with the 7th.' + (FR ? ' They do not count in the Trainer Tower.' : ' They do not count in the Battle ' + (EM ? 'Frontier.' : 'Tower.'));
   const freshSt = () => ({ hp: 100, status: '', boosts: [0, 0, 0, 0, 0, 0, 0] });
   const freshField = () => ({ weather: '', double: false, refl: [false, false], ls: [false, false], trickRoom: false, gravity: false, badges: 0 });
   function cleanSt(st) {
@@ -3377,7 +3557,7 @@ window.RPAPP = function (BOOT) {
     const f = Object.assign(freshField(), c.field || {});
     if (!Array.isArray(f.refl) || f.refl.length !== 2) f.refl = [false, false];
     if (!Array.isArray(f.ls) || f.ls.length !== 2) f.ls = [false, false];
-    f.badges = clampInt(f.badges, 0, 8, 0);
+    f.badges = clampInt(f.badges, 0, GEN2 ? 16 : 8, 0);
     // calc.me is a slot of the team of a run: start from the first slot when another run is active
     const o = { nSets: BSETS.length, run: RUN.id, me: typeof c.me === 'number' && (c.run === RUN.id || c.run == null) ? c.me : 0, meMon: cleanMon(c.meMon), opp: null,
       meBox: c.run === RUN.id && typeof c.meBox === 'string' ? c.meBox : '',
@@ -3400,9 +3580,9 @@ window.RPAPP = function (BOOT) {
   function setToMon(s) {
     const p = mon(s.p), lk = look(p, s.fi);
     const m = cleanMon({ id: s.p, fi: s.fi, lv: s.lv, nat: s.nat, ab: s.ab || lk.abilities[0] || '', item: s.item,
-      mv: s.mv.filter(x => typeof x === 'number'), iv: six(s.iv == null ? 31 : s.iv), ev: six(0) });
-    if (!s.nat) m.natUnknown = true;
-    if (!s.ab) m.abUnknown = true;
+      mv: s.mv.filter(x => typeof x === 'number'), iv: s.ivs || six(s.iv == null ? 31 : s.iv), ev: six(0) });
+    if (!s.nat && !GB) m.natUnknown = true;
+    if (!s.ab && !GB) m.abUnknown = true;
     if (s.guess) m.guess = true;
     if (s.ivGuess) m.ivGuess = true;
     return m;
@@ -3425,7 +3605,7 @@ window.RPAPP = function (BOOT) {
     const stats = monStats(m);
     return { id: m.id, name: monName(m), types: lk.types, lv: m.lv, stats: stats, hp: Math.max(1, Math.round(stats[0] * st.hp / 100)),
       ability: m.ab, item: m.item, status: st.status, boosts: st.boosts, kg: p.kg || 0, iv: m.iv,
-      nfe: !!(EVO_FROM[m.id] && EVO_FROM[m.id].length), gen: D.gen || 4 };
+      base: lk.stats, nfe: !!(EVO_FROM[m.id] && EVO_FROM[m.id].length), gen: D.gen || 4 };
   }
   const fmt1 = x => (Math.round(x * 10) / 10).toFixed(1).replace(/\.0$/, '');
   function fmtChance(p) {
@@ -3500,15 +3680,16 @@ window.RPAPP = function (BOOT) {
       `<div class="cs-name">${esc(monName(m))} <span class="lvl">Lv. ${m.lv}</span>${side === 'opp' && calc.opp && calc.opp.who && calc.opp.split > 0
         ? (n => `<span class="owner o${n}">${esc(calc.opp.who[n])}</span>`)(calc.opp.k >= calc.opp.split ? 1 : 0) : ''}</div>` +
       `<div class="types">${lk.types.map(t => typePill(t, true)).join('')}</div>` +
-      `<div class="cs-sub">${subLinks(m.ab, m.item, (m.item ? '' : 'No item · ') + m.nat + (m.natUnknown ? '?' : ''))}</div>` +
+      `<div class="cs-sub">${GEN1 ? '' : subLinks(m.ab, m.item, GB ? (m.item ? '' : 'No item') : (m.item ? '' : 'No item · ') + m.nat + (m.natUnknown ? '?' : ''))}</div>` +
       (flags.length ? `<div class="cs-flags">${esc(flags.join(' · '))}</div>` : '') + '</div>' +
       `<a class="icon-btn edit" href="${editHref}" aria-label="Edit">${ICON.edit}</a></div>` +
-      `<div class="cs-stats">${stats.map((x, k) => `<span${k === 0 && st.hp !== 100 ? ' class="hl"' : ''}><small>${STAT_ABBR[k]}</small>${k === 0 && st.hp !== 100 ? curHp + '/' : ''}${x}</span>`).join('')}</div>` +
-      (side === 'opp' && ivAll != null && !sum(m.ev) ? `<div class="cs-iv">IVs ${ivAll}${m.ivGuess ? ' (assumed)' : ''} · EVs 0</div>` : '') +
+      `<div class="cs-stats">${perStat(k => `<span${k === 0 && st.hp !== 100 ? ' class="hl"' : ''}><small>${STAT_ABBR[k]}</small>${k === 0 && st.hp !== 100 ? curHp + '/' : ''}${stats[k]}</span>`)}</div>` +
+      (GB && side === 'opp' && !sum(m.ev) ? `<div class="cs-iv">DVs ${dvText(m.iv)}</div>` : '') +
+      (!GB && side === 'opp' && ivAll != null && !sum(m.ev) ? `<div class="cs-iv">IVs ${ivAll}${m.ivGuess ? ' (assumed)' : ''} · EVs 0</div>` : '') +
       `<details class="cs-more" data-ui="${side}"${open}><summary>Stat stages, status &amp; HP${changed ? ' <span class="dot-on"></span>' : ''}</summary>` +
       `<div class="cs-hp"><span>Current HP</span><input type="number" inputmode="numeric" min="1" max="100" data-chp="${side}" value="${st.hp}"><span>% = ${curHp} / ${stats[0]} HP</span></div>` +
       `<div class="cs-lbl">Status</div><div class="cs-status">${STATUSES.map(x => `<button type="button" class="chip${st.status === x[0] ? ' on' : ''}" data-cst="${side}:${x[0]}">${x[1]}</button>`).join('')}</div>` +
-      `<div class="cs-lbl">Stat stages</div><div class="boosts">${BOOSTS.map((b, k) => `<div class="bst"><span class="bn">${b}</span>` +
+      `<div class="cs-lbl">Stat stages</div><div class="boosts">${BOOSTS.map((b, k) => GEN1 && k === 3 ? '' : `<div class="bst"><span class="bn">${b}</span>` +
         `<button type="button" class="bb" data-cb="${side}:${k}:-1" aria-label="Lower ${b}">−</button><span class="bv${st.boosts[k] > 0 ? ' up' : st.boosts[k] < 0 ? ' dn' : ''}">${st.boosts[k] > 0 ? '+' : ''}${st.boosts[k]}</span>` +
         `<button type="button" class="bb" data-cb="${side}:${k}:1" aria-label="Raise ${b}">+</button></div>`).join('')}</div>` +
       (changed ? `<button type="button" class="linkbtn" data-creset="${side}">Reset stages, status and HP</button>` : '') +
@@ -3518,12 +3699,12 @@ window.RPAPP = function (BOOT) {
     const f = calc.field;
     const tg = (k, label, on) => `<button type="button" class="chip${on ? ' on' : ''}" data-ct="${k}">${label}</button>`;
     return '<div class="group-h">Field</div><div class="card cfield">' +
-      `<div class="seg" data-cwseg="1">${WEATHERS.map(w => `<button type="button" data-cw="${w[0]}" class="${f.weather === w[0] ? 'on' : ''}">${w[1]}</button>`).join('')}</div>` +
+      (WEATHERS.length ? `<div class="seg" data-cwseg="1">${WEATHERS.map(w => `<button type="button" data-cw="${w[0]}" class="${f.weather === w[0] ? 'on' : ''}">${w[1]}</button>`).join('')}</div>` : '') +
       '<div class="cf-tg">' + tg('refl0', 'Your Reflect', f.refl[0]) + tg('ls0', 'Your Light Screen', f.ls[0]) +
       tg('refl1', 'Their Reflect', f.refl[1]) + tg('ls1', 'Their Light Screen', f.ls[1]) +
-      tg('double', 'Double battle', f.double) + (GEN3 ? '' : tg('trickRoom', 'Trick Room', f.trickRoom) + tg('gravity', 'Gravity', f.gravity)) + '</div>' +
-      (GEN3 ? `<div class="cs-lbl">Your Badges</div><div class="cf-tg">${BADGE_STEPS.map(x => `<button type="button" class="chip${f.badges === x[0] ? ' on' : ''}" data-cbadge="${x[0]}">${x[1]}</button>`).join('')}</div>` +
-        '<div class="mini-note cf-note">Badges raise the stats of your own Pokémon by 10%: Attack with the 1st Badge, Speed with the 3rd, Defense with the 5th, Sp. Atk and Sp. Def with the 7th.' + (EM ? ' They do not count in the Battle Frontier.' : ' They do not count in the Trainer Tower.') + '</div>' : '') + '</div>';
+      (GB ? '' : tg('double', 'Double battle', f.double)) + (GEN3 || GB ? '' : tg('trickRoom', 'Trick Room', f.trickRoom) + tg('gravity', 'Gravity', f.gravity)) + '</div>' +
+      (GEN3 || GB ? `<div class="cs-lbl">Your Badges</div><div class="cf-tg">${BADGE_STEPS.map(x => `<button type="button" class="chip${f.badges === x[0] ? ' on' : ''}" data-cbadge="${x[0]}">${x[1]}</button>`).join('')}</div>` +
+        `<div class="mini-note cf-note">${BADGE_TEXT}</div>` : '') + '</div>';
   }
   function speedHtml(A, B, me, opp) {
     const f = calc.field;
@@ -3539,7 +3720,7 @@ window.RPAPP = function (BOOT) {
     const prio = (m, who) => m.mv.filter(mi => MOVES[mi] && prioOf(m, mi)).map(mi => `${who}: ${MOVES[mi][0]} (${prioOf(m, mi) > 0 ? '+' : ''}${prioOf(m, mi)})`);
     const pl = prio(me, monName(me)).concat(prio(opp, monName(opp)));
     if (pl.length) notes.push('Priority moves go first whatever the Speed: ' + pl.join(', ') + '.');
-    [[A, me], [B, opp]].forEach(x => { if (x[0].item === 'Quick Claw') notes.push(`${monName(x[1])}’s Quick Claw lets it move first 20% of the time.`); });
+    [[A, me], [B, opp]].forEach(x => { if (x[0].item === 'Quick Claw') notes.push(`${monName(x[1])}’s Quick Claw lets it move first ${GEN2 ? 23 : 20}% of the time.`); });
     if (opp.ab === 'Intimidate') notes.push(`${monName(opp)}’s Intimidate lowers your Attack by one stage when it comes in. Set it under “Stat stages” above.`);
     if (me.ab === 'Intimidate') notes.push(`${monName(me)}’s Intimidate lowers their Attack by one stage when it comes in.`);
     if (opp.ab === 'Unburden' && opp.item) notes.push(`${monName(opp)}’s Speed doubles once its item is used up (Unburden).`);
@@ -3550,7 +3731,7 @@ window.RPAPP = function (BOOT) {
   function resultsHtml(me, opp) {
     const f = calc.field;
     const A = battler(me, calc.meSt), B = battler(opp, calc.oppSt);
-    if (GEN3) A.badges = f.badges;
+    if (GEN3 || GB) A.badges = f.badges;
     const sA = CALC.speedOf(A, f), sB = CALC.speedOf(B, f);
     const meFirst = sA === sB ? null : ((sA > sB) !== !!f.trickRoom);
     const base = { weather: f.weather, double: f.double, gravity: f.gravity, trickRoom: f.trickRoom };
@@ -3563,7 +3744,11 @@ window.RPAPP = function (BOOT) {
     h += `<div class="c-meatt"><div class="group-h">${esc(monName(me))} attacks <small>vs ${esc(monName(opp))}</small></div><div class="card cres">${list(A, B, me, fMe)}</div></div>`;
     h += `<div class="c-oppatt"><div class="group-h">${esc(monName(opp))} attacks <small>vs ${esc(monName(me))}</small></div><div class="card cres">${list(B, A, opp, fOpp)}` +
       (opp.guess ? '<div class="mini-note">Its moves are a guess (last four level-up moves).</div>' : '') + '</div></div>';
-    h += `<div class="c-foot mini-note calc-foot">Damage uses ${B2 ? 'the Black 2 and White 2' : GEN5 ? 'the Black and White' : EM ? 'Emerald’s' : FR ? 'the FireRed and LeafGreen' : 'Platinum’s'} formula, with random rolls from 85 to 100%. KO chances leave out critical hits and healing such as Leftovers or Berries. Tap a move for crits and all rolls.</div>`;
+    if (GB) {
+      h += `<div class="c-foot mini-note calc-foot">Damage uses the ${esc(GI.short.replace(' / ', ' and '))} formula, with random rolls from 85 to 100%. ${GEN1 ? 'Even moves with 100% accuracy miss 1 time in 256. ' : ''}KO chances leave out critical hits and healing. Tap a move for crits and all rolls.</div>`;
+      return h;
+    }
+    h += `<div class="c-foot mini-note calc-foot">Damage uses ${DP ? 'the Diamond and Pearl' : HG ? 'the HeartGold and SoulSilver' : RS ? 'the Ruby and Sapphire' : B2 ? 'the Black 2 and White 2' : GEN5 ? 'the Black and White' : EM ? 'Emerald’s' : FR ? 'the FireRed and LeafGreen' : 'Platinum’s'} formula, with random rolls from 85 to 100%. KO chances leave out critical hits and healing such as Leftovers or Berries. Tap a move for crits and all rolls.</div>`;
     return h;
   }
   function renderCalcRoot() {
@@ -3659,7 +3844,7 @@ window.RPAPP = function (BOOT) {
     if (kind === 'mon') {
       speciesPicker('Any Pokémon', id => {
         const m = newMon(id, myMon() ? myMon().lv : 50);
-        m.iv = six(31); delete m.ivu;
+        m.iv = six(IV_MAX); delete m.ivu;
         calc.opp = { label: 'Any Pokémon', link: '', sets: [], k: 0, mon: m };
         calc.oppSt = freshSt();
         rerenderCalc();
@@ -3782,6 +3967,33 @@ window.RPAPP = function (BOOT) {
   // ---------------------------------------------------------------- More tab
   const TM_LINE = '<p>Pokémon and all related names are trademarks of Nintendo, Game Freak and The Pokémon Company. This is a free fan project, not affiliated with them';
   const ART_LINE = '<p>Pictures of the games: box covers from the <a href="https://github.com/libretro-thumbnails">libretro-thumbnails</a> project, and fan-made covers of the ROM hacks from the <a href="https://gamesdb.launchbox-app.com">LaunchBox Games Database</a>.</p>';
+  // ---- texts of the games that came later: sources, help and the notes page
+  const ABOUT_SRC = {
+    dp: { t: 'Diamond / Pearl', g: '<i>Pokémon Diamond</i> and <i>Pokémon Pearl</i>', rom: 'Diamond', other: 'Pearl', src: 'pret/pokediamond', both: 'pret/pokeplatinum',
+      a: 'Pokémon, moves, learnsets, wild Pokémon, trainers, items, shops, TMs, sprites and the item map' },
+    hgss: { t: 'HeartGold / SoulSilver', g: '<i>Pokémon HeartGold</i> and <i>Pokémon SoulSilver</i>', rom: 'SoulSilver', other: 'HeartGold', src: 'pret/pokeheartgold',
+      a: 'Pokémon, moves, learnsets, wild Pokémon, trainers, items, shops, TMs, move tutors, sprites and the item map' },
+    rs: { t: 'Ruby / Sapphire', g: '<i>Pokémon Ruby</i> and <i>Pokémon Sapphire</i>', src: 'pret/pokeruby', a: 'Pokémon, moves, learnsets, wild Pokémon, trainers, items, shops, sprites and the item map' },
+    gs: { t: 'Gold / Silver', g: '<i>Pokémon Gold</i> and <i>Pokémon Silver</i>', src: 'pret/pokegold', a: 'Pokémon, moves, learnsets, wild Pokémon, trainers, items, shops, sprites and the item map' },
+    cr: { t: 'Crystal', g: '<i>Pokémon Crystal</i>', src: 'pret/pokecrystal', a: 'Pokémon, moves, learnsets, wild Pokémon, trainers, items, shops, sprites and the item map' },
+    rb: { t: 'Red / Blue', g: '<i>Pokémon Red</i> and <i>Pokémon Blue</i>', src: 'pret/pokered', a: 'Pokémon, moves, learnsets, wild Pokémon, trainers, items, shops, sprites and the item map' },
+    ye: { t: 'Yellow', g: '<i>Pokémon Yellow</i>', src: 'pret/pokeyellow', a: 'Pokémon, moves, learnsets, wild Pokémon, trainers, items, shops, sprites and the item map' }
+  };
+  function aboutNew(x) {
+    const gh = r => `<a href="https://github.com/${r}">${r}</a>`;
+    return `<p><b>${x.t} mode</b> covers the original ${x.g}, English version${VERSIONS.length ? 's' : ''}. It works without internet.</p><p><b>Data sources</b></p><ul>` +
+      `<li>${x.a} from the files of the ${x.rom || GI.short.replace(' / ', ' and ')} cartridge${!x.rom && VERSIONS.length ? 's' : ''}.</li>` +
+      `<li>${x.other ? `What is different in ${x.other}, the names` : 'The names'} of places and people, story events, gifts and the battle rules from the ${gh(x.src)}${x.both ? ` and ${gh(x.both)} decompilations` : GB ? ' disassembly' : ' decompilation'}.</li>` +
+      '<li>Spelling of names, evolution texts and item texts from <a href="https://pokeapi.co/">PokéAPI</a>.</li></ul>' + ART_LINE + TM_LINE + '.</p>';
+  }
+  // What depends on the version, and the line of the notes menu
+  const SIDE_TEXT = { fr: 'Some wild Pokémon, gifts and trades', b2w2: 'Some wild Pokémon, legendaries, gifts and trades', rs: 'Some wild Pokémon, legendaries and the evil team', rb: 'Some wild Pokémon and Game Corner prizes',
+    gs: 'Some wild Pokémon and Game Corner prizes', dp: 'Some wild Pokémon, legendaries and held items', hgss: 'Some wild Pokémon and Game Corner prizes' }[GAME] || 'Some wild Pokémon, events, trainers and the last Gym Leader';
+  const NOTES_LINE = { em: 'Tides, outbreaks, Feebas, fishing, rematches', fr: 'Versions, fishing, hidden items, the Sevii Islands', b2w2: 'Seasons, versions, Challenge Mode, Hidden Grottoes, move tutors',
+    pt: 'Times of day, swarms, dual-slot, Honey Trees', rp: 'Times of day, fishing, Honey Trees, Poké Radar', dp: 'Times of day, versions, swarms, dual-slot, Honey Trees', hgss: 'Times of day, versions, Headbutt, radio, Safari Zone, move tutors',
+    rs: 'Versions, tides, outbreaks, Feebas, fishing', gs: 'Times of day, versions, Headbutt, swarms, DVs', cr: 'Times of day, Headbutt, swarms, DVs', rb: 'Versions, fishing, DVs, old battle rules', ye: 'Pikachu, the rival’s Eevee, DVs, old battle rules' }[GAME] ||
+    'Seasons, versions, rustling grass, dust clouds, ripples';
+
   const ABOUT = '<p><b>RunDex</b> is an unofficial Pokédex, team and Nuzlocke tracker and battle calculator for your runs.</p>' + ({
     pt: '<p><b>Platinum mode</b> covers the original <i>Pokémon Platinum</i>, English version. It works without internet.</p>' +
       '<p><b>Data sources</b></p><ul>' +
@@ -3833,7 +4045,7 @@ window.RPAPP = function (BOOT) {
       '<li>English names and item texts from <a href="https://pokeapi.co/">PokéAPI</a>.</li>' +
       '<li>The battle calculator uses the Black and White damage rules as the <a href="https://github.com/smogon/damage-calc">Smogon damage calculator</a> and <a href="https://github.com/smogon/pokemon-showdown">Pokémon Showdown</a> write them.</li></ul>' +
       ART_LINE + TM_LINE + ' or with Drayano.</p>'
-  }[GAME] || '');
+  }[GAME] || (ABOUT_SRC[GAME] ? aboutNew(ABOUT_SRC[GAME]) : ''));
   function menuLink(h, icon, title, sub) {
     return `<a href="${h}">${ICON[icon]}<span class="t">${esc(title)}<small>${esc(sub)}</small></span>${ICON.chev}</a>`;
   }
@@ -3847,10 +4059,10 @@ window.RPAPP = function (BOOT) {
       (BASE ? `<div class="setting"><div class="lbl">Changes from ${esc(BASE_SHORT)} on Pokémon pages</div>${seg('chg', [['btn', 'On a button'], ['always', 'Always shown']])}` +
         `<div class="help">Pokémon pages show the ${esc(GAME_NAME)} data. The “Compare with ${esc(BASE_SHORT)}” button shows what Drayano changed.</div></div>` : '') +
       (VERSIONS.length ? `<div class="setting"><div class="lbl">Your version</div>${seg('side', [['', 'Both']].concat(VERSIONS.map(v => [v[0], esc(v[1])])))}` +
-        '<div class="help">' + (FR ? 'Some wild Pokémon, gifts and trades' : B2 ? 'Some wild Pokémon, legendaries, gifts and trades' : 'Some wild Pokémon, events, trainers and the last Gym Leader') + ' depend on the version. Pick yours to hide what only the other version has.</div></div>' : '') +
-      `<div class="setting"><div class="lbl">Your starter</div>${seg('starter', STARTERS.map(x => [x[0], x[2]]))}` +
+        '<div class="help">' + SIDE_TEXT + ' depend on the version. Pick yours to hide what only the other version has.</div></div>' : '') +
+      (PICK_STARTER || HEROES.length ? `<div class="setting"><div class="lbl">Your starter</div>${seg('starter', STARTERS.map(x => [x[0], x[2]]))}` +
       (HEROES.length ? `<div class="lbl sp">You play as</div>${seg('hero', HEROES)}` : '') +
-      `<div class="help">${B2 ? 'Trainers uses this to show Hugh’s teams in your game.' : GEN5 ? 'Trainers uses this to show the teams of Cheren, Bianca and the first Gym Leader in your game.' : GEN3 ? 'Trainers uses this to show the teams of your rival in your game.' : 'Trainers uses this to show the teams Barry, Dawn and Lucas use in your game.'}</div></div>` +
+      `<div class="help">${B2 ? 'Trainers uses this to show Hugh’s teams in your game.' : GEN5 ? 'Trainers uses this to show the teams of Cheren, Bianca and the first Gym Leader in your game.' : GEN3 || GB || HG ? 'Trainers uses this to show the teams of your rival in your game.' : `Trainers uses this to show the teams ${DP ? 'Barry uses' : 'Barry, Dawn and Lucas use'} in your game.`}</div></div>` : '') +
       `<div class="setting"><div class="lbl">Theme</div>${seg('theme', [['auto', 'System'], ['light', 'Light'], ['dark', 'Dark']])}</div>` +
       '</div>' +
       '<div class="group-h">Runs</div><div class="card menu">' +
@@ -3858,9 +4070,9 @@ window.RPAPP = function (BOOT) {
       '</div>' +
       '<div class="group-h">Guides</div><div class="card menu">' +
       menuLink('#/more/events', 'gift', 'Gifts & events', 'Gift Pokémon, legendaries, trades') +
-      menuLink('#/more/items', 'bag', 'Item locations', PT || GEN3 ? 'Evolution items, held items and more' : 'Evolution stones, held items and more') +
+      menuLink('#/more/items', 'bag', 'Item locations', GEN1 ? 'Evolution stones' : PT || TABLES && !GEN5 ? 'Evolution items, held items and more' : 'Evolution stones, held items and more') +
       menuLink('#/more/tms', 'disc', 'TMs & HMs', 'Where to get every TM and HM') +
-      menuLink('#/more/notes', 'info', 'Game notes', EM ? 'Tides, outbreaks, Feebas, fishing, rematches' : FR ? 'Versions, fishing, hidden items, the Sevii Islands' : B2 ? 'Seasons, versions, Challenge Mode, Hidden Grottoes, move tutors' : GEN5 ? 'Seasons, versions, rustling grass, dust clouds, ripples' : PT ? 'Times of day, swarms, dual-slot, Honey Trees' : 'Times of day, fishing, Honey Trees, Poké Radar') +
+      menuLink('#/more/notes', 'info', 'Game notes', NOTES_LINE) +
       '</div>' +
       '<div class="group-h">Your progress</div><div class="card"><div class="setting">' +
       `<div class="lbl">${caught.size} of ${MON.length} caught</div><div class="progress"><i style="width:${(caught.size / MON.length * 100).toFixed(1)}%"></i></div>` +
@@ -3990,9 +4202,36 @@ window.RPAPP = function (BOOT) {
   function mrow(icon, label, lvl, val) {
     return `<div class="where-m">${icon}<span class="ml">${label}${lvl ? `<small>${lvl}</small>` : ''}</span><span class="mv">${val}</span></div>`;
   }
+  const encMi = m => { const i = encIcon(m); return i.indexOf('<span') === 0 ? i : `<span class="mi">${i}</span>`; };
+  // Games with times of day: one row per method and version, with the rate at each time
+  function timeRows(ar) {
+    const rows = {}, now = zNow(), vr = v => (v ? VERSIONS.map(x => x[0]).indexOf(v) + 1 : 0);
+    Object.keys(ar.r).forEach(k => {
+      const x = rateKey(k), lv = ar.lv[k], c = ar.c[k] || '', id = [x.m, x.v, c].join('|');
+      const o = rows[id] = rows[id] || { m: x.m, v: x.v, c: c, r: [0, 0, 0], lv: null, on: {} };
+      TIMES.forEach((z, i) => { if (!x.z || x.z.indexOf(z) >= 0) { o.r[i] += ar.r[k]; o.on[z] = 1; } });
+      if (lv) o.lv = o.lv ? [Math.min(o.lv[0], lv[0]), Math.max(o.lv[1], lv[1])] : lv.slice();
+    });
+    // The same in both versions: one row
+    Object.keys(rows).forEach(k => {
+      const o = rows[k];
+      if (!o || !o.v || o.v !== VERSIONS[0][0]) return;
+      const k2 = [o.m, VERSIONS[1][0], o.c].join('|'), t = rows[k2], tag = x => JSON.stringify([x.r, x.lv, x.on]);
+      if (t && tag(t) === tag(o)) { o.v = ''; delete rows[k2]; }
+    });
+    return Object.keys(rows).map(k => rows[k]).sort((a, b) => methodRank(a.m) - methodRank(b.m) || vr(a.v) - vr(b.v)).map(o => {
+      const M = METHOD[o.m] || [o.m], on = TIMES.filter(z => o.on[z]), w = o.r, none = !sum(w);
+      const val = none ? (o.c ? '' : '<span class="muted">daily</span>')
+        : w[0] === w[1] && w[1] === w[2] ? `<b>${w[0]}%</b>`
+          : `<span class="rates">${TIMES.map((z, i) => `<span class="${w[i] ? '' : 'off'}${z === now && w[i] ? ' now' : ''}" title="${zName(z)}">${EMOJI[TIME[z]]}&nbsp;${w[i] ? w[i] + '%' : '–'}</span>`).join('')}</span>`;
+      const sub = [lvText(o.lv), o.c, none && on.length < 3 ? on.map(zName).join(', ') : ''].filter(Boolean).join(' · ');
+      return mrow(encMi(o.m), esc(M[0]) + (o.v && !settings.side ? ' ' + verTag(o.v) : ''), esc(sub), val);
+    }).join('');
+  }
   // Gen 3 and 5: one row per method, version and seasons
   function tableRows(ar) {
-    const own = ar.lv || {}, now = nowSeason();
+    if (TIMED) return timeRows(ar);
+    const own = ar.lv || {}, now = zNow();
     // Seasons with the same rate and levels make one row (Deerling: a table per season, one look each)
     const rows = [];
     Object.keys(ar.r).forEach(k => {
@@ -4001,13 +4240,13 @@ window.RPAPP = function (BOOT) {
       if (same) same.z = same.z && x.z ? uniq(same.z.concat(x.z)) : null;
       else rows.push({ m: x.m, v: x.v, z: x.z ? x.z.slice() : null, r: r, lv: lv });
     });
-    rows.forEach(o => { if (o.z) o.z = o.z.length >= 4 ? null : SEASONS.filter(z => o.z.indexOf(z) >= 0); });
+    rows.forEach(o => { if (o.z) o.z = o.z.length >= ZS.length ? null : ZS.filter(z => o.z.indexOf(z) >= 0); });
     const vr = v => (v ? VERSIONS.map(x => x[0]).indexOf(v) + 1 : 0);
     return rows.sort((a, b) => methodRank(a.m) - methodRank(b.m) || vr(a.v) - vr(b.v)).map(o => {
       const M = METHOD[o.m] || [o.m, 'grass', ''];
-      const sub = [lvText(o.lv), seasonText(o.z)].filter(Boolean).join(' · ');
+      const sub = [lvText(o.lv), zText(o.z)].filter(Boolean).join(' · ');
       const isNow = !!(o.z && o.z.indexOf(now) >= 0);
-      return mrow(GEN3 ? encIcon(o.m) : `<span class="mi">${encIcon(o.m)}</span>`, esc(M[0]) + (o.v && !settings.side ? ' ' + verTag(o.v) : ''), esc(sub),
+      return mrow(encMi(o.m), esc(M[0]) + (o.v && !settings.side ? ' ' + verTag(o.v) : ''), esc(sub),
         `<b>${o.r}%</b>${isNow ? ' <span class="badge b-now">Now</span>' : ''}`);
     }).join('');
   }
@@ -4111,9 +4350,9 @@ window.RPAPP = function (BOOT) {
     return `<div class="evo">${node(root, 0)}</div>`;
   }
   function statsHtml(stats) {
-    const total = sum(stats);
-    return '<div class="stats">' + stats.map((s, i) =>
-      `<div class="stat"><span class="sl">${STAT_NAMES[i]}</span><span class="sv">${s}</span><span class="sb"><i style="width:${Math.min(100, s / 1.8).toFixed(1)}%;background:${statColor(s)}"></i></span></div>`).join('') +
+    const total = sum(STAT_IDX.map(k => stats[k]));
+    return '<div class="stats">' + perStat(i => { const s = stats[i]; return (
+      `<div class="stat"><span class="sl">${STAT_NAMES[i]}</span><span class="sv">${s}</span><span class="sb"><i style="width:${Math.min(100, s / 1.8).toFixed(1)}%;background:${statColor(s)}"></i></span></div>`); }) +
       `<div class="stat total"><span class="sl">Total</span><span class="sv">${total}</span><span class="sb"></span></div></div>`;
   }
   function defensesHtml(types, abilities) {
@@ -4141,7 +4380,7 @@ window.RPAPP = function (BOOT) {
     return h;
   }
   function movesCard(p, lk, e) {
-    const tab = e.mtab || 'lv';
+    const tab = GB && e.mtab === 'tu' && !p.tutor.length ? 'lv' : e.mtab || 'lv';
     const lv = lk.levelup.map(x => [x[0] === 0 ? 'Evo' : String(x[0]), x[1], '']);
     const tm = p.tm.slice().sort((a, b) => tmKey(a[0]) - tmKey(b[0])).map(x => {
       const t = D.tms[x[0]];
@@ -4157,7 +4396,7 @@ window.RPAPP = function (BOOT) {
     const tbl = (id, first, list) => `<table class="moves" data-mt="${id}"${tab === id ? '' : ' hidden'}><thead><tr><th>${first}</th><th>Move</th><th>Pow</th><th>Acc</th><th>PP</th></tr></thead><tbody>` +
       (list.length ? rows(list) : '<tr><td colspan="5" class="none">None</td></tr>') + '</tbody></table>';
     return '<div class="card" id="moves"><h2>Moves</h2><div class="seg mtabs">' +
-      [['lv', 'Level-up', lv.length], ['tm', 'TM / HM', tm.length], ['tu', 'Tutor', tu.length]].map(t =>
+      [['lv', 'Level-up', lv.length], ['tm', 'TM / HM', tm.length], ['tu', 'Tutor', tu.length]].filter(t => t[0] !== 'tu' || !GB || tu.length).map(t =>
         `<button type="button" data-mtab="${t[0]}" class="${tab === t[0] ? 'on' : ''}">${t[1]} <small>${t[2]}</small></button>`).join('') +
       '</div>' + tbl('lv', 'Lv.', lv) + tbl('tm', 'TM', tm) + tbl('tu', '', tu) +
       '<div class="mini-note">Tap a move to see what it does.</div></div>';
@@ -4298,7 +4537,7 @@ window.RPAPP = function (BOOT) {
     if (COSMETIC[p.id]) {
       h += `<div class="cosmetic">${COSMETIC[p.id].map(k => `<button type="button" class="cos${e.cos === k ? ' on' : ''}" data-cos="${k}" title="${esc(cosmeticName(p.id, k))}"><img class="px" loading="lazy" src="${spr(p.id, k)}" alt="${esc(cosmeticName(p.id, k))}"></button>`).join('')}</div>`;
     }
-    h += `<div class="facts"><span>Catch rate <b>${p.catchRate}</b></span><span>${genderText(p.gender)}</span>${HELD[p.id] ? `<span class="f-held">Holds ${HELD[p.id].map(x => itemLink(x[0]) + ' ' + x[1] + '%').join(', ')}</span>` : p.held ? `<span>${esc(heldText(p.held))}</span>` : ''}${p.kg ? `<span>${p.kg} kg</span>` : ''}</div>`;
+    h += `<div class="facts"><span>Catch rate <b>${p.catchRate}</b></span>${p.gender == null ? '' : `<span>${genderText(p.gender)}</span>`}${HELD[p.id] ? `<span class="f-held">Holds ${HELD[p.id].map(x => itemLink(x[0]) + ' ' + x[1] + '%').join(', ')}</span>` : p.held ? `<span>${esc(heldText(p.held))}</span>` : ''}${p.kg ? `<span>${p.kg} kg</span>` : ''}</div>`;
     if (cls) h += `<button type="button" class="vchip" data-ver="1">${ICON.swap}<span>${isClassic() ? 'Classic' : 'Complete'} version · tap for ${otherName}</span></button>`;
     // Team and comparison buttons
     const inTeam = team.map((m, i) => [m, i]).filter(x => x[0].id === p.id);
@@ -4335,10 +4574,10 @@ window.RPAPP = function (BOOT) {
     h += '</div>';
 
     // Abilities
-    h += '<div class="card"><h2>Abilities</h2>' + lk.abilities.map(a => `<div class="ab"><b>${esc(a)}</b><span>${esc(D.abilities[a] || '')}</span></div>`).join('') +
+    if (!GB) h += '<div class="card"><h2>Abilities</h2>' + lk.abilities.map(a => `<div class="ab"><b>${esc(a)}</b><span>${esc(D.abilities[a] || '')}</span></div>`).join('') +
       (lk.ha ? `<div class="ab ha"><b>${esc(lk.ha)} <small>Hidden ability</small></b><span>${esc(D.abilities[lk.ha] || '')}</span></div>` : '');
     if (other && other.abilities.join() !== lk.abilities.join()) h += `<div class="mini-note">${otherName}: ${other.abilities.map(esc).join(' / ')}</div>`;
-    h += '</div>';
+    if (!GB) h += '</div>';
 
     // Type matchups
     h += `<div class="card"><h2>Weaknesses &amp; resistances</h2>${defensesHtml(lk.types, lk.abilities)}</div>`;
@@ -4355,8 +4594,9 @@ window.RPAPP = function (BOOT) {
   function tile(sl, showLv, lvr) {
     const p = mon(sl[0]);
     const rate = sl[1] ? `${sl[1]}%` : '';
+    const need = sl[5] ? `<span class="tb">${esc(sl[5])}</span>` : '';
     const body = `<img class="px" loading="lazy" src="${slotImg(sl)}" alt="">` +
-      `<span class="tn">${esc(p.name)}</span>` + (rate ? `<span class="tr">${rate}</span>` : '') +
+      `<span class="tn">${esc(p.name)}</span>` + (rate ? `<span class="tr">${rate}</span>` : '') + need +
       (showLv && sl.length > 3 ? `<span class="tl">${lvText([sl[2], sl[3]])}</span>` : '') +
       (HELD[p.id] ? `<span class="th" title="${esc('May hold ' + HELD[p.id].map(x => x[0] + ' (' + x[1] + '%)').join(', '))}">${itIcon(HELD[p.id][HELD[p.id].length - 1][0], 20)}</span>` : '');
     if (tileCtx) {
@@ -4389,14 +4629,15 @@ window.RPAPP = function (BOOT) {
   const GBA_ICON = '<span class="mi gba">GBA</span>';
   // Gen 3 and 5: a block per table, with its method, version and seasons; the table of the current season is marked
   function tableBlocks(a) {
-    const lv = a.lv || {}, now = nowSeason();
+    const lv = a.lv || {}, now = zNow();
     const tables = a.t.filter(t => sideOk(t.v)).map((t, i) => [t, i]).sort((x, y) => methodRank(x[0].m) - methodRank(y[0].m) || x[1] - y[1]).map(x => x[0]);
     let h = '';
     tables.forEach(t => {
       const M = METHOD[t.m] || [t.m, 'grass', ''];
-      const sub = [M[2], seasonText(t.z)].filter(Boolean).join(' · ');
-      const isNow = !!(t.z && t.z.length < 4 && t.z.indexOf(now) >= 0);
-      h += block(encIcon(t.m), esc(M[0]) + (t.v && !settings.side ? ' ' + verTag(t.v) : ''), esc(sub), lv[t.m], t.s, isNow);
+      const part = !!(t.z && t.z.length < ZS.length), z = part && TIMED;
+      const sub = [M[2], z ? '' : zText(t.z), z && t.z.length === 1 ? TIME_HOURS[t.z[0]] : ''].filter(Boolean).join(' · ');
+      const isNow = part && t.z.indexOf(now) >= 0;
+      h += block(encIcon(t.m), esc(M[0]) + (z ? `, ${t.z.map(x => zName(x).toLowerCase()).join(' and ')} ${t.z.map(x => EMOJI[TIME[x]]).join('')}` : '') + (t.v && !settings.side ? ' ' + verTag(t.v) : ''), esc(sub), lv[t.m], t.s, isNow);
     });
     if (a.notes && a.notes.length) h += `<div class="area-note">${ICON.info}<span>${a.notes.map(esc).join('<br>')}</span></div>`;
     return h;
@@ -4485,8 +4726,10 @@ window.RPAPP = function (BOOT) {
         b2w2: 'Tap an item to see what it does. It lists item balls, hidden items, gifts, Battle Subway and World Tournament prizes, Hidden Grottoes and shop items, all from the game files.',
         bbvw: 'Tap an item to see what it does. Black and White’s item balls and gifts, with Drayano’s Item Changes on top. Hidden items and prices are those of Black and White.',
         em: 'Tap an item to see what it does. Hidden items need the Itemfinder, or you press A on the spot. From the game files.',
-        fr: 'Tap an item to see what it does. Hidden items need the Itemfinder, or you press A on the spot. From the game files.'
-      }[GAME] || 'Tap an item to see what it does.') + '</div>';
+        fr: 'Tap an item to see what it does. Hidden items need the Itemfinder, or you press A on the spot. From the game files.',
+        dp: 'Tap an item to see what it does. “Hidden” items need the Dowsing Machine, a Pokétch app. From the game files.',
+        hgss: 'Tap an item to see what it does. Hidden items need the Dowsing Machine, or you press A on the spot. From the game files.'
+      }[GAME] || (GEN3 || GB ? 'Tap an item to see what it does. Hidden items need the Itemfinder, or you press A on the spot. From the game files. ' + (GB ? 'This list has the items that make Pokémon stronger or evolve them. The map has every item.' : '') : '') || 'Tap an item to see what it does.') + '</div>';
   }
   function renderTms() {
     const keys = Object.keys(D.tms).sort((a, b) => tmKey(a) - tmKey(b));
@@ -4503,6 +4746,7 @@ window.RPAPP = function (BOOT) {
   }
   function renderNotes() {
     if (GEN5) return renderNotes5();
+    if (DP || HG || RS || GB) return renderNotesNew();
     if (GEN3) return renderNotes3();
     const now = nowPeriod();
     const time = '<div class="card"><h2>Time of day</h2><div class="prose"><p>Many routes have different Pokémon in the morning, during the day and at night. The game uses the clock of your DS or emulator.</p><ul>' +
@@ -4543,7 +4787,7 @@ window.RPAPP = function (BOOT) {
       '<li>Encounter rates and levels come from the files of Renegade Platinum itself.</li>' +
       '<li>The shiny rate is 1/512 unless you used the normal shiny rate patch.</li></ul></div></div>' +
       '<div class="card"><h2>Evolution changes</h2><div class="prose"><p>Every trade evolution also works with an item or a level-up now, and a few other evolutions changed. They are marked “RP change” in each Pokémon’s evolution section, with where to find the item.</p></div></div>' +
-      '<div class="card"><h2>Complete and Classic</h2><div class="prose"><p>Complete is the standard patch, with Drayano’s base stat buffs and new type changes. Classic leaves those out. Switch in More → Settings, or on any Pokémon page that differs.</p></div></div>';
+      '<div class="card"><h2>Complete and Classic</h2><div class="prose"><p>Complete is the standard patch, with Drayano’s base stat buffs and new type changes. Classic leaves those out. Switch in More, or on any Pokémon page that differs.</p></div></div>';
   }
 
   const noteCard = (title, items) => `<div class="card"><h2>${title}</h2><div class="prose">` +
@@ -4571,7 +4815,7 @@ window.RPAPP = function (BOOT) {
     const v = VERSIONS.map(x => esc(x[1]));
     return noteCard(`${v[0]} and ${v[1]}`, [`Some wild Pokémon only appear in one version. Place pages mark them “${v[0]}” or “${v[1]}”.`,
       'The prizes of the Game Corner and three trades differ too.', 'Deoxys has its Attack Forme in FireRed and its Defense Forme in LeafGreen.',
-      'Trainers, items and maps are the same in both.', 'Pick your version in More → Settings or on the Trainers page. The app then hides what only the other version has.']) +
+      'Trainers, items and maps are the same in both.', 'Pick your version in More or on the Trainers page. The app then hides what only the other version has.']) +
       noteCard('Fishing', ['Old Rod: a house in Vermilion City.', 'Good Rod: a house in Fuchsia City.', 'Super Rod: a house on Route 12.'].map((x, i) => `${encIcon(['old', 'good', 'super'][i])}<span>${x}</span>`)) +
       noteCard('Hidden items', ['An aide in the gate east of Vermilion City gives you the Itemfinder once you have caught 30 Pokémon.',
         'Some items only the Itemfinder can find, when you stand right on them. The map says so.']) +
@@ -4580,6 +4824,68 @@ window.RPAPP = function (BOOT) {
         'Navel Rock and Birth Island need tickets that Nintendo gave out at events.']) +
       noteCard('Rematches', 'With the Vs. Seeker from Vermilion City you can battle many trainers again. Their page lists each team.') +
       noteCard('Physical and special', moves) + noteCard('Levels and rates', rates);
+  }
+
+  // Diamond / Pearl, HeartGold / SoulSilver, Ruby / Sapphire and the Game Boy games
+  const li = (k, t) => `${encIcon(k)}<span>${t}</span>`;
+  const versionNote = extra => (VERSIONS.length ? noteCard(`${esc(VERSIONS[0][1])} and ${esc(VERSIONS[1][1])}`, [`Some wild Pokémon only appear in one version. Place pages mark them “${esc(VERSIONS[0][1])}” or “${esc(VERSIONS[1][1])}”.`].concat(extra,
+    'Pick your version in More or on the Trainers page. The app then hides what only the other version has.')) : '');
+  const timeNote = () => { const now = zNow(); return noteCard('Time of day', TIMES.map(z => `${EMOJI[TIME[z]]} <b>${zName(z)}</b>: ${TIME_HOURS[z]}${z === now ? ' <span class="badge b-now">Now</span>' : ''}`)
+    .concat(`Many places have different Pokémon at each time. The game uses ${GEN2 ? 'its own clock' : 'the clock of your DS or emulator'}, the “Now” label your phone’s clock.`)); };
+  const ratesNote = odds => noteCard('Levels and rates', ['Encounter rates and levels come from the game’s own data.', 'A level range is the lowest and highest level you can meet.']
+    .concat(odds ? ['The shiny rate is 1/8192.'] : [], 'Trade evolutions need a trade. Each Pokémon’s evolution section says how it evolves.'));
+  const splitNote = () => noteCard('Physical and special', GEN1 ? 'The type decides if a move is physical or special. Normal, Fighting, Flying, Poison, Ground, Rock, Bug and Ghost moves are physical. All others use the Special stat.'
+    : 'In these games the type decides if a move is physical or special. Normal, Fighting, Flying, Poison, Ground, Rock, Bug, Ghost and Steel moves are physical. All others are special.');
+  const dvNote = () => noteCard('DVs and Stat Exp.', ['Pokémon have DVs from 0 to 15 in place of IVs. The HP DV follows from the other four, and there are no natures or abilities.',
+    GEN1 ? 'There is one Special stat for attack and defense.' : 'Sp. Atk and Sp. Def share one DV.',
+    'Every battle adds the base stats of the beaten Pokémon to your Pokémon’s Stat Exp., up to 65535 for each stat. There is no limit for all stats together.',
+    `When you add a Pokémon to a run, type in its level and stats. The app works out the DVs.`]);
+  function renderNotesNew() {
+    if (DP) {
+      return timeNote() + versionNote(['The Pokémon of Mt. Coronet’s Spear Pillar is Dialga in Diamond and Palkia in Pearl.', 'Electabuzz, Magmar and their families hold their evolution items at other rates in each version.', 'Trainers, items and maps are the same in both.']) +
+        noteCard('Fishing', [li('old', 'Old Rod: a Fisherman in the gate between Jubilife City and Route 218.'), li('good', 'Good Rod: Route 209.'), li('super', 'Super Rod: Fight Area, after the Elite Four.')]) +
+        noteCard('Honey Trees', ['Put Honey on a golden tree and come back after 6 hours. The Pokémon stays for up to a day.', 'Four of the trees can also have Munchlax. Which four depends on your Trainer ID.']) +
+        noteCard('After the National Pokédex', ['<b>Swarms</b>: each day one place has a swarm. The TV news tells you where.', '<b>Poké Radar</b>: Professor Rowan gives it to you in Sandgem Town. Pokémon listed under it only appear in grass patches it shakes.',
+          '<b>Dual-slot</b>: a Pokémon GBA game in the second slot of a DS or DS Lite brings extra Pokémon to some routes.', '<b>Trophy Garden</b>: Mr. Backlot tells you about a Pokémon that appears in his garden that day.']) +
+        noteCard('Great Marsh', 'Some of its Pokémon change every day. The list is different before and after the National Pokédex.') + ratesNote(true);
+    }
+    if (HG) {
+      return timeNote() + versionNote(['Ho-Oh and Lugia are in both versions. The one on the cover comes in the story at Lv. 45, the other one later at Lv. 70.', 'Voltorb Flip prizes differ too: Ekans in HeartGold, Sandshrew in SoulSilver.', 'Trainers and maps are the same in both. Rock Smash finds other items in the Cliff Cave and the Ruins of Alph.']) +
+        noteCard('Fishing', [li('old', 'Old Rod: the Pokémon Center on Route 32.'), li('good', 'Good Rod: a house in Olivine City.'), li('super', 'Super Rod: a house on Route 12.')]) +
+        noteCard('Headbutt', ['A tutor in Ilex Forest teaches Headbutt. Use it on the trees next to the path.', 'Which trees hold common, rare or no Pokémon depends on your Trainer ID. A tree stays the way it is for the whole game.', 'Special trees are few and grow in places you can only reach later.']) +
+        noteCard('Swarms and the radio', ['Some days a place has a swarm. The Pokégear radio or a phone call tells you where.', 'After the National Pokédex, the Pokémon Music channel plays the Hoenn Sound on Wednesday and the Sinnoh Sound on Thursday. They replace some of the wild Pokémon in the grass.',
+          'Place pages list only the Pokémon that come on top.']) +
+        noteCard('Safari Zone', ['You pick six areas. Each has its usual Pokémon and more that need blocks you place there.', 'Under “with blocks” each Pokémon shows the blocks it needs. The blocks count for more the longer an area stands.']) +
+        noteCard('Rematches', ['Many trainers give you their number and call you for a rematch, with stronger teams. Their page lists each team.', 'Gym Leaders battle you again in the Fighting Dojo in Saffron City. Their teams are under Trainers → Gym Leaders.']) +
+        noteCard('Pokéwalker', 'The Pokémon of the Pokéwalker courses are not in the app.') + tutorsCard() + ratesNote(true);
+    }
+    if (RS) {
+      return versionNote(['You face Team Magma in Ruby and Team Aqua in Sapphire.', 'Groudon is in Ruby, Kyogre in Sapphire. Latios roams Hoenn in Ruby, Latias in Sapphire.', 'Items and most trainers are the same in both.']) +
+        noteCard('The clock', ['Wild Pokémon are the same at any time of day.', 'Eevee evolves into Espeon from 12:00 to 23:59 and into Umbreon from 0:00 to 11:59.', 'Shoal Cave has high tide from 9:00 to 14:59 and from 21:00 to 2:59. The rest of the time it has low tide.',
+          'If the battery in your cartridge is empty, the clock stands still. An emulator has its own clock.']) +
+        noteCard('Fishing', [li('old', 'Old Rod: a Fisherman in Dewford Town.'), li('good', 'Good Rod: a Fisherman on Route 118.'), li('super', 'Super Rod: a house in Mossdeep City.')]) +
+        noteCard('Feebas', 'Feebas only bites on six water tiles of Route 119, with any rod. On those tiles every second bite is a Feebas. The tiles change when the trendy phrase in Dewford Town changes.') +
+        noteCard('Mass outbreaks', 'Some days the TV reports an outbreak. On that route every second wild Pokémon in the grass is then the outbreak Pokémon. Place pages list it as “Mass outbreak”.') +
+        noteCard('Mirage Island', 'Mirage Island on Route 130 is only there on some days.') +
+        noteCard('Rematches', 'Many trainers want a rematch later in the story, with stronger teams. Their page lists each team.') + splitNote() + ratesNote(true);
+    }
+    if (GEN2) {
+      return timeNote() + versionNote(['Ho-Oh and Lugia are in both versions. The one on the cover comes in the story at Lv. 40, the other one later at Lv. 70.', 'The Game Corner in Goldenrod City has Ekans in Gold and Sandshrew in Silver.', 'Trainers, items and maps are the same in both.']) +
+        noteCard('Fishing', [li('old', 'Old Rod: the Pokémon Center on Route 32.'), li('good', 'Good Rod: a house in Olivine City.'), li('super', 'Super Rod: a house on Route 12.')]) +
+        noteCard('Headbutt', 'A man in Ilex Forest gives you TM02 Headbutt. Which trees hold common, rare or no Pokémon depends on your Trainer ID.') +
+        noteCard('Swarms', 'Some trainers whose phone number you have call you when a place has a swarm. The swarm lists only count until the end of that day.') +
+        noteCard('Weekdays', ['The Bug-Catching Contest is on Tuesday, Thursday and Saturday.', 'Some gifts, people and shops are only there on one day of the week. The map says so.']) +
+        noteCard('Rematches', 'Trainers with your phone number call you for a rematch, with stronger teams. Their page lists each team.') +
+        dvNote() + noteCard('Shiny Pokémon', 'A Pokémon is shiny if its Defense, Speed and Special DVs are 10 and its Attack DV is 2, 3, 6, 7, 10, 11, 14 or 15. That is 1 in 8192.') + splitNote() + ratesNote(false);
+    }
+    return versionNote(['The Game Corner in Celadon City has other prizes in each version.', 'Trainers, items and maps are the same in both.']) +
+      (YE ? noteCard('Pikachu', ['Pikachu walks behind you and does not want to evolve. A Thunder Stone has no effect on it.', 'Bulbasaur, Charmander and Squirtle are gifts later in the story. Place pages list them.']) +
+        noteCard('Your rival’s Eevee', ['It evolves by how your first two battles against him went.', 'Jolteon if you won both, Flareon if you won one of them or skipped the one on Route 22, Vaporeon if you lost both or lost the first and skipped the second.']) : '') +
+      noteCard('Fishing', [li('old', 'Old Rod: a house in Vermilion City. It only catches Magikarp at Lv. 5.'), li('good', 'Good Rod: a house in Fuchsia City. It catches Goldeen and Poliwag at Lv. 10.'), li('super', 'Super Rod: a house on Route 12. Its Pokémon depend on the place.')]) +
+      noteCard('Hidden items', 'An aide on the upper floor of the gate on Route 11 gives you the Itemfinder once you have caught 30 Pokémon.') +
+      noteCard('Old battle rules', ['Ghost moves have no effect on Psychic Pokémon. Bug and Poison are super effective against each other.', 'The faster a Pokémon’s species, the more often it lands critical hits. Slash, Razor Leaf, Karate Chop and Crabhammer almost always do with a fast Pokémon.',
+        'Moves with 100% accuracy can still miss, 1 time in 256.', 'There are no held items and no weather.']) +
+      dvNote() + splitNote() + ratesNote(false);
   }
 
   // Black 2 / White 2: difficulty, Hidden Grottoes, tutors
@@ -4593,9 +4899,11 @@ window.RPAPP = function (BOOT) {
       'A Hidden Grotto is a small clearing behind trees that you enter from a route. It holds a Pokémon, an item or nothing.',
       'Pokémon from a grotto have their hidden ability. Place pages list them under Special Pokémon.',
       'After you take what is inside, the grotto can fill up again. The chance goes up the more you walk.']) +
-    `<div class="card"><h2>Move tutors</h2><div class="prose">${D.tutors.map(t => `<p><b>${esc(t[0])}</b>, for ${esc(t[1])}s</p><ul>` +
-      `${t[2].map(x => `<li>${esc(MOVES[x[0]][0])} <small class="muted">${x[1]}</small></li>`).join('')}</ul>`).join('')}</div></div>`;
+    tutorsCard();
   }
+  // Move tutors with prices: shards in Black 2 / White 2, Battle Points in HeartGold / SoulSilver
+  const tutorsCard = () => `<div class="card"><h2>Move tutors</h2><div class="prose">${D.tutors.map(t => `<p><b>${esc(t[0])}</b>, for ${t[1] === 'BP' ? 'Battle Points' : esc(t[1]) + 's'}</p><ul>` +
+      `${t[2].map(x => `<li>${esc(MOVES[x[0]][0])} <small class="muted">${x[1]}</small></li>`).join('')}</ul>`).join('')}</div></div>`;
 
   function renderNotes5() {
     const now = nowSeason();
@@ -4609,7 +4917,7 @@ window.RPAPP = function (BOOT) {
       (B2 ? '<li>The Black Tower is in Black 2 and the White Treehollow in White 2. N has Zekrom in Black 2 and Reshiram in White 2.</li>'
         : `<li>The Opelucid City Gym Leader is Drayden in ${esc(v[0])} and Iris in ${esc(v[1])}, and N’s last team differs too.</li>`) +
       `<li>Black City is only in ${esc(v[0])}, White Forest only in ${esc(v[1])}.</li>` +
-      '<li>Pick your version in More → Settings or on the Trainers page. The app then hides what only the other version has.</li></ul></div></div>';
+      '<li>Pick your version in More or on the Trainers page. The app then hides what only the other version has.</li></ul></div></div>';
     h += '<div class="card"><h2>Rustling grass, dust clouds and ripples</h2><div class="prose"><ul>' +
       `<li>${encIcon('shake')} <b>Rustling grass</b>: grass that shakes while you walk. Walk into it for a Pokémon from the “Rustling grass” list.</li>` +
       `<li>${encIcon('dust')} <b>Dust clouds</b>: in caves. They hold a wild Pokémon or an item.</li>` +
@@ -4649,12 +4957,14 @@ window.RPAPP = function (BOOT) {
   const MAP_BY_ID = {};
   MAPS.forEach((m, i) => { m.i = i; MAP_BY_ID[m.id] = m; });
   const OW = (MAPD && MAP_BY_ID[MAPD.main || 'sinnoh']) || null;
-  const OW_LONG = TABLES ? REGION + ' (cities, routes, sea)' : REGION + ' (towns, routes, lakes)';
+  // Gold, Silver and Crystal have a second region with a map of its own
+  const isOW = m => m === OW || (GEN2 && m.id === 'kanto');
+  const OW_LONG = GEN2 ? 'Johto (cities, routes)' : TABLES ? REGION + ' (cities, routes, sea)' : REGION + ' (towns, routes, lakes)';
   // Black City and the White Forest: only one of them is in the player's version
   const mapsNow = () => MAPS.filter(m => sideOk(m.v));
   const doorTo = d => { const a = [].concat(d[2]), b = a.filter(i => sideOk(MAPS[i].v)); return b.length ? b : a; };
   const money = n => '$' + String(n).replace(/\B(?=(\d{3})+$)/g, ',');
-  const itemPrice = (e, x) => x[2] == null ? '' : e.ex.g === 'bp' ? x[2] + ' BP' : e.ex.g === 'coin' ? x[2] + ' Coins' : e.ex.g === 'powder' ? x[2] + ' Berry Powder' : money(x[2]) + (x[3] ? ` with ${x[3]} Badge${x[3] === 1 ? '' : 's'}` : '');
+  const itemPrice = (e, x) => x[2] == null ? '' : e.ex.g === 'bp' ? x[2] + ' BP' : e.ex.g === 'coin' ? x[2] + ' Coins' : e.ex.g === 'powder' ? x[2] + ' Berry Powder' : e.ex.g === 'buena' ? x[2] + ` point${x[2] === 1 ? '' : 's'}` : money(x[2]) + (x[3] ? ` with ${x[3]} Badge${x[3] === 1 ? '' : 's'}` : '');
   const tmName = n => { const t = /^[TH]M\d\d$/.test(n) && D.tms && D.tms[n]; return t ? `${n} ${t.move}` : n; };
   // Markers of the open game, both read from the games' own files. kind: 0 item ball, 1 hidden item,
   // 2 a person gives it, 3 a story event, 4 a person sells it, 5 a Type Master (Renegade Platinum), 6 a Berry tree (Emerald).
@@ -4662,7 +4972,8 @@ window.RPAPP = function (BOOT) {
   // map of its own that a mark at a door stands for (k: number in the row under the door, n: its length).
   // For sale: [name, quantity, price, Badges needed]; ex: { g: kind of shop or gift, t: a note, v: version }
   const MK_BALL = 0, MK_HIDDEN = 1, MK_GIFT = 2, MK_EVENT = 3, MK_SELL = 4, MK_BATTLE = 5, MK_BERRY = 6;
-  const MK_NAME = ['item ball', 'hidden', 'gift', 'story event', 'for sale', 'Type Master', 'Berry tree'];
+  const TREE = HG || GEN2 ? 'Fruit tree' : 'Berry tree', TREES = RS || EM || HG || GEN2;
+  const MK_NAME = ['item ball', 'hidden', 'gift', 'story event', 'for sale', 'Type Master', TREE.toLowerCase()];
   function mapMarks(m) {
     if (m.marks) return m.marks;
     m.marks = PT ? m.items.map((it, i) => ({ m: m, i: i, x: it[0], z: it[1], kind: it[2], h: !!it[2], ex: {}, items: [[it[3], it[4]]], name: it[3], q: it[4], p: it[5] }))
@@ -4674,7 +4985,7 @@ window.RPAPP = function (BOOT) {
   const allMarks = () => ALLMARKS || (ALLMARKS = mapsNow().reduce((a, m) => a.concat(mapMarks(m)), []));
   const markKeys = e => e.items.map(x => itemKey(x[0]));
   const markLabel = e => tmName(e.name) + (e.items.length > 1 ? ` + ${e.items.length - 1} more` : '');
-  const markWhere = e => e.m === OW ? (LOC[e.p] ? LOC[e.p].name : REGION) : e.m.name;
+  const markWhere = e => isOW(e.m) ? (LOC[e.p] ? LOC[e.p].name : e.m === OW ? REGION : e.m.name) : e.m.name;
   const markHref = e => `#/map/${e.m.id}/${e.i}`;
   // Does the mark match the search (a key from norm())?
   function markHit(e, q) {
@@ -4682,8 +4993,8 @@ window.RPAPP = function (BOOT) {
   }
   // The map that shows a place best: the overworld when the place has its name there
   function placeMap(pid) {
-    if (OW && OW.labels.some(lb => lb[3] === pid)) return OW;
-    const L = mapsNow();
+    const L = mapsNow(), ow = OW && L.filter(m => isOW(m) && m.labels.some(lb => lb[3] === pid))[0];
+    if (ow) return ow;
     return L.find(m => m.places.indexOf(pid) >= 0 && mapMarks(m).length) || L.find(m => m.places.indexOf(pid) >= 0) || null;
   }
   const placeMarks = pid => allMarks().filter(e => e.p === pid);
@@ -4747,7 +5058,8 @@ window.RPAPP = function (BOOT) {
       '<div class="map-zoom"><button type="button" data-mz="in" aria-label="Zoom in">' + ICON.add + '</button>' +
       '<button type="button" data-mz="out" aria-label="Zoom out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 13H5v-2h14v2z"/></svg></button>' +
       '<button type="button" data-mz="fit" aria-label="Show the whole map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15H3v4a2 2 0 0 0 2 2h4v-2H5v-4zM5 5h4V3H5a2 2 0 0 0-2 2v4h2V5zm14-2h-4v2h4v4h2V5a2 2 0 0 0-2-2zm0 16h-4v2h4a2 2 0 0 0 2-2v-4h-2v4z"/></svg></button></div>' +
-      `<button type="button" class="map-legend" data-mlegend><i class="lg-ball"></i>Item ball<i class="lg-hid"></i>Hidden${PT ? '' : '<i class="lg-gift"></i>Gift<i class="lg-event"></i>Event' + (TABLES ? '<i class="lg-sell"></i>Sale' : '') + (EM ? '<i class="lg-berry"></i>Berry' : '')}</button>` +
+      `<button type="button" class="map-legend" data-mlegend>${[['ball', 'Item ball'], ['hid', 'Hidden']].concat(PT ? [] : [['gift', 'Gift'], ['event', 'Event']], !PT && TABLES ? [['sell', 'Sale']] : [], !PT && TREES ? [['berry', HG || GEN2 ? 'Tree' : 'Berry']] : [])
+        .map(x => `<span><i class="lg-${x[0]}"></i>${x[1]}</span>`).join('')}</button>` +
       '</div>';
   }
 
@@ -5108,7 +5420,7 @@ window.RPAPP = function (BOOT) {
     const ns = to.map(i => MAPS[i] === OW ? REGION : MAPS[i].name.split(' · ')[0]);
     // Trick House on Route 110: a door on the route, with one map per puzzle
     if (/^Route/.test(ns[0]) && ns.every(n => n === ns[0])) return MAPS[to[0]].name.split(' · ').pop().split(',')[0];
-    if (GEN3 && uniq(ns).length > 3) return 'Boat';
+    if ((GEN3 || GB) && uniq(ns).length > 3) return 'Boat';
     return ns.every(n => n === ns[0]) ? ns[0] : ns.filter((n, i) => ns.indexOf(n) === i).join(' / ');
   }
   // The short label of a door on map m: from outside, the place it leads into ("Hotel Grand Lake");
@@ -5125,7 +5437,7 @@ window.RPAPP = function (BOOT) {
       return `<button type="button" class="map-row" data-door="${i}"><span>${esc(t === OW ? OW_LONG : t.name)}</span><small>${n} item${n === 1 ? '' : 's'}</small></button>`;
     }).join('');
     const name = doorName(d), versions = !TABLES && d[2].some(i => MAPS[i].name === name);
-    const why = doorTo(d).some(i => MAPS[i].v) ? (B2 ? 'This place is different in Black 2 and in White 2. Pick the one to open.' : 'Black City is in Black, the White Forest is in White.') : versions ? 'This place changes during the game. Pick the one to open.' : 'This entrance leads to more than one map. Pick the one to open.';
+    const why = doorTo(d).some(i => MAPS[i].v) ? (!GEN5 ? 'This place is different in each version. Pick the one to open.' : B2 ? 'This place is different in Black 2 and in White 2. Pick the one to open.' : 'Black City is in Black, the White Forest is in White.') : versions ? 'This place changes during the game. Pick the one to open.' : 'This entrance leads to more than one map. Pick the one to open.';
     const why3 = !GEN3 ? why : name === 'Boat' ? 'The boat goes to these places. Some need a ticket or come later in the story.' : name === 'Shoal Cave' ? 'The cave looks different at high tide and at low tide.' : why;
     openSheet(() => `<h3>${esc(name)}</h3><div class="sheet-info"><p>${why3}</p><div class="map-list">${rows}</div></div>` +
       '<div class="actions"><button type="button" class="btn primary" data-act="close">Close</button></div>',
@@ -5183,14 +5495,14 @@ window.RPAPP = function (BOOT) {
   function mapPicker() {
     const order = {};
     LOCS.forEach((l, i) => { order[l.id] = i; });
-    const rank = m => m === OW ? -1 : Math.min(...m.places.map(p => order[p] != null ? order[p] : 999).concat([999]));
+    const rank = m => m === OW ? -2 : isOW(m) ? -1 : Math.min(...m.places.map(p => order[p] != null ? order[p] : 999).concat([999]));
     const list = mapsNow().sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
     let lastP = null, h = '';
     list.forEach(m => {
-      const p = m === OW ? null : m.places[0] || '';
-      if (p !== lastP) { h += (lastP !== null ? '</div>' : '') + `<div class="si-h">${esc(m === OW ? 'Overworld' : LOC[p] ? LOC[p].name : 'Other')}</div><div class="map-list">`; lastP = p; }
+      const p = isOW(m) ? null : m.places[0] || '';
+      if (p !== lastP || !h) { h += (h ? '</div>' : '') + `<div class="si-h">${esc(isOW(m) ? 'Overworld' : LOC[p] ? LOC[p].name : 'Other')}</div><div class="map-list">`; lastP = p; }
       const n = mapMarks(m).length;
-      h += `<button type="button" class="map-row${m === MV.m ? ' on' : ''}" data-go="#/map/${m.id}"><span>${esc(m === OW ? OW_LONG : m.name)}</span><small>${n} item${n === 1 ? '' : 's'}</small></button>`;
+      h += `<button type="button" class="map-row${m === MV.m ? ' on' : ''}" data-go="#/map/${m.id}"><span>${esc(m === OW ? OW_LONG : isOW(m) ? m.name + ' (cities, routes)' : m.name)}</span><small>${n} item${n === 1 ? '' : 's'}</small></button>`;
     });
     h += '</div>';
     openSheet(() => `<h3>Maps</h3><div class="sheet-info">${h}</div>` +
@@ -5201,24 +5513,24 @@ window.RPAPP = function (BOOT) {
   }
   function mapLegend() {
     const n = allMarks().length, BW = GAME === 'bw' || B2;
-    const own = B2 ? 'Black 2 and White 2 themselves' : BW ? 'Black and White themselves' : EM ? 'Emerald itself' : FR ? 'FireRed itself' : 'Renegade Platinum itself';
-    let h = `<h3>About the map</h3><div class="sheet-info"><p>${n} spots: every item ball and hidden item of ${PT ? 'Pokémon Platinum' : (BW || GEN3 ? GAME_NAME.replace(' / ', ' and ') : 'Renegade Platinum') + ', and the items people give you or sell you' + (EM ? ', and every Berry tree' : '')}, on the maps of the game seen from above. ` +
+    const own = { dp: 'Diamond itself', hgss: 'SoulSilver itself', rs: 'Ruby and Sapphire themselves', gs: 'Gold and Silver themselves', cr: 'Crystal itself', rb: 'Red and Blue themselves', ye: 'Yellow itself' }[GAME] || (B2 ? 'Black 2 and White 2 themselves' : BW ? 'Black and White themselves' : EM ? 'Emerald itself' : FR ? 'FireRed itself' : 'Renegade Platinum itself');
+    let h = `<h3>About the map</h3><div class="sheet-info"><p>${n} spots: every item ball and hidden item of ${PT ? 'Pokémon Platinum' : (TABLES ? GAME_NAME.replace(' / ', ' and ') : 'Renegade Platinum') + ', and the items people give you or sell you' + (TREES ? `, and every ${TREE.replace('Fruit', 'fruit')}` : '')}, on the maps of the game seen from above. ` +
       'Drag to move, pinch, scroll or double-tap to zoom. Tap an item to see what it is.</p>' +
       '<ul class="si-list map-leg"><li><i class="lg-ball"></i>Item ball: a Poké Ball on the ground</li>' +
-      `<li><i class="lg-hid"></i>Hidden item: find it with the ${BW ? 'Dowsing Machine' : GEN3 ? 'Itemfinder' : 'Dowsing MCHN'}, or press A on the spot</li>` +
+      `<li><i class="lg-hid"></i>Hidden item: find it with the ${BW || HG ? 'Dowsing Machine' : GEN3 || GB ? 'Itemfinder' : 'Dowsing MCHN'}, or press A on the spot</li>` +
       (PT ? '' : '<li><i class="lg-gift"></i>Gift: someone here gives it to you</li>' +
         '<li><i class="lg-event"></i>Story event: you get it in a scene, or by checking something here</li>' +
         (RP ? '<li><i class="lg-battle"></i>Type Master: beat them for their Plate</li>' : '') +
-        (EM ? '<li><i class="lg-berry"></i>Berry tree: the Berry that grows there when you start the game</li>' : '') +
+        (TREES ? `<li><i class="lg-berry"></i>${TREE}: ${HG ? 'an Apricorn tree, one Apricorn a day' : GEN2 ? 'one Berry or Apricorn a day' : 'the Berry that grows there when you start the game'}</li>` : '') +
         '<li><i class="lg-sell"></i>Someone here sells it</li>') +
       '<li><i class="lg-door"></i>Entrance: tap it to open the map inside</li></ul>' +
-      (PT ? '' : `<p>All spots come from the files of ${own}. Items inside a house are marked at its door. Some people and events only appear later in the story.${BW ? ' The harbor of Castelia City and Skyarrow Bridge have no picture, because the game only shows them from the side.' : FR ? ' LeafGreen has the same maps and items.' : ''}</p>`);
+      (PT ? '' : `<p>All spots come from the files of ${own}. Items inside a house are marked at its door. Some people and events only appear later in the story.${BW ? ' The harbor of Castelia City and Skyarrow Bridge have no picture, because the game only shows them from the side.' : FR ? ' LeafGreen has the same maps and items.' : DP ? ' Pearl has the same maps and items.' : HG ? ' HeartGold has the same maps and items.' : ''}</p>`);
     if (CAN_SAVE_MAP) {
       h += `<p>The website keeps the map pictures you have looked at for offline use. To keep all of them:</p>` +
         `<button type="button" class="btn small" data-msave>${ICON.download}Save all map pictures (${(MAPD.bytes / 1048576).toFixed(1)} MB)</button>`;
     }
-    h += (BW ? '<p class="muted">Map pictures: drawn from the 3D maps in the game files.</p></div>'
-      : GEN3 ? '<p class="muted">Map pictures: drawn from the maps in the game files.</p></div>'
+    h += (BW || DP || HG ? '<p class="muted">Map pictures: drawn from the 3D maps in the game files.</p></div>'
+      : TABLES ? '<p class="muted">Map pictures: drawn from the maps in the game files.</p></div>'
       : `<p class="muted">Map pictures${PT ? ' and spots' : ''}: drawn from the pret/pokeplatinum decompilation.</p></div>`);
     openSheet(() => h + '<div class="actions"><button type="button" class="btn primary" data-act="close">Close</button></div>',
       ev => {
@@ -5253,9 +5565,9 @@ window.RPAPP = function (BOOT) {
   function spotSheet(e) {
     const where = markWhere(e), l = LOC[e.p];
     const one = e.items.length === 1;
-    let h = `<h3>${['Item ball', 'Hidden item', 'Gift', 'Story event', 'For sale', 'Type Master', 'Berry tree'][e.kind]}${e.ex.v && !e.m.v && !settings.side ? ' ' + verTag(e.ex.v) : ''}</h3><div class="sheet-info">`;
+    let h = `<h3>${['Item ball', 'Hidden item', 'Gift', 'Story event', 'For sale', 'Type Master', TREE][e.kind]}${e.ex.v && !e.m.v && !settings.side ? ' ' + verTag(e.ex.v) : ''}</h3><div class="sheet-info">`;
     if (one) h += `<div class="si-name si-item">${itIcon(e.name, 32)}<span>${esc(tmName(e.name))}${e.q > 1 ? ' ×' + e.q : ''}</span></div>`;
-    h += `<p class="si-spot">${esc((!e.room ? where : e.room.indexOf(where) >= 0 ? e.room : e.room + ', ' + where) + (e.m !== OW && l && e.m.name.indexOf(l.name) < 0 ? ' (' + l.name + ')' : ''))}</p>`;
+    h += `<p class="si-spot">${esc((!e.room ? where : e.room.indexOf(where) >= 0 ? e.room : e.room + ', ' + where) + (!isOW(e.m) && l && e.m.name.indexOf(l.name) < 0 ? ' (' + l.name + ')' : ''))}</p>`;
     const it = one ? 'it' : 'these items', at = e.room ? 'Someone inside' : 'Someone here';
     if (e.ex.t) h += `<p class="si-rp">${esc(e.ex.t)}</p>`;
     const seen = /^seen(\d+)$/.exec(e.ex.g || '');
@@ -5266,6 +5578,8 @@ window.RPAPP = function (BOOT) {
     else if (e.ex.g === 'bp') h += `<p class="si-rp">You trade Battle Points from the ${EM ? 'Battle Frontier' : 'Battle Subway'} for these.</p>`;
     else if (e.ex.g === 'coin') h += '<p class="si-rp">You trade Coins from the Game Corner for these.</p>';
     else if (e.ex.g === 'powder') h += '<p class="si-rp">You trade Berry Powder from Berry Crush for these.</p>';
+    else if (e.ex.g === 'buena') h += '<p class="si-rp">You trade the points of Buena’s Password, a show on the radio in the evening, for these.</p>';
+    else if (e.kind === MK_BERRY && (HG || GEN2)) h += `<p class="si-rp">You can pick one ${/Apricorn/.test(e.name) ? 'Apricorn' : 'item'} from this tree each day.${/Apricorn/.test(e.name) ? ' Kurt in Azalea Town makes a Poké Ball from it.' : ''}</p>`;
     else if (e.kind === MK_BERRY) h += '<p class="si-rp">This Berry grows here when you start the game. You can plant any other Berry after you picked it.</p>';
     else if (e.kind === MK_GIFT) h += `<p class="si-rp">${at} ${one ? 'gives you this item' : 'gives you one or more of these items'}.</p>`;
     else if (e.kind === MK_SELL) h += `<p class="si-rp">${at} sells ${it}${one && itemPrice(e, e.items[0]) ? ' for ' + itemPrice(e, e.items[0]) : ''}.</p>`;
@@ -5297,7 +5611,7 @@ window.RPAPP = function (BOOT) {
     if (bry.length) {
       const seen = {};                       // one chip per kind of Berry
       bry.forEach(e => { (seen[e.name] = seen[e.name] || []).push(e); });
-      h += `<div class="it-h">Berry trees</div><div class="hl-items">${Object.keys(seen).map(n => `<a class="hl-item" href="${markHref(seen[n][0])}">${itIcon(n, 24)}<span>${esc(n)}</span>${seen[n].length > 1 ? `<b>×${seen[n].length}</b>` : ''}</a>`).join('')}</div>`;
+      h += `<div class="it-h">${TREE}s</div><div class="hl-items">${Object.keys(seen).map(n => `<a class="hl-item" href="${markHref(seen[n][0])}">${itIcon(n, 24)}<span>${esc(n)}</span>${seen[n].length > 1 ? `<b>×${seen[n].length}</b>` : ''}</a>`).join('')}</div>`;
     }
     if (!marks.length) h += '<div class="it-h">No item balls or hidden items here.</div>';
     if (pm) h += `<a class="btn small it-map" href="#/map/${pm.id}/${l.id}">${ICON.map}Show on the map</a>`;

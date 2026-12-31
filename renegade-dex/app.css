@@ -1396,8 +1396,7 @@ html.dark { --own0: #6aa6ff; --own1: #ff8a50; }
   position: absolute; left: 10px; bottom: 14px; max-width: calc(100% - 80px); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px;
   border: 0; border-radius: 16px; padding: 7px 12px; background: rgba(15, 21, 28, .84); color: #e8eaed; font-size: 12px; cursor: pointer; text-align: left;
 }
-.map-legend i { margin-left: 4px; }
-.map-legend i:first-child { margin-left: 0; }
+.map-legend span { display: inline-flex; align-items: center; gap: 6px; margin-right: 4px; white-space: nowrap; }
 .lg-ball, .lg-hid, .lg-gift, .lg-event, .lg-battle, .lg-sell, .lg-berry, .lg-door {
   display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; border-radius: 50%; background: #fff;
   border: 3px solid #e53935; flex: 0 0 auto; box-sizing: border-box; font-style: normal;
@@ -1568,3 +1567,18 @@ body.busy::after { content: ""; position: fixed; left: 0; top: 0; width: 30%; he
 .fld.col .fl { display: block; margin-bottom: 8px; }
 .fld.col .pick { font-size: 11px; padding-left: 0; padding-right: 0; min-width: 0; }
 .fld.col .pick + .pick { margin-left: 6px; }
+
+/* Version tags of the older games: the colour of the cover */
+.tag-v { color: #fff; }
+.tag-v.v-ruby, .tag-v.v-red { background: #c62828; }
+.tag-v.v-sapphire, .tag-v.v-blue { background: #1565c0; }
+.tag-v.v-gold { background: #a87900; }
+.tag-v.v-silver { background: #607d8b; }
+.tag-v.v-diamond { background: #3f6fb5; }
+.tag-v.v-pearl { background: #ad5389; }
+.tag-v.v-heartgold { background: #b87c00; }
+.tag-v.v-soulsilver { background: #5c7a94; }
+/* Gen 1 and 2: the Stat Exp. column needs room for five digits */
+.st-grid.gb { grid-template-columns: 44px 40px 1fr 1.6fr 50px; }
+.st-grid input[readonly] { opacity: .6; }
+.tile .tb { display: block; font-size: 10px; line-height: 1.2; color: var(--muted); }
