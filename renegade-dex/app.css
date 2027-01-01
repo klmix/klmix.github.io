@@ -484,6 +484,18 @@ html.dark .btn.primary { background: #c62828; }
   transition: opacity .2s, transform .2s; max-width: 90%; text-align: center; pointer-events: none;
 }
 #toast.on { opacity: 1; transform: translate(-50%, 0); }
+/* website: a new version is ready */
+#upd {
+  position: fixed; left: 50%; bottom: calc(var(--nav-h) + var(--safe-b) + 12px); transform: translateX(-50%); z-index: 29;
+  display: flex; align-items: center; width: max-content; max-width: calc(100% - 24px); padding: 6px 6px 6px 16px; border-radius: 14px;
+  background: #323232; color: #fff; font-size: 14px; box-shadow: 0 4px 16px rgba(0, 0, 0, .35);
+}
+#upd[hidden] { display: none; }
+#upd button { border: 0; background: none; color: #fff; cursor: pointer; font: inherit; min-height: 40px; }
+#upd .upd-go { margin-left: 14px; padding: 0 16px; border-radius: 10px; background: #c62828; font-weight: 700; }
+#upd .upd-x { width: 40px; padding: 0; display: flex; align-items: center; justify-content: center; }
+#upd .upd-x svg { width: 20px; height: 20px; fill: currentColor; }
+body.kb #upd { bottom: 12px; }
 
 /* ---------- tags (bosses, changes) ---------- */
 .tag {
@@ -1257,6 +1269,7 @@ body.web #sheet {
 body.web #sheet.on { transform: translateY(-50%); opacity: 1; }
 body.web #sheet .grab { display: none; }
 body.web #toast { bottom: 28px; }
+body.web #upd { left: auto; right: 24px; bottom: 24px; transform: none; }
 
 /* pointer and hover */
 body.web button, body.web .chip, body.web a { cursor: pointer; }

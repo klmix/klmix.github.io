@@ -61,7 +61,7 @@ window.RPAPP = function (BOOT) {
   const VER_LABEL = {};
   VERSIONS.forEach(v => { VER_LABEL[v[0]] = v[1]; });
   const DATA_LINE = RP ? `Renegade Platinum v${D.version} data` : `${GAME_NAME} data`;
-  const APP_VERSION = '3.8';
+  const APP_VERSION = '3.9';
 
   // ---------------------------------------------------------------- helpers
   const $ = (s, r) => (r || document).querySelector(s);
@@ -6408,12 +6408,49 @@ window.RPAPP = function (BOOT) {
       } catch (e) { /* ignore */ }
       // Installable, offline website (only where it is served over http(s))
       if (BOOT.first && 'serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
-        on(window, 'load', () => { try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) { /* ignore */ } });
+        window.addEventListener('load', updates);
       }
     }
     document.title = `${APP_TITLE} · ${GAME_NAME}`;
     if (BOOT.flash) toast(BOOT.flash);
     if (BOOT.newRun) newRunSheet(BOOT.newRun);
+  }
+
+  // Website: a small bar with a "Reload" button once a new version is stored and ready (sw.js). It is set up once and
+  // stays when the game changes, so it uses nothing that unmount() takes away.
+  function updates() {
+    const sw = navigator.serviceWorker, bar = document.getElementById('upd');
+    let reg = null, had = !!sw.controller, asked = false, last = Date.now();
+    const ready = () => {
+      if (asked || !bar.hidden) return;
+      bar.innerHTML = `<span>A new version is ready</span><button class="upd-go">Reload</button><button class="upd-x" aria-label="Later">${ICON.close}</button>`;
+      bar.hidden = false;
+    };
+    bar.onclick = ev => {
+      if (ev.target.closest('.upd-x')) { bar.hidden = true; return; }
+      if (!ev.target.closest('.upd-go') || asked) return;
+      asked = true;
+      ev.target.closest('.upd-go').textContent = 'Loading…';
+      if (!reg || !reg.waiting) { location.reload(); return; }
+      reg.waiting.postMessage('take over'); // then "controllerchange" loads the page again
+      setTimeout(() => location.reload(), 4000);
+    };
+    sw.addEventListener('controllerchange', () => {
+      if (asked) location.reload();
+      else if (had) ready(); // another tab has loaded it
+      had = true;
+    });
+    sw.register('sw.js').then(r => {
+      reg = r;
+      const watch = w => { if (w) w.addEventListener('statechange', () => { if (w.state === 'installed' && r.active && r.active !== w) ready(); }); };
+      if (r.waiting && r.active) ready();
+      watch(r.installing);
+      r.addEventListener('updatefound', () => watch(r.installing));
+      // A page that stays open looks again when you come back to it, and every half hour
+      const look = min => { if (document.visibilityState === 'visible' && Date.now() - last > min * 60000) { last = Date.now(); r.update().catch(() => {}); } };
+      document.addEventListener('visibilitychange', () => look(2));
+      setInterval(() => look(30), 60000);
+    }).catch(() => {});
   }
 
   // Called by the Android app when the back button is pressed. Returns true if handled.
