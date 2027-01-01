@@ -668,6 +668,12 @@ body.web button.lvd-r:hover { background: var(--card2); }
 .evo-m .tag-hack { margin-left: 6px; }
 .mhist { font-size: 13px; color: var(--muted); margin-top: 6px; line-height: 1.45; } .mhist b { color: var(--text); } .mhist .tag { margin-right: 6px; }
 .hbtn .n.nh, .hbtn.on .n.nh { background: #d81b60; } .hbtn .n.no, .hbtn.on .n.no { background: #1e88e5; }
+.lvd-r .tag { margin-left: 8px; }
+.moves td.hv { color: #c2185b; font-weight: 700; } html.dark .moves td.hv { color: #ff9cc3; }
+.hk-d > summary { cursor: pointer; list-style: none; } .hk-d > summary::-webkit-details-marker { display: none; }
+.hk-d > summary h2 { display: flex; align-items: center; margin: 0; padding: 14px 16px; font-size: 16px; } .hk-d > summary .meta { margin-left: auto; font-size: 12px; font-weight: 500; color: var(--muted); }
+.hk-d > summary h2::after { content: ""; width: 7px; height: 7px; margin: -4px 2px 0 12px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); } .hk-d[open] > summary h2::after { transform: rotate(225deg); margin-top: 4px; }
+.hk-w { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); }
 .hk-g { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); }
 .hk-r { display: flex; align-items: center; padding: 6px 16px; border-top: 1px solid var(--line); color: var(--text); text-decoration: none; }
 .hk-p { display: flex; align-items: center; flex: 0 0 auto; margin-right: 12px; } .hk-p img { width: 44px; height: 44px; object-fit: contain; } .hk-p .arr { color: var(--muted); margin: 0 2px; }

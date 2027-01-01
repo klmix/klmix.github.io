@@ -9,9 +9,9 @@
 window.RPGAMES = {
   // Newest generation first; a ROM hack stands before the game it changes
   order: ['bbvw', 'bw', 'b2w2', 'rp', 'pt', 'dp', 'hfg', 'hgss', 'rs', 'em', 'fr', 'gs', 'cr', 'rb', 'ye'],
-  rp: { name: 'Renegade Platinum', short: 'Renegade', sub: 'Sinnoh · ROM hack of Platinum', file: 'data.js', global: 'RPDEX', gen: 4, region: 'sinnoh', map: 'map_data.js', base: 'pt', tag: 'RP' },
+  rp: { name: 'Renegade Platinum', short: 'Renegade', sub: 'Sinnoh · ROM hack of Platinum', file: 'data.js', global: 'RPDEX', gen: 4, region: 'sinnoh', map: 'map_data.js', base: 'pt', tag: 'RP', origin: 'origin_rp.js', originVar: 'ORIGIN_RP' },
   pt: { name: 'Pokémon Platinum', short: 'Platinum', sub: 'Sinnoh', file: 'data_pt.js', global: 'PTDEX', gen: 4, region: 'sinnoh', map: 'map_data.js' },
-  bbvw: { name: 'Blaze Black / Volt White', short: 'Blaze Black', sub: 'Unova · ROM hacks of Black and White', file: 'data_bbvw.js', global: 'BBVWDEX', gen: 5, region: 'unova', sides: ['b', 'w'], base: 'bw', tag: 'BBVW' },
+  bbvw: { name: 'Blaze Black / Volt White', short: 'Blaze Black', sub: 'Unova · ROM hacks of Black and White', file: 'data_bbvw.js', global: 'BBVWDEX', gen: 5, region: 'unova', sides: ['b', 'w'], base: 'bw', tag: 'BBVW', origin: 'origin_bbvw.js', originVar: 'ORIGIN_BBVW' },
   bw: { name: 'Pokémon Black / White', short: 'Black / White', sub: 'Unova', file: 'data_bw.js', global: 'BWDEX', gen: 5, region: 'unova', sides: ['b', 'w'], map: 'map_bw.js' },
   b2w2: { name: 'Pokémon Black 2 / White 2', short: 'Black 2 / White 2', sub: 'Unova, two years later', file: 'data_b2w2.js', global: 'B2W2DEX', gen: 5, region: 'unova', sides: ['b', 'w'], map: 'map_b2w2.js' },
   em: { name: 'Pokémon Emerald', short: 'Emerald', sub: 'Hoenn', file: 'data_em.js', global: 'EMDEX', gen: 3, region: 'hoenn', map: 'map_em.js' },
