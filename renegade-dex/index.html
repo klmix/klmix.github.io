@@ -45,6 +45,7 @@
     document.write('<script src="' + G[g].file + '"><\/script>');
     if (G[g].base) document.write('<script src="base_moves.js"><\/script>');
     if (G[g].items) document.write('<script src="' + G[g].items + '"><\/script>');
+    if (G[g].origin) document.write('<script src="' + G[g].origin + '"><\/script>');
     if (G[g].map) document.write('<script src="' + G[g].map + '"><\/script>');
     // Installable website (not used inside the Android app or when opened as a file)
     if (/^https?:$/.test(location.protocol) && !window.RPAndroid) {

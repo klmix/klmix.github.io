@@ -363,7 +363,7 @@ html.dark .mu-row .ml.weak { color: #ff8a80; } html.dark .mu-row .ml.resist { co
 .moves .mt .type { margin-right: 4px; }
 .moves tr.mrow { cursor: pointer; }
 .moves tr.mrow.open td { background: var(--card2); }
-.moves tr.mdesc td { border-top: 0; padding: 0 16px 10px; color: var(--muted); font-size: 13px; text-align: left; background: var(--card2); }
+.moves tr.mdesc td { border-top: 0; padding: 0 16px 10px; color: var(--muted); font-size: 13px; text-align: left; background: var(--card2); white-space: normal; width: auto; }
 .tmwhere { color: var(--text); margin-top: 4px; }
 
 /* ---------- location page ---------- */
@@ -497,6 +497,8 @@ html.dark .btn.primary { background: #c62828; }
 .tag-partner { background: #e3f2e5; color: #1e6b2c; }
 .tag-post, .tag-gen { background: var(--chip); color: var(--muted); }
 .tag-ver { background: var(--hl); color: var(--accent); }
+.tag-hack { background: #fbdfeb; color: #a3104f; } .tag-new { background: #dcebfb; color: #1a4f8f; }
+html.dark .tag-hack { background: #4a1a30; color: #ff9cc3; } html.dark .tag-new { background: #1b3048; color: #9cc8f5; }
 html.dark .tag-gym { background: #1f2d45; color: #a9c6f5; } html.dark .tag-rival { background: #45281b; color: #f5b897; }
 html.dark .tag-galactic { background: #352543; color: #d9b2f0; } html.dark .tag-league { background: #3d3216; color: #f3d27a; }
 html.dark .tag-partner { background: #1f3a25; color: #9fe0ad; }
@@ -656,6 +658,24 @@ button.lvd-r:active { background: var(--card2); }
 html.dark .lt.down { color: #ff8a65; }
 .lvd-gone { margin-top: 10px; }
 body.web button.lvd-r:hover { background: var(--card2); }
+/* Heartfelt Gold: its own changes and those of newer games */
+.og-h { display: flex; align-items: center; margin: 4px 0 0; padding: 9px 16px; font-size: 14px; font-weight: 700; border-top: 1px solid var(--line); }
+.og-h .tag { margin-right: 10px; flex: 0 0 auto; }
+.og-h small { display: block; font-size: 12px; font-weight: 400; color: var(--muted); }
+.og-hack { border-left: 4px solid #d81b60; } .og-new { border-left: 4px solid #1e88e5; }
+.og-h + .chg { border-top: 0; } .og-h + .chg-none { padding-top: 4px; }
+.evo-off { color: var(--muted); font-size: 12px; margin-left: 6px; }
+.evo-m .tag-hack { margin-left: 6px; }
+.mhist { font-size: 13px; color: var(--muted); margin-top: 6px; line-height: 1.45; } .mhist b { color: var(--text); } .mhist .tag { margin-right: 6px; }
+.hbtn .n.nh, .hbtn.on .n.nh { background: #d81b60; } .hbtn .n.no, .hbtn.on .n.no { background: #1e88e5; }
+.hk-g { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); }
+.hk-r { display: flex; align-items: center; padding: 6px 16px; border-top: 1px solid var(--line); color: var(--text); text-decoration: none; }
+.hk-p { display: flex; align-items: center; flex: 0 0 auto; margin-right: 12px; } .hk-p img { width: 44px; height: 44px; object-fit: contain; } .hk-p .arr { color: var(--muted); margin: 0 2px; }
+.hk-t { display: flex; flex-direction: column; min-width: 0; font-size: 14px; } .hk-t small { color: var(--muted); font-size: 12px; }
+.hk-cs { display: flex; flex-wrap: wrap; padding: 4px 12px 14px; }
+.hk-c { display: inline-flex; align-items: center; margin: 3px; padding: 2px 10px 2px 4px; border-radius: 20px; background: var(--chip); color: var(--text); text-decoration: none; font-size: 13px; }
+.hk-c img { width: 32px; height: 32px; object-fit: contain; margin-right: 4px; } .hk-c b { margin-left: 7px; color: #d81b60; }
+html.dark .hk-c b { color: #ff9cc3; }
 .chg-none { padding: 0 16px 14px; color: var(--muted); font-size: 14px; }
 .ver-note {
   display: flex; align-items: center; width: calc(100% - 24px); margin: 0 12px 12px; border: 0; background: var(--card2); border-radius: 10px;

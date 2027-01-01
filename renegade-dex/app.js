@@ -53,12 +53,13 @@ window.RPAPP = function (BOOT) {
   const BASE_NAME = BASE ? BASE.name : '';
   const BASE_SHORT = BASE ? BASE.short : '';
   const HACK_TAG = GI.tag || '';
+  const ORIG = (GI.origin && window[GI.originVar]) || null; // where its changes come from
   // The two versions of a game: [['b', 'Black'], ['w', 'White']], [['f', 'FireRed'], ['l', 'LeafGreen']]
   const VERSIONS = D.versions || [];
   const VER_LABEL = {};
   VERSIONS.forEach(v => { VER_LABEL[v[0]] = v[1]; });
   const DATA_LINE = RP ? `Renegade Platinum v${D.version} data` : `${GAME_NAME} data`;
-  const APP_VERSION = '3.6';
+  const APP_VERSION = '3.7';
 
   // ---------------------------------------------------------------- helpers
   const $ = (s, r) => (r || document).querySelector(s);
@@ -600,7 +601,7 @@ window.RPAPP = function (BOOT) {
     if (h === '#/team/run') return { page: hasRun() ? 'run' : '', root: hasRun() ? '' : 'team' };
     if (h === '#/team/runs') return { root: 'team' };
     if ((m = /^#\/calc\/(me|opp)$/.exec(h)) && calcTarget(m[1])) return { page: 'edit', target: m[1] };
-    if ((m = /^#\/more\/(items|tms|notes|events|backup)$/.exec(h))) return { page: m[1] };
+    if ((m = /^#\/more\/(items|tms|notes|events|backup|hack)$/.exec(h))) return { page: m[1] };
     if ((m = /^#\/map(?:\/([\w-]+))?(?:\/([\w@,-]+))?$/.exec(h)) && OW && (!m[1] || MAP_BY_ID[m[1]])) return { page: 'map', id: m[1] || OW.id, f: m[2] || '' };
     if (/^#\/map/.test(h)) return OW ? { page: 'map', id: OW.id, f: '' } : { page: 'nomap' };
     return { root: 'dex' };
@@ -869,6 +870,7 @@ window.RPAPP = function (BOOT) {
     else if (r.page === 'items') t = 'Item locations';
     else if (r.page === 'tms') t = 'TMs & HMs';
     else if (r.page === 'notes') t = 'Game notes';
+    else if (r.page === 'hack') { t = ORIG ? 'Hack changes' : 'Game notes'; sub = ORIG ? 'Only what the hack itself changed' : ''; }
     else if (r.page === 'events') { t = 'Gifts & events'; sub = 'Gifts, legendaries, trades'; }
     // On the phone every page has the game button at the top right
     if (!WIDE) actions += `<button type="button" class="gbtn" data-games="1" aria-label="Game: ${esc(GAME_NAME)}. Change">${gameIcon(GAME)}${stack().length > 1 ? '' : ICON.down}</button>`;
@@ -994,7 +996,7 @@ window.RPAPP = function (BOOT) {
   }
 
   // ---------------------------------------------------------------- Pokédex list
-  const dexF = Object.assign({ types: [], gens: [], src: 'all', caught: 'all', sort: 'num', chg: 'all' }, store.get(gk('dexf'), {}));
+  const dexF = Object.assign({ types: [], gens: [], src: 'all', caught: 'all', sort: 'num', chg: 'all', org: 'all' }, store.get(gk('dexf'), {}));
   if (!BASE) dexF.chg = 'all';
   dexF.types = (dexF.types || []).filter(t => TYPES.indexOf(t) >= 0);
   if (!Array.isArray(dexF.types)) dexF.types = [];
@@ -1006,6 +1008,7 @@ window.RPAPP = function (BOOT) {
   let dexQ = '', dexRows = null, dexCount = MON.length;
   const SRC_LABEL = { wild: 'Found in the wild', event: 'Gifts & events', evo: 'Evolution only' };
   const SORT_LABEL = { name: 'Sorted by name', loc: 'Sorted by where found first' };
+  const ORG_LABEL = { H: 'Only in this hack', N: 'From newer generations' };
   const CHG_LABEL = { any: 'Changed in ' + HACK_TAG, type: 'Type changed', stats: 'Stats changed', ab: 'Abilities changed', evo: 'Evolution changed', moves: 'Learns new moves' };
 
   // Rate keys of FIND in Gen 3 and 5: "method|version|seasons"
@@ -1092,6 +1095,7 @@ window.RPAPP = function (BOOT) {
     if (dexF.src === 'evo' && (s.wild || s.event)) return false;
     if (dexF.caught === 'yes' && !caught.has(p.id)) return false;
     if (dexF.caught === 'no' && caught.has(p.id)) return false;
+    if (ORIG) return (dexF.chg === 'all' && dexF.org === 'all') || chgFits(p, dexF.chg, dexF.org);
     if (dexF.chg !== 'all' && CHG_LABEL[dexF.chg] && !rpChanged(p, dexF.chg)) return false;
     return true;
   }
@@ -1128,6 +1132,7 @@ window.RPAPP = function (BOOT) {
     if (dexF.src !== 'all') chips.push(['src', SRC_LABEL[dexF.src]]);
     if (dexF.caught !== 'all') chips.push(['caught', dexF.caught === 'yes' ? 'Caught' : 'Not caught yet']);
     if (dexF.chg !== 'all' && CHG_LABEL[dexF.chg]) chips.push(['chg', CHG_LABEL[dexF.chg]]);
+    if (ORIG && dexF.org !== 'all') chips.push(['org', ORG_LABEL[dexF.org]]);
     if (dexF.sort !== 'num') chips.push(['sort', SORT_LABEL[dexF.sort]]);
     $('#dex-active').innerHTML = chips.map(c => `<button type="button" class="chip on" data-rm="${c[0]}">${esc(c[1])}<span class="x">✕</span></button>`).join('');
     $('#dex-filter .dot').hidden = chips.length === 0;
@@ -1144,10 +1149,11 @@ window.RPAPP = function (BOOT) {
     else if (k === 'caught') dexF.caught = 'all';
     else if (k === 'sort') dexF.sort = 'num';
     else if (k === 'chg') dexF.chg = 'all';
+    else if (k === 'org') dexF.org = 'all';
     applyDex();
   }
   function resetDexFilters() {
-    dexF.types = []; dexF.gens = []; dexF.src = 'all'; dexF.caught = 'all'; dexF.sort = 'num'; dexF.chg = 'all';
+    dexF.types = []; dexF.gens = []; dexF.src = 'all'; dexF.caught = 'all'; dexF.sort = 'num'; dexF.chg = 'all'; dexF.org = 'all';
     applyDex();
   }
   function openDexFilter() {
@@ -1160,7 +1166,8 @@ window.RPAPP = function (BOOT) {
         DEX_GENS.map(g => `<button type="button" class="chip${dexF.gens.indexOf(g[0]) >= 0 ? ' on' : ''}" data-gen="${g[0]}">${g[0]} · ${g[2]}</button>`).join('') + '</div>') +
       `<h3>How to get it</h3><div class="opts">${opt('src', 'all', 'All')}${opt('src', 'wild', 'In the wild')}${opt('src', 'event', 'Gifts & events')}${opt('src', 'evo', 'Evolution only')}</div>` +
       `<h3>Caught</h3><div class="opts">${opt('caught', 'all', 'All')}${opt('caught', 'yes', 'Caught')}${opt('caught', 'no', 'Not caught yet')}</div>` +
-      (!BASE ? '' : `<h3>Changed in ${esc(GAME_NAME)}</h3><div class="opts">${opt('chg', 'all', 'All')}${opt('chg', 'any', 'Any change')}${opt('chg', 'type', 'Type')}${opt('chg', 'stats', 'Base stats')}${opt('chg', 'ab', 'Abilities')}${opt('chg', 'evo', 'Evolution')}${opt('chg', 'moves', 'New moves')}</div>`) +
+      (!BASE ? '' : `<h3>Changed in ${esc(GAME_NAME)}</h3><div class="opts">${opt('chg', 'all', 'All')}${opt('chg', 'any', 'Any change')}${opt('chg', 'type', 'Type')}${opt('chg', 'stats', 'Base stats')}${opt('chg', 'ab', 'Abilities')}${opt('chg', 'evo', 'Evolution')}${opt('chg', 'moves', ORIG ? 'Moves' : 'New moves')}</div>`) +
+      (!ORIG ? '' : `<h3>Where the change comes from</h3><div class="opts">${opt('org', 'all', 'Anywhere')}${opt('org', 'H', 'Only this hack')}${opt('org', 'N', 'Newer generations')}</div>`) +
       `<h3>Sort by</h3><div class="opts">${opt('sort', 'num', 'Number')}${opt('sort', 'name', 'Name')}${opt('sort', 'loc', 'Where found first')}</div>` +
       `<div class="actions"><button type="button" class="btn" data-act="reset">Reset</button><button type="button" class="btn primary" data-act="done">Show ${dexCount} Pokémon</button></div>`,
       ev => {
@@ -2011,7 +2018,7 @@ window.RPAPP = function (BOOT) {
     openSheet(() => `<h3>Move</h3><div class="sheet-info"><div class="si-name">${esc(m[0])}</div>` +
       `<div class="si-tags">${typePill(m[1])}<span class="cat cat-${m[2]}">${CAT[m[2]] || esc(m[2])}</span></div>` +
       `<div class="si-stats"><span>Power<b>${m[3] == null ? '—' : m[3]}</b></span><span>Accuracy<b>${m[4] == null ? '—' : m[4]}</b></span><span>PP<b>${m[5] == null ? '—' : m[5]}</b></span></div>` +
-      `<p>${esc(m[6] || '')}</p></div><div class="actions"><button type="button" class="btn primary" data-act="close">Close</button></div>`,
+      `<p>${esc(m[6] || '')}</p>${moveHist(mi)}</div><div class="actions"><button type="button" class="btn primary" data-act="close">Close</button></div>`,
     ev => { if (ev.target.closest('[data-act]')) closeSheet(); });
   }
   // ---- items: what they do
@@ -4293,6 +4300,7 @@ window.RPAPP = function (BOOT) {
       menuLink('#/more/events', 'gift', 'Gifts & events', 'Gift Pokémon, legendaries, trades') +
       menuLink('#/more/items', 'bag', 'Item locations', GEN1 ? 'Evolution stones' : PT || TABLES && !GEN5 ? 'Evolution items, held items and more' : 'Evolution stones, held items and more') +
       menuLink('#/more/tms', 'disc', 'TMs & HMs', 'Where to get every TM and HM') +
+      (ORIG ? menuLink('#/more/hack', 'swap', 'Hack changes', 'What this hack changed itself, without the changes of newer generations') : '') +
       menuLink('#/more/notes', 'info', 'Game notes', NOTES_LINE) +
       '</div>' +
       '<div class="group-h">Your progress</div><div class="card"><div class="setting">' +
@@ -4572,6 +4580,7 @@ window.RPAPP = function (BOOT) {
         h += '<div class="evo-kids">' + kids.map(e =>
           `<div class="evo-m"><span class="arrow">↳</span><span>${esc(e.methods.join(' or '))}</span>` +
           (e.rp ? `<span class="badge b-rp" title="Changed in ${esc(GAME_NAME)}">${esc(HACK_TAG)} change</span>` : '') +
+          (evoOrig(e)[0] === 'H' ? `${origTag('H')}<small class="evo-off">Officially: ${esc(evoOrig(e)[1].join(' or '))}</small>` : '') +
           itemsWhere(e) + '</div>' + node(e.to, e.tf || '', depth + 1)).join('') + '</div>';
       }
       return h;
@@ -4611,7 +4620,8 @@ window.RPAPP = function (BOOT) {
   }
   function movesCard(p, lk, e) {
     const tab = GB && e.mtab === 'tu' && !lk.tutor.length ? 'lv' : e.mtab || 'lv';
-    const lv = lk.levelup.map(x => [x[0] === 0 ? 'Evo' : String(x[0]), x[1], '']);
+    const from = lvOrig(p, lk.form && p.forms ? p.forms.indexOf(lk.form) : 0);
+    const lv = lk.levelup.map((x, i) => [x[0] === 0 ? 'Evo' : String(x[0]), x[1], '', from[i] === 'H']);
     const tm = lk.tm.slice().sort((a, b) => tmKey(a[0]) - tmKey(b[0])).map(x => {
       const t = D.tms[x[0]];
       return [x[0], x[1], t ? `<div class="tmwhere">${x[0]}: ${esc(t.where)}${t.how ? ' · ' + esc(t.how) : ''}</div>` : ''];
@@ -4619,9 +4629,9 @@ window.RPAPP = function (BOOT) {
     const tu = lk.tutor.map(mi => ['', mi, '']);
     const rows = list => list.map(x => {
       const m = MOVES[x[1]];
-      return `<tr class="mrow"><td>${esc(x[0])}</td><td><span class="mn">${esc(m[0])}</span><span class="mt">${typePill(m[1], true)}<span class="cat cat-${m[2]}">${CAT[m[2]] || m[2]}</span></span></td>` +
+      return `<tr class="mrow"><td>${esc(x[0])}</td><td><span class="mn">${esc(m[0])}${x[3] ? ' ' + origTag('H') : ''}</span><span class="mt">${typePill(m[1], true)}<span class="cat cat-${m[2]}">${CAT[m[2]] || m[2]}</span></span></td>` +
         `<td>${m[3] == null ? '—' : m[3]}</td><td>${m[4] == null ? '—' : m[4]}</td><td>${m[5] == null ? '—' : m[5]}</td></tr>` +
-        `<tr class="mdesc" hidden><td colspan="5">${esc(m[6] || '')}${x[2]}</td></tr>`;
+        `<tr class="mdesc" hidden><td colspan="5">${esc(m[6] || '')}${x[2]}${moveHist(x[1])}</td></tr>`;
     }).join('');
     const tbl = (id, first, list) => `<table class="moves" data-mt="${id}"${tab === id ? '' : ' hidden'}><thead><tr><th>${first}</th><th>Move</th><th>Pow</th><th>Acc</th><th>PP</th></tr></thead><tbody>` +
       (list.length ? rows(list) : '<tr><td colspan="5" class="none">None</td></tr>') + '</tbody></table>';
@@ -4668,7 +4678,7 @@ window.RPAPP = function (BOOT) {
   function levelupDiff(p, fi) {
     const all = (window.BASEMV || {})[GAME] || {}, b = all[p.forms ? `${p.id}:${p.forms[fi].key}` : p.id] || (fi ? null : all[p.id]);
     if (!b) return null;
-    const now = look(p, fi).levelup.slice().sort((x, y) => x[0] - y[0]).map(x => ({ lv: x[0], m: x[1], was: null }));
+    const now = look(p, fi).levelup.map((x, i) => ({ lv: x[0], m: x[1], was: null, o: lvOrig(p, fi)[i] })).sort((x, y) => x.lv - y.lv);
     const left = b.l.map(x => ({ lv: x[0], m: x[1] }));
     const pair = same => now.forEach(r => {
       if (r.was) return;
@@ -4703,10 +4713,124 @@ window.RPAPP = function (BOOT) {
     const was = r => (r.was ? r.was.map((x, i) => (i ? (x || 'Evo') : L(x))).join(', ') : r.via ? (r.via === 'tutor' ? 'Tutor' : r.via) : '—');
     return (sum ? `<div class="lvd-sum">${sum}</div>` : '') +
       `<div class="lvd"><div class="lvd-r lvd-h"><span>Now</span><span>Move</span><span>${esc(BASE_SHORT)}</span></div>` +
-      d.now.map(r => `<button type="button" class="lvd-r k-${r.kind}" data-move="${r.m}"><span>${L(r.lv)}</span><span class="lvd-m" style="--tc:${TC[MOVES[r.m][1]] || '#888'}">${esc(MOVES[r.m][0])}</span><span>${was(r)}${tag(r)}</span></button>`).join('') + '</div>' +
+      d.now.map(r => `<button type="button" class="lvd-r k-${r.kind}" data-move="${r.m}"><span>${L(r.lv)}</span><span class="lvd-m" style="--tc:${TC[MOVES[r.m][1]] || '#888'}">${esc(MOVES[r.m][0])}</span><span>${was(r)}${tag(r)}${r.kind !== 'same' && r.kind !== 'less' && r.o && r.o !== '4' ? ' ' + origTag(r.o) : ''}</span></button>`).join('') + '</div>' +
       (d.gone.length ? `<div class="lvd-gone"><div class="lvd-sum">No longer learned by level</div><div class="mvcs">${d.gone.map(x => moveChip(x.m, { pre: L(x.lv) })).join('')}</div></div>` : '');
   }
+  // ---- Heartfelt Gold: which changes are its own, and which come from newer official games (origin_hfg.js, tools/build_origin.py)
+  // An origin is the generation that had it first, 'C' for Pokémon Champions, 'N' for a newer game, 'H' for none: only this hack
+  const origName = o => (o === 'H' ? 'Hack' : o === 'C' ? 'Champions' : o === 'N' ? 'Newer games' : 'Gen ' + o);
+  const origTag = o => `<span class="tag ${o === 'H' ? 'tag-hack' : 'tag-new'}">${origName(o)}</span>`;
+  const origOf = (p, fi) => (ORIG && ORIG.mon[fi > 0 ? p.id + ':' + p.forms[fi].key : p.id]) || {};
+  const lvOrig = (p, fi) => (fi > 0 && p.forms[fi].levelup ? origOf(p, fi) : origOf(p, 0)).lv || '';
+  const evoOrig = e => (ORIG && ORIG.evo[`${e.from}${e.ff ? ':' + e.ff : ''}>${e.to}${e.tf ? ':' + e.tf : ''}`]) || [];
+  const evoOfEntry = (p, key, e) => evoFrom(p.id, key).filter(x => String(e[4]).indexOf(`Evolves into ${mon(x.to).name}:`) === 0)[0];
+  const genSpan = (a, b) => (a === 'C' ? 'in Champions' : b == null ? `since Gen ${a}` : a === b ? `in Gen ${a}` : `in Gen ${a} to ${b}`);
+  // The values a move had over the generations, and whose value this hack uses
+  function moveHist(k) {
+    const list = ORIG && ORIG.move[k];
+    if (!list) return '';
+    const NAME = { type: 'Type', cat: 'Category', power: 'Power', acc: 'Accuracy', pp: 'PP' };
+    return '<div class="mhist">' + list.map(([f, hist, here, o]) => {
+      const v = x => (f === 'acc' ? (x ? x + '%' : 'never misses') : f === 'type' || f === 'cat' ? cap(x) : x);
+      const main = hist.filter(h => h[0] !== 'C');
+      const span = i => genSpan(hist[i][0], hist[i][0] !== 'C' && main[i + 1] ? main[i + 1][0] - 1 : null);
+      const i = hist.map(h => h[0]).indexOf(o);
+      return `<div>${o === 'H' ? origTag('H') : ''}<b>${NAME[f]}</b> ${hist.map((h, j) => `${esc(v(h[1]))} ${span(j)}`).join(', ')}. ` +
+        `${esc(GAME_NAME)} uses ${esc(v(here))}${o === 'H' ? ', as no official game does' : i === main.length - 1 ? '' : `, the value ${o === 'C' ? 'of Champions' : span(i).replace(/^in /, 'of ')}`}.</div>`;
+    }).join('') + '</div>';
+  }
+  // Level-up moves that no official game teaches at that level
+  const ownLevels = rows => `<div class="lvd-box"><div class="lvd"><div class="lvd-r lvd-h"><span>Here</span><span>Move</span><span>Officially</span></div>` +
+    rows.map(([lv, m, w]) => `<button type="button" class="lvd-r" data-move="${m}"><span>${lv ? 'Lv. ' + lv : 'Evo'}</span><span class="lvd-m" style="--tc:${TC[MOVES[m][1]] || '#888'}">${esc(MOVES[m][0])}</span>` +
+      `<span>${typeof w === 'number' ? (w ? 'Lv. ' + w : 'On evolving') : w === 'never' ? 'Cannot learn it' : w === 'Champions' ? 'Only in Champions' : 'Not by level'}</span></button>`).join('') + '</div></div>';
+  // The rows of the card: [label, tag, html, kind]. Its own changes against the official games, the others against HeartGold
+  function hackRows(p, fi) {
+    const o = origOf(p, fi), key = pageKey(p, fi), fkey = p.forms ? p.forms[fi].key : null, rows = [];
+    (o.own || []).forEach(x => {
+      if (x[0] === 'type') rows.push(['Type', '', typesDiff(x[2], x[1]), 'type']);
+      if (x[0] === 'ab') rows.push(['Abilities', '', abDiff(x[2], x[1]), 'ab']);
+      if (x[0] === 'stats') rows.push(['Base stats', '', statDiff(x[2], x[1]), 'stats']);
+    });
+    evoFrom(p.id, key).forEach(e => {
+      const v = evoOrig(e);
+      if (v[0] === 'H') rows.push([`Evolution into ${esc(formTitle(mon(e.to), formIdx(mon(e.to), e.tf)))}`, '', `<span class="old">${esc(v[1].join(' or '))}</span><span class="arr">→</span><b>${esc(e.methods.join(' or '))}</b>`, 'evo']);
+    });
+    (o.own || []).filter(x => x[0] === 'lv').forEach(x => rows.push(['Level-up moves', '', ownLevels(x[1]), 'moves']));
+    if (inBase(p, fi)) OTHER_CHG.forEach(k => rpEntries(p, fkey).filter(e => e[0] === k[0] && (o.rp || {})[k[0]] === 'H').forEach(e =>
+      rows.push([k[1], '', `<span class="old">${esc(e[3] == null ? '—' : e[3])}</span><span class="arr">→</span><b>${esc(e[4])}</b>`, k[0]])));
+    return rows;
+  }
+  function newerRows(p, fi) {
+    if (!inBase(p, fi)) return [];
+    const o = origOf(p, fi), key = pageKey(p, fi), fkey = p.forms ? p.forms[fi].key : null, list = rpEntries(p, fkey), rows = [];
+    const by = k => list.filter(e => e[0] === k && (o.rp || {})[k] !== 'H');
+    const tag = k => { const g = (o.rp || {})[k]; return g ? origTag(g) : ''; };
+    by('type').forEach(e => rows.push(['Type', tag('type'), typesDiff(e[3], e[4]), 'type']));
+    by('ab').forEach(e => rows.push(['Abilities', tag('ab'), abDiff(e[3], e[4]), 'ab']));
+    by('stats').forEach(e => rows.push(['Base stats', tag('stats'), statDiff(e[3], e[4]), 'stats']));
+    by('evo').forEach(e => {
+      const x = evoOfEntry(p, key, e), g = x ? evoOrig(x)[0] : 0;
+      if (g !== 'H') rows.push(['Evolution', g > 4 ? origTag(g) : '', `<span>${esc(e[4])}</span>`, 'evo']);
+    });
+    const tm = by('tm').sort((a, b) => tmKey(a[3]) - tmKey(b[3])), tu = by('tutor');
+    if (tm.length) rows.push(['New TM / HM moves', '', `<div class="mvcs">${tm.map(e => moveChip(e[4][0], { pre: e[3], star: !!e[4][1] })).join('')}</div>`, 'moves']);
+    if (tu.length) rows.push(['New tutor moves', '', `<div class="mvcs">${tu.map(e => moveChip(e[4][0], { star: !!e[4][1] })).join('')}</div>`, 'moves']);
+    OTHER_CHG.forEach(k => by(k[0]).forEach(e => rows.push([k[1], tag(k[0]), `<span class="old">${esc(e[3] == null ? '—' : e[3])}</span><span class="arr">→</span><b>${esc(e[4])}</b>`, k[0]])));
+    const ld = levelupDiff(p, fi);
+    if (ld && (ld.gone.length || ld.now.some(r => r.kind !== 'same' && r.o !== 'H'))) rows.push(['Level-up moves', '', `<div class="lvd-box">${levelupHtml(ld)}</div>`, 'moves']);
+    return rows;
+  }
+  // Kinds of changes of a Pokémon with all its forms, for the filter: { evo: { H: 1, N: 1 } }
+  const sides = {};
+  function chgSides(p) {
+    if (sides[p.id]) return sides[p.id];
+    const r = sides[p.id] = {}, set = (k, s) => { (r[k] = r[k] || {})[s] = 1; };
+    (p.forms || [null]).forEach((f, i) => {
+      hackRows(p, i).forEach(x => set(x[3], 'H'));
+      newerRows(p, i).forEach(x => set(x[3], 'N'));
+    });
+    return r;
+  }
+  function chgFits(p, k, org) {
+    const r = chgSides(p);
+    return (CHG_KINDS[k] ? [k] : Object.keys(CHG_KINDS)).some(x => r[x] && (org === 'all' || r[x][org]));
+  }
+  // Every change of the hack's own, on one page
+  function renderHack() {
+    const num = n => (n === 1 ? '' : 's'), own = [], lev = [];
+    MON.forEach(p => (p.forms || [null]).forEach((f, i) => hackRows(p, i).forEach(x => {
+      if (x[3] === 'moves') lev.push([p, i, origOf(p, i).own.filter(y => y[0] === 'lv')[0][1].length]);
+      else if (x[3] === 'type' || x[3] === 'ab' || x[3] === 'stats') own.push([p, i, x]);
+    })));
+    const evo = D.evolutions.filter(e => evoOrig(e)[0] === 'H').slice().sort((a, b) => a.from - b.from || a.to - b.to);
+    const pic = (id, k) => `<img class="px" loading="lazy" src="${spr(id, k || '')}" alt="">`;
+    const mv = Object.keys(ORIG.move).filter(k => ORIG.move[k].some(x => x[3] === 'H')), old = Object.keys(ORIG.move).filter(k => ORIG.move[k].some(x => x[3] !== 'H' && x[3] !== 'C' && x[3] !== x[1].filter(h => h[0] !== 'C').pop()[0]));
+    const card = (t, n, body, note) => `<div class="card"><h2>${t}<span class="meta">${n}</span></h2>${note ? `<div class="mini-note">${note}</div>` : ''}${body}</div>`;
+    const evoRow = e => `<a class="hk-r" href="${dexHref(e.to, e.tf || '')}"><span class="hk-p">${pic(e.from, e.ff)}<span class="arr">→</span>${pic(e.to, e.tf)}</span>` +
+      `<span class="hk-t"><b>${esc(formTitle(mon(e.to), formIdx(mon(e.to), e.tf)))}</b><span>${esc(e.methods.join(' or '))}</span><small>Officially: ${esc(evoOrig(e)[1].join(' or '))}</small></span></a>`;
+    const chip = (p, i, n) => `<a class="hk-c" href="${dexHref(p.id, i ? p.forms[i].key : '')}">${pic(p.id, i ? p.forms[i].key : '')}<span>${esc(formTitle(p, i))}</span>${n ? `<b>${n}</b>` : ''}</a>`;
+    return '<div class="card"><h2>Hack changes</h2><div class="prose"><p>This page lists only what Heartfelt Gold changed itself. Types, stats, abilities, moves and evolutions that come from a newer official game, up to Generation 9 and Pokémon Champions, are not here. A Pokémon’s page shows both kinds, each with its own mark.</p>' +
+      `<p>In general: every Pokémon of HeartGold gives other Experience, and most wild Pokémon hold other items.</p></div></div>` +
+      card('Evolutions', evo.length, `<div class="hk-g">${evo.map(evoRow).join('')}</div>`) +
+      card('Level-up moves', `${lev.length} Pokémon`, `<div class="hk-cs">${lev.map(x => chip(x[0], x[1], x[2])).join('')}</div>`, 'The number says how many moves are at a level no official game has.') +
+      card('Base stats and abilities', own.length, own.map(([p, i, x]) => `<div class="chg"><div class="chg-h"><a href="${dexHref(p.id, i ? p.forms[i].key : '')}">${esc(formTitle(p, i))}</a>&nbsp;· ${x[0]}</div><div class="chg-v">${x[2]}</div></div>`).join(''), 'Left the newest official values, right this hack. Most of them are new Mega Evolutions, whose values the hack probably took from an early source.') +
+      card('Moves', mv.length + old.length, mv.concat(old).map(k => `<div class="chg"><div class="chg-h"><button type="button" class="ab-link" data-move="${k}">${esc(MOVES[k][0])}</button></div>${moveHist(k)}</div>`).join(''), 'Values no official game has, and values an older generation had.');
+  }
+  function originCard(p, fi) {
+    const hack = hackRows(p, fi), newer = newerRows(p, fi), cmp = inBase(p, fi);
+    const out = l => l.map(x => `<div class="chg"><div class="chg-h">${x[0]}${x[1]}</div><div class="chg-v">${x[2]}</div></div>`).join('');
+    let h = `<div class="card origin" id="changes"><h2>${esc(GAME_NAME)} changes</h2>` +
+      `<div class="og-h og-hack">${origTag('H')}<span>Only in this hack<small>compared with every official game</small></span></div>` +
+      (hack.length ? out(hack) : '<div class="chg-none">Nothing. This Pokémon is as in the official games.</div>');
+    if (cmp) {
+      h += `<div class="og-h og-new">${origTag('N').replace('Newer games', 'Official')}<span>From newer official games<small>compared with ${esc(BASE_SHORT)}</small></span></div>` +
+        (newer.length ? out(newer) : `<div class="chg-none">Nothing. The rest is as in ${esc(BASE_SHORT)}.</div>`);
+      if (rpEntries(p, p.forms ? p.forms[fi].key : null).some(e => (e[0] === 'tm' || e[0] === 'tutor') && e[4][1])) h += `<div class="mini-note">★ = it could not learn this move at all in ${esc(BASE_SHORT)}.</div>`;
+    }
+    return h + '</div>';
+  }
   function changesCard(p, fi) {
+    if (ORIG) return originCard(p, fi);
     const fkey = p.forms ? p.forms[fi].key : null;
     const list = rpEntries(p, fkey);
     const by = k => list.filter(e => e[0] === k);
@@ -4776,12 +4900,14 @@ window.RPAPP = function (BOOT) {
     if (cls) h += `<button type="button" class="vchip" data-ver="1">${ICON.swap}<span>${isClassic() ? 'Classic' : 'Complete'} version · tap for ${otherName}</span></button>`;
     // Team and comparison buttons
     const inTeam = team.map((m, i) => [m, i]).filter(x => x[0].id === p.id);
+    const nHack = ORIG ? hackRows(p, fi).filter(x => x[3] !== 'exp').length : 0, nNew = ORIG ? newerRows(p, fi).length : 0;
     const nChg = !cmp ? 0 : rpEntries(p, p.forms ? p.forms[fi].key : null).filter(x => x[0] !== 'note').length;
-    const showChg = cmp && (settings.chg === 'always' || e.cmp);
+    const showChg = (cmp || nHack > 0) && (settings.chg === 'always' || e.cmp);
     h += '<div class="hero-acts">' +
       (inTeam.length ? `<a class="hbtn on" href="#/team/${inTeam[0][1]}">${ICON.ball}<span>In your team</span></a>`
         : `<button type="button" class="hbtn" data-addteam="${p.id}" data-addfi="${fi}">${ICON.add}<span>${team.length >= 6 ? 'Add to box' : 'Add to team'}</span></button>`) +
-      (!cmp || settings.chg === 'always' ? '' : `<button type="button" class="hbtn${showChg ? ' on' : ''}" data-cmp="1">${ICON.swap}<span>${showChg ? 'Hide changes' : 'Compare with ' + esc(BASE_SHORT)}${nChg ? ` <b class="n">${nChg}</b>` : ''}</span></button>`) +
+      (!(cmp || nHack) || settings.chg === 'always' ? '' : `<button type="button" class="hbtn${showChg ? ' on' : ''}" data-cmp="1">${ICON.swap}<span>${showChg ? 'Hide changes' : ORIG ? 'Changes' : 'Compare with ' + esc(BASE_SHORT)}` +
+        `${ORIG ? (nHack ? ` <b class="n nh">${nHack} hack</b>` : '') + (nNew ? ` <b class="n no">${nNew} official</b>` : '') : nChg ? ` <b class="n">${nChg}</b>` : ''}</span></button>`) +
       '</div>';
     h += '</div>';
 
@@ -5905,6 +6031,7 @@ window.RPAPP = function (BOOT) {
     else if (r.page === 'items') html = renderItems();
     else if (r.page === 'tms') html = renderTms();
     else if (r.page === 'notes') html = renderNotes();
+    else if (r.page === 'hack') html = ORIG ? renderHack() : renderNotes();
     else if (r.page === 'run') html = renderRun();
     else if (r.page === 'backup') html = renderBackup();
     else if (r.page === 'map') html = renderMap(r);
