@@ -1,6 +1,7 @@
 /* Reads the team out of a save file of every game of the app but Blaze Black / Volt White: Generation 1 to 5.
    RPSAVE.read(bytes) -> { game, ver, trainer, mons: [...], eggs, bad } or { err: a text for the player }.
-   The file is only read, never changed, and it stays on the device. Numbers become names with web/save_ids.js. */
+   The file is only read, never changed, and it stays on the device. Numbers become names with web/save_ids.js.
+   Heartfelt Gold has its own numbers in items_hfg.js: load that file, then finish(result) fills in species and forms. */
 (function () {
   'use strict';
   const IDS = window.SAVEIDS;
@@ -128,7 +129,7 @@
       d[to + i] = w & 255; d[to + i + 1] = w >> 8;
     }
   }
-  function mon45(b, o, gen) {
+  function mon45(b, o, gen, hack) {
     const pid = u32(b, o), chk = u16(b, o + 6), raw = new Uint8Array(128), d = new Uint8Array(0x90), ord = ORDER[(pid >>> 13 & 31) % 24];
     unlock(b, o + 8, 128, chk, raw, 0);
     let sum = 0;
@@ -138,12 +139,14 @@
     unlock(b, o + 0x88, 8, pid, d, 0x88);
     const w = u32(d, 0x38), id = u16(d, 8), ot = u32(d, 0x0C);
     if (!id) return null;
-    return { id, form: d[0x40] >> 3, item: u16(d, 0x0A), mv: moves(d, 0x28), ab: d[0x15], iv: ivs(w), ev: evs(d, 0x18), nat: gen === 5 ? d[0x41] : pid % 25,
-      lv: d[0x8C], nick: w >>> 31 ? (gen === 5 ? text5 : text4)(d, 0x48, 11) : '', egg: !!(w >>> 30 & 1), key: pid.toString(16) + '-' + ot.toString(16), ot, from: d[0x5F] };
+    // Heartfelt Gold: the ability has a ninth bit in front of the experience points, a mint leaves the new nature in two unused bytes
+    const mint = hack ? u16(d, 0x42) >> 1 & 31 : 0, more = hack ? { sex: d[0x40] >> 1 & 3 } : null;
+    return Object.assign({ id, form: d[0x40] >> 3, item: u16(d, 0x0A), mv: moves(d, 0x28), ab: d[0x15] | (hack ? d[0x13] >> 7 << 8 : 0), iv: ivs(w), ev: evs(d, 0x18), nat: gen === 5 ? d[0x41] : mint ? mint - 1 : pid % 25,
+      lv: d[0x8C], nick: w >>> 31 ? (gen === 5 ? text5 : text4)(d, 0x48, 11) : '', egg: !!(w >>> 30 & 1), key: pid.toString(16) + '-' + ot.toString(16), ot, from: d[0x5F] }, more);
   }
   function read4(b) {
     // Length of the part with the team, of its footer, places of the Trainer and of the team
-    const KINDS = [['pt', 0xCF2C, 20, 0x68, 0x9C], ['dp', 0xC100, 20, 0x64, 0x94], ['hgss', 0xF628, 16, 0x64, 0x94]];
+    const KINDS = [['pt', 0xCF2C, 20, 0x68, 0x9C], ['dp', 0xC100, 20, 0x64, 0x94], ['hgss', 0xF628, 16, 0x64, 0x94], ['hfg', 0xFFA0, 16, 0x64, 0x94]];
     let best = null;
     [0, 0x40000].forEach(o => KINDS.forEach(k => {      // two copies; the footer counts the saves
       const n = k[1], foot = o + n - k[2];
@@ -154,7 +157,7 @@
     if (!best) return null;
     const me = best.o + best.k[3], at = best.o + best.k[4];
     const out = { game: best.k[0], trainer: text4(b, me, 8), ver: '', mons: [], eggs: 0, bad: 0 };
-    collect(out, u8(b, at), i => mon45(b, at + 4 + 236 * i, 4));
+    collect(out, u8(b, at), i => mon45(b, at + 4 + 236 * i, 4, out.game === 'hfg'));
     version(out, u32(b, me + 16));
     return out;
   }
@@ -181,6 +184,20 @@
   const itemName = (g, i) => (LIKE[g] && (IDS.it[g] || {})[i]) || (IDS.it[LIKE[g] || g] || [])[i] || '';
   const moveName = (g, i) => (g === 'rp' && IDS.mvrp[i]) || IDS.mv[i] || '';
 
+  // Heartfelt Gold: the species after Arceus stand 50 numbers later, and numbers from 1076 on are forms (SAVEIDS_HFG in items_hfg.js).
+  // m.fk is the key of its form, '' for the usual one
+  function finish(r) {
+    const H = window.SAVEIDS_HFG;
+    if (r.game !== 'hfg' || !H) return r;
+    r.mons.forEach(m => {
+      if (m.fk != null) return;
+      let id = m.id, f = m.form;
+      if (id > 1075) { const x = H.rc[id - 1076] || 0; id = x >> 6; f = x & 63; } else if (id > 543) id -= 50; else if (id > 493) id = 0;
+      m.id = id; m.fk = f ? (H.fm[id] || '').split(',')[f] || '' : '';
+    });
+    return r;
+  }
+
   function read(bytes) {
     let r = null;
     // Some tools put 500 bytes in front of a DS save (Action Replay)
@@ -191,5 +208,5 @@
     if (!r.err && !r.mons.length) return { err: r.bad ? 'The team in this save file is damaged. Save again in the game and try once more.' : 'There is no Pokémon in the team of this save yet.' };
     return r;
   }
-  window.RPSAVE = { read, itemName, moveName, abilityName: i => IDS.ab[i] || '' };
+  window.RPSAVE = { read, finish, itemName, moveName, abilityName: i => IDS.ab[i] || '' };
 })();

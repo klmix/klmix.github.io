@@ -8,7 +8,7 @@
    map: the file with the item map, for games whose ROM the map was drawn from. */
 window.RPGAMES = {
   // Newest generation first; a ROM hack stands before the game it changes
-  order: ['bbvw', 'bw', 'b2w2', 'rp', 'pt', 'dp', 'hgss', 'rs', 'em', 'fr', 'gs', 'cr', 'rb', 'ye'],
+  order: ['bbvw', 'bw', 'b2w2', 'rp', 'pt', 'dp', 'hfg', 'hgss', 'rs', 'em', 'fr', 'gs', 'cr', 'rb', 'ye'],
   rp: { name: 'Renegade Platinum', short: 'Renegade', sub: 'Sinnoh · ROM hack of Platinum', file: 'data.js', global: 'RPDEX', gen: 4, region: 'sinnoh', map: 'map_data.js', base: 'pt', tag: 'RP' },
   pt: { name: 'Pokémon Platinum', short: 'Platinum', sub: 'Sinnoh', file: 'data_pt.js', global: 'PTDEX', gen: 4, region: 'sinnoh', map: 'map_data.js' },
   bbvw: { name: 'Blaze Black / Volt White', short: 'Blaze Black', sub: 'Unova · ROM hacks of Black and White', file: 'data_bbvw.js', global: 'BBVWDEX', gen: 5, region: 'unova', sides: ['b', 'w'], base: 'bw', tag: 'BBVW' },
@@ -18,6 +18,7 @@ window.RPGAMES = {
   fr: { name: 'Pokémon FireRed / LeafGreen', short: 'FireRed / LeafGreen', sub: 'Kanto', file: 'data_fr.js', global: 'FRDEX', gen: 3, region: 'kanto', sides: ['f', 'l'], map: 'map_fr.js' },
   dp: { name: 'Pokémon Diamond / Pearl', short: 'Diamond / Pearl', sub: 'Sinnoh', file: 'data_dp.js', global: 'DPDEX', gen: 4, region: 'sinnoh', sides: ['d', 'p'], map: 'map_dp.js' },
   hgss: { name: 'Pokémon HeartGold / SoulSilver', short: 'HeartGold / SoulSilver', sub: 'Johto and Kanto', file: 'data_hgss.js', global: 'HGDEX', gen: 4, region: 'johto', sides: ['h', 's'], map: 'map_hgss.js' },
+  hfg: { name: 'Heartfelt Gold', short: 'Heartfelt', sub: 'Johto and Kanto · ROM hack of HeartGold', file: 'data_hfg.js', global: 'HFGDEX', gen: 4, region: 'johto', map: 'map_hfg.js', base: 'hgss', tag: 'HFG', items: 'items_hfg.js' },
   rs: { name: 'Pokémon Ruby / Sapphire', short: 'Ruby / Sapphire', sub: 'Hoenn', file: 'data_rs.js', global: 'RSDEX', gen: 3, region: 'hoenn', sides: ['r', 's'], map: 'map_rs.js' },
   gs: { name: 'Pokémon Gold / Silver', short: 'Gold / Silver', sub: 'Johto and Kanto', file: 'data_gs.js', global: 'GSDEX', gen: 2, region: 'johto', sides: ['g', 's'], map: 'map_gs.js' },
   cr: { name: 'Pokémon Crystal', short: 'Crystal', sub: 'Johto and Kanto', file: 'data_cr.js', global: 'CRDEX', gen: 2, region: 'johto', map: 'map_cr.js' },
@@ -31,6 +32,7 @@ window.RPLOAD = function (id, done, fail) {
   'use strict';
   var G = window.RPGAMES[id], files = [G.file], i = 0;
   if (G.base && !window.BASEMV) files.push('base_moves.js');
+  if (G.items && !window.ITEMICON_HFG) files.push(G.items);      // icons and texts of a game with its own items
   if (G.map) files.push(G.map); else window.MAPDATA = null;
   (function next() {
     if (i === files.length) { done(); return; }

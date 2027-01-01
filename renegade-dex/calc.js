@@ -6,6 +6,7 @@
    modifiers in 4096ths, chained and rounded as in the games, in the order of the Smogon damage
    calculator's Black / White mechanics.
    Generation 1 and 2 rules (Red / Blue, Yellow, Gold / Silver, Crystal): from the disassemblies, see calcMoveGB.
+   Generation 9 rules with the differences of HG-Engine (Heartfelt Gold), see calcMove9.
    Generation 3 rules (Ruby / Sapphire, Emerald, FireRed / LeafGreen) for charts made with makeChart('rs', 'em' or 'fr'): the order of
    CalculateBaseDamage, Cmd_typecalc and Cmd_adjustnormaldamage in the pret/pokeemerald decompilation.
    Pure functions, no DOM. Exposed as window.RPCalc. */
@@ -68,15 +69,15 @@
     'ice dragon 2|dragon dragon 2';
   // Removed by Foresight and Scrappy
   const GHOST_IMMUNE = 'normal ghost 0|fighting ghost 0';
-  // Renegade Platinum: Fairy added; Steel no longer resists Ghost and Dark (as from Gen 6 on).
+  // Renegade Platinum and Heartfelt Gold: Fairy added; Steel no longer resists Ghost and Dark (as from Gen 6 on).
   const RP_FAIRY = 'fighting fairy 5|poison fairy 2|bug fairy 5|steel fairy 2|dragon fairy 0|dark fairy 5|' +
     'fairy fighting 2|fairy dragon 2|fairy dark 2|fairy fire 5|fairy poison 5|fairy steel 5';
   const parseTable = s => s.split('|').map(x => { const p = x.split(' '); return [p[0], p[1], +p[2]]; });
 
   function makeChart(game) {
-    const gen = game === 'bw' || game === 'bbvw' || game === 'b2w2' ? 5 : game === 'em' || game === 'fr' || game === 'rs' ? 3 : game === 'rb' || game === 'ye' ? 1 : game === 'gs' || game === 'cr' ? 2 : 4;
+    const gen = game === 'hfg' ? 9 : game === 'bw' || game === 'bbvw' || game === 'b2w2' ? 5 : game === 'em' || game === 'fr' || game === 'rs' ? 3 : game === 'rb' || game === 'ye' ? 1 : game === 'gs' || game === 'cr' ? 2 : 4;
     let list = parseTable(gen === 1 ? RB_TABLE : PT_TABLE);
-    if (game === 'rp') {
+    if (game === 'rp' || game === 'hfg') {
       list = list.filter(e => !((e[0] === 'ghost' || e[0] === 'dark') && e[1] === 'steel'));
       list = list.concat(parseTable(RP_FAIRY));
     }
@@ -210,13 +211,12 @@
 
   // Forms that do not weigh the same as the usual one, by number and form
   const FORM_KG = { '487-origin': 650, '492-sky': 5.2 };
-  function weightPower(kg) {
-    if (kg < 10) return 20;
-    if (kg < 25) return 40;
-    if (kg < 50) return 60;
-    if (kg < 100) return 80;
-    if (kg < 200) return 100;
-    return 120;
+  // Gen 4 counts exactly 10, 25, 50, 100 and 200 kg to the lighter Pokémon, the other games to the heavier ones
+  function weightPower(kg, gen) {
+    const at = [10, 25, 50, 100, 200];
+    let i = 0;
+    while (i < 5 && (gen === 4 ? kg > at[i] : kg >= at[i])) i++;
+    return 20 + 20 * i;
   }
   function flailPower(hp, max) {
     const p = floor(64 * hp / max);
@@ -224,9 +224,11 @@
   }
 
   // ---------------------------------------------------------------- speed
-  function speedOf(m, field) {
+  function speedOf(m, field, foe) {                    // with foe its Cloud Nine and Air Lock count too
     if (m.gen < 3) return statGB(m, 5);
+    if (foe && field.weather && !weatherOn(field, m, foe)) field = Object.assign({}, field, { weather: '' });
     if (m.gen === 3) return speedOf3(m, field);
+    if (m.gen === 9) return speedOf9(m, field);
     m = itemsOn(m, m.gen === 5 ? 5 : 4);
     const w = field.weather || '';
     let st = m.boosts ? m.boosts[4] || 0 : 0;
@@ -268,9 +270,10 @@
   }
   // Who moves first: 1 = a, -1 = b, 0 = tie (random)
   function order(a, b, ma, mb, field) {
+    if (a.gen === 9) return order9(a, b, ma, mb, field);
     const pa = ma ? (ma[7] || 0) : 0, pb = mb ? (mb[7] || 0) : 0;
     if (pa !== pb) return pa > pb ? 1 : -1;
-    const sa = speedOf(a, field), sb = speedOf(b, field);
+    const sa = speedOf(a, field, b), sb = speedOf(b, field, a);
     // Lagging Tail and Full Incense, then Stall: last. When both have it, Gen 4 lets the slower one go first
     for (const late of [m => itemIs(itemsOn(m, m.gen).item, ['Lagging Tail', 'Full Incense']), m => m.ability === 'Stall']) {
       const la = late(a), lb = late(b);
@@ -315,6 +318,7 @@
   const forecast = (m, w) => (m.id === 351 && m.ability === 'Forecast' && FORECAST[w] ? Object.assign({}, m, { types: [FORECAST[w]] }) : m);
   function calcMove(att, def, mv, field, chart) {
     if (chart.gen < 3) return calcMoveGB(att, def, mv, field, chart);
+    if (chart.gen === 9) return calcMove9(att, def, mv, field, chart);
     const w = weatherOn(field, att, def);
     att = forecast(att, w); def = forecast(def, w);
     if (chart.gen === 3) return calcMove3(att, def, mv, field, chart);
@@ -345,15 +349,15 @@
     if (fixed) res.crit = 0;
     let bpList = null;     // mixtures of base power: [[bp, probability]]
     if (!fixed) {
-      if (hasFx(fx, 'weight')) bp = weightPower(def.kg || 0);
-      else if (hasFx(fx, 'gyro')) bp = Math.min(150, 1 + floor(25 * speedOf(def, field) / Math.max(1, speedOf(att, field))));
+      if (hasFx(fx, 'weight')) bp = weightPower(def.kg || 0, 4);
+      else if (hasFx(fx, 'gyro')) bp = Math.min(150, 1 + floor(25 * speedOf(def, field, att) / Math.max(1, speedOf(att, field, def))));
       else if (hasFx(fx, 'eruption')) bp = Math.max(1, floor(150 * attHP / attMax));
       else if (hasFx(fx, 'flail')) bp = flailPower(attHP, attMax);
       else if (hasFx(fx, 'return') || hasFx(fx, 'frustration')) bp = 102;
       else if (hasFx(fx, 'punish')) bp = Math.min(200, 60 + 20 * (def.boosts || []).slice(0, 7).reduce((s, x) => s + Math.max(0, x || 0), 0));
       else if (hasFx(fx, 'wring')) bp = 1 + floor(120 * hp / maxHP);
       else if (hasFx(fx, 'magnitude')) bpList = [[10, 0.05], [30, 0.1], [50, 0.2], [70, 0.3], [90, 0.2], [110, 0.1], [150, 0.05]];
-      else if (hasFx(fx, 'present')) bpList = [[40, 0.4], [80, 0.3], [120, 0.1]];
+      else if (hasFx(fx, 'present')) bpList = [[40, 102 / 256], [80, 76 / 256], [120, 26 / 256]];
       else if (hasFx(fx, 'spitup')) { bp = 100; res.notes.push('Power with one Stockpile (×2 or ×3 with more).'); }
       else if (hasFx(fx, 'trump')) bp = 40;
       else if (hasFx(fx, 'ngift')) { res.notes.push('Power and type depend on the held Berry.'); }
@@ -403,7 +407,7 @@
     const one = (power, crit) => hitRolls(att, def, mv, fx, res.type, power * mul / 10, crit, field, w, dAb, hp, maxHP, attHP, attMax, chart);
     const useDist = crit => {
       if (hasFx(fx, 'hit3')) return conv(conv(one(10, crit), one(20, crit)), one(30, crit));
-      if (bpList) return mix(bpList.map(b => [one(b[0], crit), b[1]]).concat(hasFx(fx, 'present') ? [[[[0, 1]], 0.2]] : []));
+      if (bpList) return mix(bpList.map(b => [one(b[0], crit), b[1]]).concat(hasFx(fx, 'present') ? [[[[0, 1]], 1 - bpList.reduce((s, b) => s + b[1], 0)]] : []));
       const single = one(bp, crit);
       if (hits.length === 1 && hits[0][0] === 1) return single;
       const parts = [];
@@ -1055,8 +1059,8 @@
       else if (hasFx(fx, 'heavyslam')) {
         const r = Math.round(weight5(att, att.ability) * 10) / Math.max(1, Math.round(weight5(def, dAb) * 10));
         bp = r >= 5 ? 120 : r >= 4 ? 100 : r >= 3 ? 80 : r >= 2 ? 60 : 40;
-      } else if (hasFx(fx, 'gyro')) bp = Math.min(150, floor(25 * speedOf(def, field) / Math.max(1, speedOf(att, field))) + 1);
-      else if (hasFx(fx, 'electroball')) bp = [40, 60, 80, 120, 150][Math.min(4, floor(speedOf(att, field) / Math.max(1, speedOf(def, field))))];
+      } else if (hasFx(fx, 'gyro')) bp = Math.min(150, floor(25 * speedOf(def, field, att) / Math.max(1, speedOf(att, field, def))) + 1);
+      else if (hasFx(fx, 'electroball')) bp = [40, 60, 80, 120, 150][Math.min(4, floor(speedOf(att, field, def) / Math.max(1, speedOf(def, field, att))))];
       else if (hasFx(fx, 'eruption')) bp = Math.max(1, floor(150 * attHP / attMax));
       else if (hasFx(fx, 'flail')) { const p = floor(48 * attHP / attMax); bp = p <= 1 ? 200 : p <= 4 ? 150 : p <= 9 ? 100 : p <= 16 ? 80 : p <= 32 ? 40 : 20; }
       else if (hasFx(fx, 'return') || hasFx(fx, 'frustration')) bp = 102;
@@ -1111,9 +1115,9 @@
     if (hasFx(fx, 'pledge')) res.notes.push('Combined with another Pledge move in a double battle, its power is 150.');
     if (att.ability === 'Rivalry') res.notes.push('Rivalry: ×1.25 against the same gender, ×0.75 against the other, not counted.');
 
-    // Number of hits
+    // Number of hits: the games roll 0 to 99 against 35, 70, 85 and 100. Before Gen 5 it was 3, 3, 1 and 1 out of 8
     let hits = [[1, 1]];
-    if (hasFx(fx, 'multi')) hits = att.ability === 'Skill Link' ? [[5, 1]] : [[2, 3 / 8], [3, 3 / 8], [4, 1 / 8], [5, 1 / 8]];
+    if (hasFx(fx, 'multi')) hits = att.ability === 'Skill Link' ? [[5, 1]] : [[2, 0.35], [3, 0.35], [4, 0.15], [5, 0.15]];
     else if (hasFx(fx, 'hit2')) hits = [[2, 1]];
     res.hits = hits;
     if (hasFx(fx, 'hit3')) res.hitText = '3 hits (10, 20, 30 power)';
@@ -1124,7 +1128,7 @@
     const one = (power, crit) => hitRolls5(att, def, mv, fx, type, power * mul, crit, field, w, dAb, hp, maxHP, attHP, attMax, eff);
     const useDist = crit => {
       if (hasFx(fx, 'hit3')) return conv(conv(one(10, crit), one(20, crit)), one(30, crit));
-      if (bpList) return mix(bpList.map(b => [one(b[0], crit), b[1]]).concat(hasFx(fx, 'present') ? [[[[0, 1]], 0.2]] : []));
+      if (bpList) return mix(bpList.map(b => [one(b[0], crit), b[1]]).concat(hasFx(fx, 'present') ? [[[[0, 1]], 1 - bpList.reduce((s, b) => s + b[1], 0)]] : []));
       const single = one(bp, crit);
       if (hits.length === 1 && hits[0][0] === 1) return single;
       const parts = [];
@@ -1301,9 +1305,532 @@
     return { pct: Math.max(0, Math.min(100, hit)), sure: false };
   }
 
+  // ---------------------------------------------------------------- Heartfelt Gold
+  /* Heartfelt Gold is built on HG-Engine (BluRosie/hg-engine): Generation 9 rules with a few differences. Order, fractions
+     of 4096 and rounding follow the engine's CalcBaseDamage, CalcDamageOverall, CalcAccuracy, CalcCritical and CalcSpeed, and
+     were compared with the machine code of the ROM itself (tests/calc/rom9.json).
+     field.terrain: electric, grassy, misty or psychic. field.weather also has snow, harshsun (Primal Groudon), heavyrain
+     (Primal Kyogre) and winds (Mega Rayquaza). att / def also have form (the key of the form). */
+  const names = s => s.split('|');
+  // Mold Breaker, Teravolt, Turboblaze and Photon Geyser ignore these
+  const IGNORABLE9 = names('Battle Armor|Sturdy|Damp|Limber|Sand Veil|Volt Absorb|Water Absorb|Oblivious|Insomnia|Immunity|Flash Fire|Shield Dust|' +
+    'Own Tempo|Suction Cups|Wonder Guard|Levitate|Clear Body|Lightning Rod|Illuminate|Inner Focus|Magma Armor|Water Veil|Soundproof|Thick Fat|' +
+    'Keen Eye|Hyper Cutter|Sticky Hold|Marvel Scale|Vital Spirit|White Smoke|Shell Armor|Tangled Feet|Motor Drive|Snow Cloak|Heatproof|Simple|' +
+    'Dry Skin|Leaf Guard|Unaware|Filter|Storm Drain|Solid Rock|Flower Gift|Contrary|Friend Guard|Heavy Metal|Light Metal|Multiscale|Telepathy|' +
+    'Overcoat|Big Pecks|Wonder Skin|Magic Bounce|Sap Sipper|Aroma Veil|Flower Veil|Fur Coat|Bulletproof|Sweet Veil|Grass Pelt|Aura Break|' +
+    'Water Bubble|Disguise|Queenly Majesty|Fluffy|Dazzling|Mirror Armor|Punk Rock|Ice Scales|Ice Face|Pastel Veil|Thermal Exchange|' +
+    'Purifying Salt|Well-Baked Body|Wind Rider|Guard Dog|Good as Gold|Vessel of Ruin|Sword of Ruin|Tablets of Ruin|Beads of Ruin|Armor Tail|' +
+    "Earth Eater|Mind's Eye|Tera Shell|Eelevate");
+  const TYPE_ITEMS9 = Object.assign({ 'Blank Plate': 'normal' }, TYPE_ITEMS);
+  const gemType = item => { const m = /^(\w+) Gem$/.exec(item || ''); return m ? m[1].toLowerCase() : ''; };
+  const SKINS = { Aerilate: 'flying', Pixilate: 'fairy', Galvanize: 'electric', Refrigerate: 'ice', Dragonize: 'dragon' };
+  const KEEPS_TYPE = names('Hidden Power|Weather Ball|Natural Gift|Judgment|Techno Blast|Multi-Attack|Terrain Pulse');
+  const TERRAIN_TYPE = { electric: 'electric', grassy: 'grass', misty: 'fairy', psychic: 'psychic' };
+  const IGNORES_STAGES = names('Chip Away|Sacred Sword|Darkest Lariat');
+  const HITS_DEFENSE = names('Psyshock|Psystrike|Secret Sword');
+  const BREAKS_SCREENS = names('Brick Break|Psychic Fangs|Raging Bull');
+  // Moves that hit only once with Parental Bond, besides those with a charging turn, one-hit KO and self-destructing moves
+  const SINGLE_STRIKE = names('Fling|Uproar|Rollout|Ice Ball|Endeavor|Final Gambit|Counter|Mirror Coat|Metal Burst|Comeuppance|Bide|Beat Up|Dynamax Cannon|Genesis Supernova');
+  const EXPLODES = names('Self-Destruct|Explosion|Mind Blown|Misty Explosion'), HALF_HP = names('Mind Blown|Steel Beam|Chloroblast');
+  // Abilities that bring their weather or terrain
+  const WEATHER_ABILITY9 = { 'Drizzle': 'rain', 'Drought': 'sun', 'Orichalcum Pulse': 'sun', 'Sand Stream': 'sand', 'Snow Warning': 'snow',
+    'Desolate Land': 'harshsun', 'Primordial Sea': 'heavyrain', 'Delta Stream': 'winds' };
+  const TERRAIN_ABILITY9 = { 'Electric Surge': 'electric', 'Hadron Engine': 'electric', 'Grassy Surge': 'grassy', 'Misty Surge': 'misty', 'Psychic Surge': 'psychic' };
+  const BATTLE_ITEMS9 = BATTLE_ITEMS5.map(g => {
+    const more = { 'Power': 'Punching Glove|Metronome', 'Plates': 'Pixie Plate|Blank Plate', 'Gems': 'Fairy Gem', 'Resist berries': 'Roseli Berry',
+      'Defence & healing': 'Assault Vest|Heavy-Duty Boots|Safety Goggles|Ability Shield|Rowap Berry|Jaboca Berry|Weakness Policy',
+      'Accuracy, crits & speed': 'Loaded Dice|Power Weight|Power Bracer|Power Belt|Power Lens|Power Band|Power Anklet',
+      'Pok\u00e9mon-specific': 'Booster Energy|Rusted Sword|Rusted Shield|Wellspring Mask|Hearthflame Mask|Cornerstone Mask|Red Orb|Blue Orb|Jade Orb',
+      'Other': 'Terrain Extender|Electric Seed|Grassy Seed|Misty Seed|Psychic Seed|Throat Spray|Mental Herb|White Herb|Power Herb|Red Card|Eject Button' }[g[0]];
+    const gone = ['Bug Gem', 'Float Stone', 'Ring Target', 'Metronome'];
+    return [g[0], g[1].filter(i => gone.indexOf(i) < 0).concat(more ? names(more) : [])];
+  }).concat([['Drives & memories', Object.keys(DRIVE_TYPE).concat(names('Bug|Dark|Dragon|Electric|Fairy|Fighting|Fire|Flying|Ghost|Grass|Ground|Ice|Poison|Psychic|Rock|Steel|Water').map(t => t + ' Memory'))]]);
+  // Plain form of the weather for everything that only asks for sun or rain
+  const plainWeather = w => (w === 'harshsun' ? 'sun' : w === 'heavyrain' ? 'rain' : w === 'winds' ? '' : w || '');
+  const highest9 = m => {                              // Protosynthesis and Quark Drive raise the highest stat, in this order on a tie
+    const v = k => applyStage(m.stats[k], (m.boosts || [])[k - 1] || 0);
+    return [1, 2, 3, 4, 5].reduce((best, k) => (v(k) > v(best) ? k : best), 1);
+  };
+  // sun: whether the plain sun shines, the extremely harsh one does nothing here
+  const paradox9 = (m, sun, terrain) => ((m.ability === 'Protosynthesis' && (sun || m.item === 'Booster Energy')) ||
+    (m.ability === 'Quark Drive' && (terrain === 'electric' || m.item === 'Booster Energy')) ? highest9(m) : 0);
+  // The Booster Energy is used up at once if sun or terrain do not help
+  const spent9 = (m, sun, terrain) => m.item === 'Booster Energy' && ((m.ability === 'Protosynthesis' && !sun) || (m.ability === 'Quark Drive' && terrain !== 'electric'));
+  // A stage more for one stat, as Simple and Contrary make of it. k: 0 Attack, 1 Defense, 2 Sp. Atk, 3 Sp. Def
+  const raised9 = (m, k) => [0, 1, 2, 3, 4, 5, 6].map(i => { const b = (m.boosts || [])[i] || 0; return i === k ? Math.max(-6, Math.min(6, b + (m.ability === 'Simple' ? 2 : m.ability === 'Contrary' ? -1 : 1))) : b; });
+  // The Seed that fits the terrain is used up at once
+  const SEEDS9 = { 'Electric Seed': ['electric', 1, 'Defense'], 'Grassy Seed': ['grassy', 1, 'Defense'], 'Misty Seed': ['misty', 3, 'Sp. Def'], 'Psychic Seed': ['psychic', 3, 'Sp. Def'] };
+  const seeded9 = (m, terrain) => (SEEDS9[m.item] && SEEDS9[m.item][0] === terrain ? Object.assign({}, m, { item: '', seed: m.item, boosts: raised9(m, SEEDS9[m.item][1]) }) : m);
+  const grounded9 = (m, ability, field) => m.item === 'Iron Ball' || !!field.gravity ||
+    !(m.types.indexOf('flying') >= 0 || ability === 'Levitate' || ability === 'Eelevate' || m.item === 'Air Balloon');
+  // Items of both sides as they count in this turn. Neutralizing Gas does nothing in this version
+  function active9(a, b) {
+    const on = (m, foe) => ((m.ability === 'Klutz' && EV_ITEMS.indexOf(m.item) < 0) || ((foe.ability === 'Unnerve' || foe.ability === 'As One') && / Berry$/.test(m.item || '')) ?
+      Object.assign({}, m, { item: '', held: m.item }) : m);
+    return [on(a, b), on(b, a)];
+  }
+
+  function speedOf9(m, field) {
+    const w = plainWeather(field.weather), ab = m.ability, mods = [];
+    const s = applyStage(m.stats[5], (m.boosts || [])[4] || 0);
+    if ((ab === 'Swift Swim' && w === 'rain') || (ab === 'Chlorophyll' && w === 'sun') || (ab === 'Sand Rush' && w === 'sand') ||
+      (ab === 'Slush Rush' && (w === 'hail' || w === 'snow')) || (ab === 'Surge Surfer' && field.terrain === 'electric') || (ab === 'Unburden' && m.unburden)) mods.push(8192);
+    if (ab === 'Quick Feet' && isStatused(m)) mods.push(6144);
+    if (ab === 'Slow Start' && m.slowStart) mods.push(2048);
+    if (paradox9(m, field.weather === 'sun', field.terrain) === 5) mods.push(6144);
+    if (m.item === 'Quick Powder' && m.id === 132) mods.push(8192);
+    if (m.item === 'Choice Scarf' && ab !== 'Klutz') mods.push(6144);
+    if (itemIs(m.item, SPEED_HALF_ITEMS) && !(ab === 'Klutz' && m.item === 'Iron Ball')) mods.push(2048);
+    if (m.tailwind) mods.push(8192);
+    let v = pokeRound(s * chainMods(mods) / 4096);
+    if (m.status === 'par' && ab !== 'Quick Feet') v = (v * 2048 + 2048) >> 12;
+    return Math.min(10000, v);
+  }
+  const TRIAGE9 = names('Absorb|Drain Punch|Draining Kiss|Dream Eater|Floral Healing|Giga Drain|Heal Order|Heal Pulse|Healing Wish|Horn Leech|Leech Life|Lunar Dance|' +
+    'Mega Drain|Milk Drink|Moonlight|Morning Sun|Oblivion Wing|Parabolic Charge|Purify|Recover|Rest|Roost|Shore Up|Slack Off|Soft-Boiled|Strength Sap|Swallow|Synthesis|Wish');
+  // Priority with everything that changes it
+  function priority9(m, mv, field) {
+    let p = mv[7] || 0;
+    if (mv[0] === 'Grassy Glide' && field.terrain === 'grassy') p++;
+    if (m.ability === 'Prankster' && mv[2] === 'status') p++;
+    if (m.ability === 'Gale Wings' && mv[1] === 'flying' && (m.hp == null || m.hp === m.stats[0])) p++;
+    if (m.ability === 'Triage' && TRIAGE9.indexOf(mv[0]) >= 0) p += 3;
+    return p;
+  }
+
+  // CalcSpeed. Of two Pokémon with Lagging Tail, Full Incense or Stall the faster one moves last
+  function order9(a, b, ma, mb, field) {
+    [a, b] = active9(a, b);
+    const pa = ma ? priority9(a, ma, field) : 0, pb = mb ? priority9(b, mb, field) : 0;
+    if (pa !== pb) return pa > pb ? 1 : -1;
+    const v = (m, foe) => { const s = speedOf(m, field, foe); return (field.trickRoom ? 10000 - s : s) % 8192; };
+    const sa = v(a, b), sb = v(b, a);
+    for (const late of [m => itemIs(m.item, ['Lagging Tail', 'Full Incense']), m => m.ability === 'Stall']) {
+      const la = late(a), lb = late(b);
+      if (la !== lb) return la ? -1 : 1;
+      if (la) return sa === sb ? 0 : sa > sb ? -1 : 1;
+    }
+    return sa === sb ? 0 : sa > sb ? 1 : -1;
+  }
+
+  // Revelation Dance and Raging Bull stay Normal type: the engine only changes their type after it has already settled it
+  function moveType9(att, mv, fx, w, terrain, grounded) {
+    const n = mv[0], form = att.form || '';
+    if (att.ability === 'Normalize') return 'normal';
+    let t = mv[1];
+    if (n === 'Hidden Power') t = hiddenPower(att.iv || [31, 31, 31, 31, 31, 31]).type;
+    else if (n === 'Weather Ball') t = { sun: 'fire', rain: 'water', sand: 'rock', hail: 'ice', snow: 'ice' }[w] || 'normal';
+    else if (n === 'Judgment') t = / Plate$/.test(att.item) ? TYPE_ITEMS9[att.item] : 'normal';
+    else if (n === 'Techno Blast') t = DRIVE_TYPE[att.item] || 'normal';
+    else if (n === 'Multi-Attack') t = / Memory$/.test(att.item) ? att.item.slice(0, -7).toLowerCase() : 'normal';
+    else if (n === 'Terrain Pulse') t = terrain && grounded ? TERRAIN_TYPE[terrain] : 'normal';
+    else if (n === 'Aura Wheel') t = form === 'hangry' ? 'dark' : 'electric';
+    else if (n === 'Ivy Cudgel') t = { wellspring: 'water', hearthflame: 'fire', cornerstone: 'rock' }[form.split('-')[0]] || 'grass';
+    if (t === 'normal' && SKINS[att.ability] && KEEPS_TYPE.indexOf(n) < 0) t = SKINS[att.ability];
+    if (att.ability === 'Liquid Voice' && hasFx(fx, 'sound')) t = 'water';
+    return t;
+  }
+
+  function typeEffect9(att, def, type, n, chart, wind, grounded) {
+    let m = 1;
+    if (n === 'Struggle') return m;
+    const one = (atk, t) => {
+      let x = n === 'Freeze-Dry' && t === 'water' ? 2 : chart.mult(atk, [t]);
+      if (x === 0 && (def.item === 'Ring Target' || (t === 'ghost' && (att.ability === 'Scrappy' || att.ability === "Mind's Eye" || def.foresight)) ||
+        (t === 'flying' && (grounded || n === 'Thousand Arrows')))) x = 1;
+      return wind && t === 'flying' && x > 1 ? 1 : x;
+    };
+    uniqTypes(def.types).forEach(t => { m *= one(type, t); if (n === 'Flying Press') m *= one('flying', t); });
+    return m;
+  }
+
+  function immunity9(c) {
+    const { att, def, mv, fx, type, dAb, field, eff } = c, n = mv[0];
+    if (hasFx(fx, 'undone')) return 'Does not work in this version of the game';
+    if (eff === 0) return 'No effect (type)';
+    if (c.w0 === 'harshsun' && type === 'water') return 'Fails (extremely harsh sunlight)';
+    if (c.w0 === 'heavyrain' && type === 'fire') return 'Fails (heavy rain)';
+    const prio = priority9(att, mv, field);            // the engine also stops moves with negative priority here
+    if (prio && field.terrain === 'psychic' && c.defGrounded) return 'Fails (Psychic Terrain)';
+    if (prio && ['Dazzling', 'Queenly Majesty', 'Armor Tail'].indexOf(dAb) >= 0) return `Fails (${dAb})`;
+    if (type === 'ground' && !c.defGrounded && n !== 'Thousand Arrows') {
+      if (dAb === 'Levitate' || dAb === 'Eelevate') return `No effect (${dAb})`;
+      if (def.item === 'Air Balloon') return 'No effect (Air Balloon)';
+    }
+    const soaks = { 'Volt Absorb': 'electric', 'Motor Drive': 'electric', 'Lightning Rod': 'electric', 'Water Absorb': 'water', 'Dry Skin': 'water',
+      'Storm Drain': 'water', 'Flash Fire': 'fire', 'Well-Baked Body': 'fire', 'Sap Sipper': 'grass', 'Earth Eater': 'ground' };
+    if (soaks[dAb] && soaks[dAb] === type) return `No effect (${dAb})`;
+    if ((dAb === 'Soundproof' && hasFx(fx, 'sound')) || (dAb === 'Bulletproof' && hasFx(fx, 'ball')) || (dAb === 'Wind Rider' && hasFx(fx, 'wind'))) return `No effect (${dAb})`;
+    if (hasFx(fx, 'powder') && (def.types.indexOf('grass') >= 0 || def.item === 'Safety Goggles' || dAb === 'Overcoat')) return 'No effect (powder move)';
+    if (dAb === 'Damp' && EXPLODES.indexOf(n) >= 0) return 'Fails (Damp)';
+    if (hasFx(fx, 'ohko')) {
+      if (dAb === 'Sturdy') return 'Fails (Sturdy)';
+      if (def.lv > att.lv) return 'Fails (target has a higher level)';
+      if (n === 'Sheer Cold' && def.types.indexOf('ice') >= 0) return 'No effect (Ice type)';
+    }
+    if (n === 'Dream Eater' && def.status !== 'slp') return 'Fails (the target is not asleep)';
+    if (n === 'Steel Roller' && !field.terrain) return 'Fails (no terrain)';
+    if (n === 'Poltergeist' && (!(def.held || def.item) || spent9(def, c.sun, field.terrain))) return 'Fails (the target holds no item)';
+    if (dAb === 'Wonder Guard' && eff <= 1) return 'No effect (Wonder Guard)';
+    return '';
+  }
+
+  // Knock Off is stronger against an item it can take
+  const canKnockOff = m => {
+    const i = m.held || m.item || '';                  // Klutz and Unnerve do not protect the item
+    return !!i && !(/^Rusted /.test(i) && (m.id === 888 || m.id === 889)) && !(DRIVE_TYPE[i] && m.id === 649) && !(/^(Blue|Red) Orb$/.test(i) && (m.id === 382 || m.id === 383)) &&
+      !(/^Griseous /.test(i) && m.id === 487) && !(/ Memory$/.test(i) && m.id === 773) && !(/ Mask$/.test(i) && m.id === 1017) && !(/ Plate$/.test(i) && m.id === 493) &&
+      !(/ite( [XYZ])?$/.test(i) && m.ownStone) && !/^mega/.test(m.form || '') && !(i === 'Booster Energy' && /^(Protosynthesis|Quark Drive)$/.test(m.ability));
+  };
+
+  // Power before the modifiers, or null when it cannot be known
+  function power9(c) {
+    const { att, def, mv, field, terrain, hp, maxHP, attHP, attMax } = c, n = mv[0];
+    const item = att.item || '', late = field.attackerFirst === false, first = field.attackerFirst === true;
+    const hurt = floor(48 * attHP / attMax), bp = mv[3] || 0;
+    const kg = (m, ab) => Math.round(weight5(m, ab) * 10);
+    switch (n) {
+      case 'Gyro Ball': return Math.max(1, Math.min(150, floor(25 * speedOf(def, field, att) / Math.max(1, speedOf(att, field, def))) + 1));
+      case 'Electro Ball': return [40, 60, 80, 120, 150][Math.min(4, floor(speedOf(att, field, def) / Math.max(1, speedOf(def, field, att))))];
+      case 'Low Kick': case 'Grass Knot': { const w = kg(def, c.dAb); return w <= 100 ? 20 : w <= 250 ? 40 : w <= 500 ? 60 : w <= 1000 ? 80 : w <= 2000 ? 100 : 120; }
+      case 'Heavy Slam': case 'Heat Crash': return [40, 40, 60, 80, 100, 120][Math.min(5, floor(kg(att, att.ability) / Math.max(1, kg(def, c.dAb))))];
+      case 'Eruption': case 'Water Spout': return Math.max(1, floor(150 * attHP / attMax));
+      case 'Flail': case 'Reversal': return hurt >= 32 ? 20 : hurt >= 17 ? 40 : hurt >= 10 ? 80 : hurt >= 5 ? 100 : hurt >= 2 ? 150 : 200;
+      case 'Wring Out': case 'Crush Grip': return Math.max(1, floor(pokeRound(12000 * floor(hp * 4096 / maxHP) / 4096) / 100));
+      case 'Return': case 'Frustration': return 102;
+      case 'Punishment': return Math.min(200, 60 + 20 * posBoosts(def));
+      case 'Stored Power': case 'Power Trip': return 20 + 20 * posBoosts(att);
+      case 'Hidden Power': return 60;
+      case 'Spit Up': return 100;
+      case 'Acrobatics': return item && !spent9(att, c.sun, terrain) && gemType(item) !== c.type ? bp : bp * 2;      // a Gem is used up before the hit
+      case 'Hex': return def.status || def.ability === 'Comatose' ? bp * 2 : bp;
+      case 'Payback': return late ? bp * 2 : bp;
+      case 'Bolt Beak': case 'Fishious Rend': return first ? bp * 2 : bp;
+      case 'Smelling Salts': return def.status === 'par' ? bp * 2 : bp;
+      case 'Wake-Up Slap': return def.status === 'slp' || def.ability === 'Comatose' ? bp * 2 : bp;
+      case 'Weather Ball': return c.w ? bp * 2 : bp;
+      case 'Terrain Pulse': return terrain && c.attGrounded ? bp * 2 : bp;
+      case 'Rising Voltage': return terrain === 'electric' && c.defGrounded ? 140 : bp;
+      case 'Psyblade': return terrain === 'electric' ? 120 : bp;
+      case 'Water Shuriken': return att.id === 658 && att.form === 'ash' ? 20 : bp;
+      default: return bp;
+    }
+  }
+
+  // Damage of one hit, one value for each of the 16 rolls (85 to 100%)
+  function rolls9(c, power, crit, second) {
+    const { att, def, mv, fx, type, w, w0, field, terrain, dAb, eff, hp, maxHP, attHP, attMax, contact } = c;
+    const n = mv[0], ab = att.ability, item = att.item || '', dItem = def.item || '';
+    const physical = mv[2] === 'physical', special = mv[2] === 'special', poisoned = m => m.status === 'psn' || m.status === 'tox';
+    const fx1 = k => hasFx(fx, k), late = field.attackerFirst === false, anyone = a => ab === a || def.ability === a;
+
+    // Power
+    const p = [];
+    if (field.helpingHand) p.push(6144);
+    if (n === 'Facade' && att.status && att.status !== 'slp' && att.status !== 'frz') p.push(8192);
+    if (n === 'Brine' && hp * 2 <= maxHP) p.push(8192);
+    if (n === 'Knock Off' && canKnockOff(def) && !(RESIST_BERRY[dItem] === type && (eff > 1 || type === 'normal'))) p.push(6144);
+    if (n === 'Venoshock' && poisoned(def)) p.push(8192);
+    if (n === 'Grav Apple' && field.gravity) p.push(6144);
+    if ((n === 'Expanding Force' && terrain === 'psychic') || (n === 'Misty Explosion' && terrain === 'misty')) p.push(6144);
+    if ((n === 'Solar Beam' || n === 'Solar Blade') && ['rain', 'sand', 'hail', 'snow'].indexOf(w) >= 0) p.push(2048);
+    if (terrain === 'grassy' && type === 'grass' && c.attGrounded) p.push(5325);
+    if (terrain === 'grassy' && c.defGrounded && (n === 'Earthquake' || n === 'Magnitude' || n === 'Bulldoze')) p.push(2048);
+    if (((terrain === 'electric' && type === 'electric') || (terrain === 'psychic' && type === 'psychic')) && c.attGrounded) p.push(5325);
+    if (terrain === 'misty' && type === 'dragon' && c.defGrounded) p.push(2048);
+    if ((type === 'dark' && anyone('Dark Aura')) || (type === 'fairy' && anyone('Fairy Aura'))) p.push(anyone('Aura Break') ? 3072 : 5448);
+    if (ab === 'Rivalry' && att.gender && def.gender) p.push(att.gender === def.gender ? 5120 : 3072);
+    if ((SKINS[ab] && mv[1] === 'normal' && SKINS[ab] === type && KEEPS_TYPE.indexOf(n) < 0) || (ab === 'Normalize' && type === 'normal' && KEEPS_TYPE.indexOf(n) < 0)) p.push(4915);
+    if ((ab === 'Iron Fist' && fx1('punch')) || (ab === 'Reckless' && (fx1('recoil') || fx1('crash') || n === 'Chloroblast'))) p.push(4915);
+    if ((ab === 'Sheer Force' && fx1('sec')) || (ab === 'Sand Force' && w === 'sand' && ['rock', 'ground', 'steel'].indexOf(type) >= 0) ||
+      (ab === 'Analytic' && late) || (ab === 'Tough Claws' && contact) || (ab === 'Punk Rock' && fx1('sound'))) p.push(5325);
+    if ((ab === 'Technician' && power <= 60) || (ab === 'Flare Boost' && att.status === 'brn' && special) || (ab === 'Toxic Boost' && poisoned(att) && physical) ||
+      (ab === 'Strong Jaw' && fx1('bite')) || (ab === 'Mega Launcher' && fx1('pulse')) || (ab === 'Sharpness' && fx1('slicing')) || (ab === 'Steely Spirit' && type === 'steel')) p.push(6144);
+    if (dAb === 'Dry Skin' && type === 'fire') p.push(5120);
+    if ((item === 'Muscle Band' && physical) || (item === 'Wise Glasses' && special)) p.push(4505);
+    if (item === 'Punching Glove' && fx1('punch')) p.push(4506);
+    if (TYPE_ITEMS9[item] === type) p.push(4915);
+    if ((/^Adamant (Orb|Crystal)$/.test(item) && att.id === 483 && (type === 'dragon' || type === 'steel')) ||
+      (/^Lustrous (Orb|Globe)$/.test(item) && att.id === 484 && (type === 'dragon' || type === 'water')) ||
+      (/^Griseous (Orb|Core)$/.test(item) && att.id === 487 && (type === 'dragon' || type === 'ghost')) ||
+      (item === 'Soul Dew' && (att.id === 380 || att.id === 381) && (type === 'dragon' || type === 'psychic'))) p.push(4915);
+    if (gemType(item) === type && n !== 'Struggle') p.push(5325);
+    const bp = Math.max(1, pokeRound(power * chainMods(p) / 4096));
+
+    // Attack
+    const src = n === 'Foul Play' ? def : att, aK = n === 'Body Press' ? 2 : physical ? 1 : 3;
+    let aSt = (src.boosts || [])[aK - 1] || 0;
+    if ((crit && aSt < 0) || dAb === 'Unaware') aSt = 0;
+    let attack = applyStage(src.stats[aK], aSt);
+    if (ab === 'Hustle' && physical) attack = pokeRound(attack * 6144 / 4096);
+    const a = [], low = attHP * 3 <= attMax, best = paradox9(att, c.sun, terrain);
+    if ((ab === 'Slow Start' && att.slowStart && physical) || (ab === 'Defeatist' && attHP * 2 <= attMax)) a.push(2048);
+    if ((ab === 'Solar Power' && w === 'sun' && special) || (ab === 'Flower Gift' && w === 'sun' && physical) || (ab === 'Guts' && isStatused(att) && physical) ||
+      (low && { Overgrow: 'grass', Blaze: 'fire', Torrent: 'water', Swarm: 'bug' }[ab] === type) || (ab === 'Flash Fire' && att.flashFire && type === 'fire') ||
+      (ab === 'Gorilla Tactics' && physical) || ({ Steelworker: 'steel', "Dragon's Maw": 'dragon', 'Rocky Payload': 'rock', 'Fire Mane': 'fire' }[ab] === type)) a.push(6144);
+    if ((ab === 'Orichalcum Pulse' && w === 'sun' && physical) || (ab === 'Hadron Engine' && terrain === 'electric' && special)) a.push(5461);
+    if (((ab === 'Huge Power' || ab === 'Pure Power') && physical) || (ab === 'Water Bubble' && type === 'water')) a.push(8192);
+    if ((ab === 'Transistor' && type === 'electric') || (best === 1 && physical) || (best === 3 && special)) a.push(5325);
+    if ((dAb === 'Heatproof' && type === 'fire') || (dAb === 'Thick Fat' && (type === 'fire' || type === 'ice')) || (dAb === 'Water Bubble' && type === 'fire') || (dAb === 'Purifying Salt' && type === 'ghost')) a.push(2048);
+    if ((item === 'Choice Band' && physical) || (item === 'Choice Specs' && special)) a.push(6144);
+    if ((item === 'Thick Club' && (att.id === 104 || att.id === 105) && physical) || (item === 'Deep Sea Tooth' && att.id === 366 && special) || (item === 'Light Ball' && att.id === 25)) a.push(8192);
+    attack = Math.max(1, pokeRound(attack * chainMods(a) / 4096));
+
+    // Defense. Psyshock, Psystrike and Secret Sword use it too
+    const hitsDef = physical || HITS_DEFENSE.indexOf(n) >= 0;
+    let dSt = (def.boosts || [])[hitsDef ? 1 : 3] || 0;
+    if ((crit && dSt > 0) || ab === 'Unaware' || IGNORES_STAGES.indexOf(n) >= 0) dSt = 0;
+    let defense = applyStage(def.stats[hitsDef ? 2 : 4], dSt);
+    if ((w === 'sand' && def.types.indexOf('rock') >= 0 && !hitsDef) || (w === 'snow' && def.types.indexOf('ice') >= 0 && hitsDef)) defense = pokeRound(defense * 6144 / 4096);
+    const d = [], dBest = paradox9(def, c.sun, terrain);
+    if ((dAb === 'Flower Gift' && w === 'sun' && !hitsDef) || (dAb === 'Marvel Scale' && isStatused(def) && hitsDef) || (dAb === 'Grass Pelt' && terrain === 'grassy' && hitsDef)) d.push(6144);
+    if (dAb === 'Fur Coat' && hitsDef) d.push(8192);
+    if ((dBest === 2 && hitsDef) || (dBest === 4 && !hitsDef)) d.push(5325);
+    if ((dItem === 'Eviolite' && def.nfe) || (dItem === 'Assault Vest' && !hitsDef)) d.push(6144);
+    if ((dItem === 'Deep Sea Scale' && def.id === 366 && !hitsDef) || (dItem === 'Metal Powder' && def.id === 132 && hitsDef)) d.push(8192);
+    defense = Math.max(1, pokeRound(defense * chainMods(d) / 4096));
+
+    // Ruin abilities. The engine always asks for the ability of the target, so Tablets and Vessel of Ruin weaken the moves of
+    // their own holder and not the moves that hit it
+    const ruin = name => anyone(name) && def.ability !== name;
+    if (ruin(physical ? 'Tablets of Ruin' : 'Vessel of Ruin')) attack = Math.max(1, pokeRound(attack * 3072 / 4096));
+    if (ruin(hitsDef ? 'Sword of Ruin' : 'Beads of Ruin')) defense = Math.max(1, pokeRound(defense * 3072 / 4096));
+
+    // Base damage and what follows it
+    let base = floor(floor(floor(2 * att.lv / 5 + 2) * bp * attack / defense) / 50) + 2;
+    if (field.double && (fx1('spread') || (n === 'Expanding Force' && terrain === 'psychic' && c.attGrounded))) base = pokeRound(base * 3072 / 4096);
+    if (second) base = pokeRound(base * 1024 / 4096);
+    if ((w === 'sun' && (type === 'fire' || n === 'Hydro Steam')) || (w === 'rain' && type === 'water')) base = pokeRound(base * 6144 / 4096);
+    else if ((w === 'sun' && type === 'water') || (w === 'rain' && type === 'fire')) base = pokeRound(base * 2048 / 4096);
+    if (crit) base = floor(base * 3 / 2);
+    const f = [];
+    const screen = (physical ? field.reflect : field.lightScreen) || field.auroraVeil;
+    if ((n === 'Collision Course' || n === 'Electro Drift') && eff > 1) f.push(5461);
+    if (screen && !crit && ab !== 'Infiltrator' && BREAKS_SCREENS.indexOf(n) < 0) f.push(field.double ? 2732 : 2048);
+    if ((ab === 'Tinted Lens' && eff < 1) || (ab === 'Neuroforce' && eff > 1)) f.push(5120);
+    if (['Solid Rock', 'Filter', 'Prism Armor'].indexOf(dAb) >= 0 && eff > 1) f.push(3072);
+    if (ab === 'Sniper' && crit) f.push(6144);
+    if (dAb === 'Fluffy' && contact) f.push(2048);
+    if (dAb === 'Fluffy' && type === 'fire') f.push(8192);
+    if (((dAb === 'Multiscale' || dAb === 'Shadow Shield') && hp === maxHP) || (dAb === 'Punk Rock' && fx1('sound')) || (dAb === 'Ice Scales' && special)) f.push(2048);
+    if (item === 'Expert Belt' && eff > 1) f.push(4915);
+    if (RESIST_BERRY[dItem] && RESIST_BERRY[dItem] === type && (eff > 1 || type === 'normal')) f.push(2048);
+    if (item === 'Life Orb') f.push(5324);
+    const last = chainMods(f), stab = att.types.indexOf(type) >= 0 ? (ab === 'Adaptability' ? 8192 : 6144) : ab === 'Protean' || ab === 'Libero' ? 6144 : 4096;
+    const burn = att.status === 'brn' && physical && ab !== 'Guts' && n !== 'Facade';
+    const out = [];
+    for (let r = 85; r <= 100; r++) {
+      let v = floor(pokeRound(floor(base * r / 100) * stab / 4096) * eff);
+      if (burn) v = pokeRound(v / 2);
+      out.push(Math.max(1, pokeRound(v * last / 4096)));
+    }
+    return out;
+  }
+
+  function crit9(att, def, mv, fx, dAb) {
+    if (dAb === 'Battle Armor' || dAb === 'Shell Armor') return 0;
+    if (hasFx(fx, 'alwayscrit') || (att.ability === 'Merciless' && (def.status === 'psn' || def.status === 'tox'))) return 1;
+    const st = (att.focusEnergy ? 2 : 0) + (att.item === 'Scope Lens' || att.item === 'Razor Claw' ? 1 : 0) + (hasFx(fx, 'crit') ? 1 : 0) +
+      (att.ability === 'Super Luck' ? 1 : 0) + ((att.item === 'Lucky Punch' && att.id === 113) || (att.item === 'Leek' && (att.id === 83 || att.id === 865)) ? 2 : 0);
+    return 1 / [24, 8, 2, 1, 1][Math.min(4, st)];
+  }
+
+  function accuracy9(att, def, mv, field, dAb, w, fx) {
+    const n = mv[0], sure = why => ({ pct: 100, sure: true, why: why });
+    if (att.ability === 'No Guard' || def.ability === 'No Guard') return sure('No Guard');
+    if (hasFx(fx, 'ohko')) {
+      if (def.lv > att.lv) return { pct: 0, sure: false };
+      return { pct: Math.min(100, (n === 'Sheer Cold' && att.types.indexOf('ice') < 0 ? 20 : mv[4] || 30) + att.lv - def.lv), sure: false };
+    }
+    const storm = n === 'Thunder' || n === 'Hurricane';
+    if (w === 'rain' && (storm || /^(Bleakwind|Wildbolt|Sandsear) Storm$/.test(n))) return sure('rain');
+    if ((w === 'hail' || w === 'snow') && n === 'Blizzard') return sure(w);
+    if (n === 'Toxic' && att.types.indexOf('poison') >= 0) return sure('Poison type');
+    let acc = mv[4];
+    if (!acc || hasFx(fx, 'nomiss')) return sure();
+    if (mv[2] === 'status' && dAb === 'Wonder Skin' && acc > 50) acc = 50;
+    if (w === 'sun' && storm) acc = 50;
+    const m = [];
+    if (field.gravity) m.push(6840);
+    if (dAb === 'Tangled Feet' && def.confused) m.push(2048);
+    if (att.ability === 'Hustle' && mv[2] === 'physical') m.push(3277);
+    if ((w === 'sand' && dAb === 'Sand Veil') || ((w === 'hail' || w === 'snow') && dAb === 'Snow Cloak')) m.push(3277);
+    if (att.ability === 'Compound Eyes') m.push(5325);
+    if (att.ability === 'Victory Star') m.push(4506);
+    if (def.item === 'Bright Powder' || def.item === 'Lax Incense') m.push(3686);
+    if (att.item === 'Wide Lens') m.push(4505, 4505);    // the engine counts it twice
+    if (att.item === 'Zoom Lens' && field.attackerFirst === false) m.push(4915);
+    let hit = pokeRound(acc * chainMods(m) / 4096);
+    let a = (att.boosts || [])[5] || 0, e = (def.boosts || [])[6] || 0;
+    if (dAb === 'Unaware') a = 0;
+    if (['Illuminate', 'Keen Eye', "Mind's Eye"].indexOf(att.ability) >= 0 || att.ability === 'Unaware' || IGNORES_STAGES.indexOf(n) >= 0 || (def.foresight && e > 0)) e = 0;
+    const st = HIT_STAGE5[Math.max(0, Math.min(12, 6 + a - e))];
+    hit = floor(hit * st[0] / st[1]);
+    return { pct: Math.max(0, Math.min(100, hit)), sure: false };
+  }
+
+  function fixed9(att, def, mv, fx, hp, maxHP, attHP) {
+    const n = mv[0], sure = (v, note) => ({ dist: [[v, 1]], note: note });
+    if (n === 'Super Fang' || n === "Nature's Madness" || n === 'Ruination') return sure(Math.max(1, floor(hp / 2)));
+    if (n === 'Dragon Rage') return sure(40);
+    if (n === 'Sonic Boom') return sure(20);
+    if (n === 'Seismic Toss' || n === 'Night Shade') return sure(att.lv);
+    if (n === 'Endeavor') return sure(Math.max(0, hp - attHP), 'Cuts the target down to the user’s HP.');
+    if (n === 'Final Gambit') return sure(attHP, 'Damage equals the user’s HP. The user faints.');
+    if (hasFx(fx, 'ohko')) return sure(hp, 'One-hit KO if it hits.');
+    if (['Counter', 'Mirror Coat', 'Metal Burst', 'Comeuppance', 'Bide'].indexOf(n) >= 0) return sure(0, 'Damage depends on the damage the user takes.');
+    return null;
+  }
+
+  // Things a player has to know that the calculator does not count
+  const NOTES9 = {
+    'Rollout': 'Power for the first use; it grows each turn.', 'Ice Ball': 'Power for the first use; it grows each turn.', 'Fury Cutter': 'Power for the first use; it grows each turn.',
+    'Spit Up': 'Power with one Stockpile (×2 or ×3 with more).', 'Pursuit': 'Power doubles if the target switches out.', 'Payback': 'Power doubles if the user moves after the target.',
+    'Bolt Beak': 'Power doubles if the user moves before the target.', 'Fishious Rend': 'Power doubles if the user moves before the target.',
+    'Acrobatics': 'Power doubles if the user holds no item.', 'Retaliate': 'Power doubles if a Pokémon on the user’s side fainted the turn before.',
+    'Lash Out': 'Power doubles if the user’s stats were lowered this turn.', 'Temper Flare': 'Power doubles if the user’s last move failed.', 'Stomping Tantrum': 'Power doubles if the user’s last move failed.',
+    'Return': 'Power at full friendship.', 'Frustration': 'Power at the lowest friendship.', 'Beat Up': 'Damage depends on the whole party.', 'Fling': 'Power depends on the held item.',
+    'Natural Gift': 'Power and type depend on the held Berry.', 'Fake Out': 'Works only on the first turn.', 'First Impression': 'Works only on the first turn.',
+    'Sucker Punch': 'Fails unless the target attacks.', 'Thunderclap': 'Fails unless the target attacks.', 'Focus Punch': 'Fails if the user is hit first.',
+    'Last Resort': 'Works only after all other moves were used.', 'Belch': 'Works only after the user ate a Berry.',
+    'Revelation Dance': 'Always Normal type in this version.', 'Raging Bull': 'Always Normal type in this version.', 'Dragon Energy': 'Keeps its full power at low HP in this version.',
+    'Meteor Beam': 'The Sp. Atk it raises before the hit is counted.', 'Electro Shot': 'The Sp. Atk it raises before the hit is counted.'
+  };
+
+  function calcMove9(att, def, mv, field, chart) {
+    const fx = fxOf(mv), n = mv[0];
+    const res = { name: n, type: mv[1], cat: mv[2], bp: mv[3], status: false, immune: '', eff: 1, notes: [], fx: fx };
+    const notes = res.notes;
+    [att, def] = active9(att, def);
+    const sky = plainWeather(weatherOn(field, att, def));   // Castform does not change in snow
+    att = forecast(att, sky); def = forecast(def, sky);
+    att = seeded9(att, field.terrain); def = seeded9(def, field.terrain);
+    if (n === 'Meteor Beam' || n === 'Electro Shot') att = Object.assign({}, att, { boosts: raised9(att, 2) });
+    const mold = MOLD.indexOf(att.ability) >= 0 || n === 'Photon Geyser';
+    const dAb = mold && IGNORABLE9.indexOf(def.ability) >= 0 && def.item !== 'Ability Shield' ? '' : def.ability;
+    const w0 = att.ability === 'Mega Sol' ? 'sun' : weatherOn(field, att, def), w = plainWeather(w0), terrain = field.terrain || '';
+    const maxHP = def.stats[0], hp = Math.max(1, Math.min(def.hp == null ? maxHP : def.hp, maxHP));
+    const attMax = att.stats[0], attHP = Math.max(1, Math.min(att.hp == null ? attMax : att.hp, attMax));
+    const attGrounded = grounded9(att, att.ability, field), defGrounded = grounded9(def, dAb, field);
+    res.acc = accuracy9(att, def, mv, field, dAb, w, fx);
+    res.crit = crit9(att, def, mv, fx, dAb);
+    res.prio = priority9(att, mv, field);
+    if (mv[2] === 'status') {
+      res.status = true;
+      if (hasFx(fx, 'undone')) notes.push('Does not work in this version of the game.');
+      return res;
+    }
+    const type = moveType9(att, mv, fx, w, terrain, attGrounded);
+    res.type = type;
+    const twice = att.ability === 'Parental Bond' && !fx.some(k => /^(charge|selfko|ohko|multi|hit\d+)$/.test(k)) && SINGLE_STRIKE.indexOf(n) < 0 &&
+      !(field.double && hasFx(fx, 'spread'));
+    const fixed = fixed9(att, def, mv, fx, hp, maxHP, attHP);
+    const eff = typeEffect9(att, def, type, n, chart, w0 === 'winds', defGrounded);
+    res.eff = eff;
+    const contact = hasFx(fx, 'contact') && att.ability !== 'Long Reach' && att.item !== 'Protective Pads' && def.item !== 'Protective Pads' &&
+      !(att.item === 'Punching Glove' && hasFx(fx, 'punch'));
+    const c = { att: att, def: def, mv: mv, fx: fx, type: type, w: w, w0: w0, field: field, terrain: terrain, dAb: dAb, eff: eff, hp: hp, maxHP: maxHP, attHP: attHP, attMax: attMax,
+      attGrounded: attGrounded, defGrounded: defGrounded, contact: contact, sun: weatherOn(field, att, def) === 'sun' };
+    res.immune = immunity9(c);
+    if (res.immune) return res;
+    res.sturdy = dAb === 'Sturdy';
+    const counted = (n === 'Payback' && field.attackerFirst === false) || ((n === 'Bolt Beak' || n === 'Fishious Rend') && field.attackerFirst === true) || (n === 'Acrobatics' && (!att.item || spent9(att, c.sun, terrain) || gemType(att.item) === type));
+    if (NOTES9[n] && !counted) notes.push(NOTES9[n]);
+    if ((att.ability === 'Protean' || att.ability === 'Libero') && att.types.indexOf(type) < 0) notes.push(`${att.ability} gives the user the type of its first move after it comes in, and only of that one.`);
+    const seedNote = (m, who) => notes.push(`${who} has used its ${m.seed} in this terrain. The change of its ${SEEDS9[m.seed][2]} is counted.`);
+    if (def.seed && !fixed && (SEEDS9[def.seed][1] === 1) === (mv[2] === 'physical' || HITS_DEFENSE.indexOf(n) >= 0)) seedNote(def, 'The target');
+    if (att.seed && ((n === 'Body Press' && SEEDS9[att.seed][1] === 1) || n === 'Stored Power' || n === 'Power Trip')) seedNote(att, 'The user');
+    if (fixed) {
+      res.crit = 0; res.fixed = true; res.bp = null;
+      if (twice) {                                       // both hits do the full damage
+        const v = fixed.dist[0][0], left = hp - v;
+        fixed.dist = [[v + (/^(Super Fang|Ruination)$|Madness$/.test(n) ? (left > 0 ? Math.max(1, floor(left / 2)) : 0) : v), 1]];
+        res.hitText = '2 hits (Parental Bond)';
+      }
+      res.dist = res.critDist = fixed.dist;
+      if (fixed.note) notes.push(fixed.note);
+      return finish9(res, c);
+    }
+
+    // Power, or a list of powers with their chances
+    const list = n === 'Magnitude' ? [[10, 0.05], [30, 0.1], [50, 0.2], [70, 0.3], [90, 0.2], [110, 0.1], [150, 0.05]] : n === 'Present' ? [[40, 102 / 256], [80, 76 / 256], [120, 26 / 256]] : null;
+    const bp = list ? null : power9(c);
+    if (!list && !bp) { res.unknown = true; return res; }
+    res.bp = bp;
+
+    // Number of hits
+    const dice = att.item === 'Loaded Dice', skill = att.ability === 'Skill Link';
+    let hits = [[1, 1]];
+    if (hasFx(fx, 'multi')) {
+      hits = skill ? [[5, 1]] : n === 'Water Shuriken' && att.id === 658 && att.form === 'ash' ? [[3, 1]] : dice ? [[4, 0.5], [5, 0.5]] : [[2, 0.35], [3, 0.35], [4, 0.15], [5, 0.15]];
+      res.hitText = hits.length > 1 ? hits[0][0] + '–5 hits' : hits[0][0] + ' hits';
+    } else if (hasFx(fx, 'hit2')) hits = [[2, 1]];
+    else if (hasFx(fx, 'hit3')) hits = [[3, 1]];
+    else if (hasFx(fx, 'hit10')) {                     // every hit has to land, Loaded Dice: 4 to 10 hits without further checks
+      const p = res.acc.pct / 100;
+      hits = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(k => [k, dice ? (k >= 4 ? 1 / 7 : 0) : res.acc.sure ? (k === 10 ? 1 : 0) : k < 10 ? Math.pow(p, k - 1) * (1 - p) : Math.pow(p, 9)]).filter(h => h[1]);
+      res.hitText = hits.length > 1 ? hits[0][0] + '–10 hits' : '10 hits';
+    }
+    const grows = { 'Triple Kick': [10, 20, 30], 'Triple Axel': [20, 40, 60] }[n];
+    if (grows) res.hitText = `3 hits (${grows.join(', ')} power)`;
+    else if (!res.hitText && hits[0][0] > 1) res.hitText = hits[0][0] + ' hits';
+    const bond = twice;
+    if (bond) { res.hitText = '2 hits (Parental Bond, the second with a quarter of the damage)'; hits = [[2, 1]]; }
+    res.hits = hits;
+
+    const one = (power, crit, second) => distFrom(rolls9(c, power, crit, second));
+    const use = crit => {
+      if (grows) return grows.map(p => one(p, crit)).reduce((x, y) => conv(x, y));
+      if (list) return mix(list.map(b => [bond ? conv(one(b[0], crit), one(b[0], crit, true)) : one(b[0], crit), b[1]]).concat(n === 'Present' ? [[[[0, 1]], 52 / 256]] : []));
+      const single = one(bp, crit);
+      if (bond) return conv(single, one(bp, crit, true));
+      const parts = [];
+      let sum = single;
+      for (let k = 1; k <= hits[hits.length - 1][0]; k++) {
+        if (k > 1) sum = conv(sum, single);
+        hits.forEach(h => { if (h[0] === k) parts.push([sum, h[1]]); });
+      }
+      return mix(parts);
+    };
+    const always = res.crit >= 1;
+    res.dist = use(always);
+    res.critDist = always ? res.dist : use(true);
+    if (always) { res.crit = 0; notes.push('Always a critical hit.'); }
+
+    if (dAb === 'Disguise') notes.push('Disguise takes the first hit. These numbers are for the hits after that.');
+    if (dAb === 'Ice Face' && mv[2] === 'physical') notes.push('Ice Face takes the first physical hit. These numbers are for the hits after that.');
+    if ((dAb === 'Multiscale' || dAb === 'Shadow Shield') && hp === maxHP) notes.push(`${dAb} halves the damage while the target has full HP.`);
+    if (att.ability === 'Stakeout') notes.push('Stakeout doubles the power against a target that just switched in.');
+    if (att.ability === 'Sheer Force' && hasFx(fx, 'sec')) notes.push('Sheer Force: no added effect, ×1.3 power' + (att.item === 'Life Orb' ? ' and no Life Orb recoil.' : '.'));
+    if (att.ability === 'Rivalry' && !(att.gender && def.gender)) notes.push('Rivalry: ×1.25 against the same gender, ×0.75 against the other, not counted.');
+    if (gemType(att.item) === type && n !== 'Struggle') notes.push(`The ${att.item} is used up after the first hit.`);
+    if (RESIST_BERRY[def.item] === type && (eff > 1 || type === 'normal')) notes.push(`The ${def.item} halves the damage once.`);
+    if (def.item === 'Air Balloon' && type !== 'ground') notes.push('The hit pops the target’s Air Balloon.');
+    return finish9(res, c);
+  }
+
+  function finish9(res, c) {
+    const fx = c.fx, notes = res.notes, has = k => hasFx(fx, k);
+    res.min = dMin(res.dist); res.max = dMax(res.dist);
+    res.critMin = dMin(res.critDist); res.critMax = dMax(res.critDist);
+    res.maxHP = c.maxHP; res.hp = c.hp;
+    res.ko = koChance(res, c.def, c.hp, c.maxHP);
+    if (has('charge') && !(/^Solar /.test(res.name) && c.w === 'sun') && !(res.name === 'Electro Shot' && c.w === 'rain')) notes.push('Takes two turns (charges first).');
+    if (/^Solar /.test(res.name) && c.w && c.w !== 'sun') notes.push('Power is halved in rain, sandstorm, hail and snow.');
+    if (has('selfko')) notes.push('The user faints.');
+    if (has('recoil') && c.att.ability !== 'Rock Head' && c.att.ability !== 'Magic Guard') notes.push('The user takes recoil damage.');
+    if (has('crash')) notes.push('The user gets hurt if it misses.');
+    if (HALF_HP.indexOf(res.name) >= 0) notes.push('The user loses half of its HP.');
+    if (has('drain')) notes.push('Heals the user with a part of the damage.');
+    if (res.name === 'Future Sight' || res.name === 'Doom Desire') notes.push('Hits two turns later.');
+    if (res.name === 'False Swipe' || res.name === 'Hold Back') notes.push('Always leaves the target with at least 1 HP.');
+    return res;
+  }
+
   root.RPCalc = {
     STAT_KEYS: STAT_KEYS, NATURES: NATURES, NATURE: NATURE, BATTLE_ITEMS: BATTLE_ITEMS, BATTLE_ITEMS5: BATTLE_ITEMS5, BATTLE_ITEMS3: BATTLE_ITEMS3, BATTLE_ITEMS2: BATTLE_ITEMS2, TYPE_ITEMS2: TYPE_ITEMS2, calcStatsGB: calcStatsGB, TYPE_ITEMS: TYPE_ITEMS, GEMS: GEMS,
-    FORM_KG: FORM_KG, RESIST_BERRY: RESIST_BERRY, WEATHER_ABILITY: WEATHER_ABILITY,
+    FORM_KG: FORM_KG, RESIST_BERRY: RESIST_BERRY, WEATHER_ABILITY: WEATHER_ABILITY, WEATHER_ABILITY9: WEATHER_ABILITY9, TERRAIN_ABILITY9: TERRAIN_ABILITY9,
+    BATTLE_ITEMS9: BATTLE_ITEMS9,
     calcStats: calcStats, makeChart: makeChart, hiddenPower: hiddenPower, speedOf: speedOf, order: order,
     calcMove: calcMove, applyStage: applyStage, weightPower: weightPower
   };

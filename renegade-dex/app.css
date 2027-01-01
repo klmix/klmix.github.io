@@ -289,6 +289,10 @@ html.dark .mi.grass { color: #7bd66b; } html.dark .mi.surf { color: #7fb2ff; }
 .where-sp summary { color: var(--link); font-size: 13px; font-weight: 600; padding: 2px 0 4px; }
 .where-sp ul, .special ul, .evo-hint ul { margin: 4px 0 6px; padding-left: 18px; font-size: 14px; }
 .where-sp li, .special li, .evo-hint li { margin: 3px 0; }
+.where-how { display: flex; padding: 10px 16px 12px; font-size: 14px; }
+.where-how > svg { width: 20px; height: 20px; flex: 0 0 20px; fill: var(--muted); margin-right: 10px; }
+.where-how .iw { padding-left: 0; }
+.where-how + .where { border-top: 1px solid var(--line); }
 .where-foot { border-top: 1px solid var(--line); padding: 10px 16px 12px; font-size: 14px; color: var(--muted); }
 .evo-hint { padding: 4px 16px 12px; font-size: 14px; }
 .evo-hint p { margin: 6px 0; }
@@ -446,6 +450,7 @@ html.dark .btn.primary { background: #c62828; }
 .tm-row:first-child { border-top: 0; }
 .tm-no { font-weight: 700; color: var(--accent); width: 50px; flex: 0 0 50px; font-variant-numeric: tabular-nums; padding-top: 1px; }
 .tm-mid { flex: 1; min-width: 0; }
+.tm-3 .tm-no { width: 62px; flex-basis: 62px; }        /* TM001: one digit more */
 .tm-name b { margin-right: 4px; }
 .tm-where { font-size: 14px; margin-top: 3px; }
 .tm-stats { font-size: 12px; color: var(--muted); margin-top: 2px; }
@@ -577,6 +582,11 @@ html.dark .tag-partner { background: #1f3a25; color: #9fe0ad; }
 .ms-kv .tag { margin-left: 4px; }
 .ms-moves { display: grid; grid-template-columns: 1fr 1fr; grid-gap: 6px; padding: 8px 0 0 12px; }
 .ms-none { padding: 2px 8px 0 12px; font-size: 13px; color: var(--muted); }
+/* what a trainer's Pokémon turns into in battle */
+.ms-mega { display: flex; align-items: center; margin: 8px 4px 0 12px; padding: 4px 10px 4px 4px; background: var(--card2); border-radius: 10px; }
+.ms-mega > img { width: 52px; height: 52px; object-fit: contain; flex: 0 0 52px; margin-right: 8px; }
+.ms-mega > div { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; font-size: 14px; }
+.ms-mega small { flex: 1 0 100%; font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .3px; }
 .ms-note { padding: 8px 4px 0 12px; font-size: 12px; color: var(--muted); }
 .ab-link {
   border: 0; background: none; padding: 0; font: inherit; color: var(--text); cursor: pointer;
@@ -873,6 +883,10 @@ html.dark .cs-flags { color: #f3c26b; }
 .cfield .seg button { padding: 7px 2px; font-size: 12px; }
 .cf-tg { display: flex; flex-wrap: wrap; margin-top: 8px; }
 .cf-tg .chip { margin: 0 6px 6px 0; padding: 5px 10px; font-size: 12px; }
+/* Heartfelt Gold: weather, terrain and both sides in groups; on a big screen next to each other */
+.cf-grid .cf-tg { margin-top: 4px; }
+body.web .cf-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); column-gap: 16px; }
+.cs-forms { margin-top: 10px; }
 .cspeed { padding: 10px 14px; }
 .sp-line { display: flex; align-items: center; }
 .sp-line svg { width: 22px; height: 22px; fill: #e0a800; flex: 0 0 22px; margin-right: 10px; }

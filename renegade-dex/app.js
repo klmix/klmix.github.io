@@ -15,11 +15,25 @@ window.RPAPP = function (BOOT) {
   const GAMES = window.RPGAMES || { order: ['rp'], rp: { name: 'Renegade Platinum', short: 'Renegade', file: 'data.js', global: 'RPDEX' } };
   const GAME = GAMES[window.RPDEX_GAME] && window[GAMES[window.RPDEX_GAME].global] ? window.RPDEX_GAME : 'rp';
   const GI = GAMES[GAME];
-  const PT = GAME === 'pt', DP = GAME === 'dp', HG = GAME === 'hgss';
+  // Heartfelt Gold is built on HeartGold, so what holds for that game holds for it as well (HG)
+  const HFG = GAME === 'hfg';
+  const PT = GAME === 'pt', DP = GAME === 'dp', HG = GAME === 'hgss' || HFG;
   const RP = GAME === 'rp';
   const D = window[GI.global];
   const CALC = window.RPCalc;
   if (!D || !CALC) { document.body.textContent = 'The Pokédex data could not be loaded.'; return; }
+  // Heartfelt Gold plays a Gen 4 game with the battle rules of Gen 9 (D.rules)
+  const RULES = D.rules || D.gen || 4, MODERN = RULES > 5;
+  // Its 1,025 Pokémon name their machines by number (D.machines). Unpacked once, into what the other games have
+  if (D.machines && !D.unpacked) {
+    const tm = l => l.map(i => D.machines[i]);
+    const open = { tms: (e, i, star) => ['tm', e[1], e[2], D.machines[i][0], [D.machines[i][1], star]], tutors: (e, i, star) => ['tutor', e[1], e[2], null, [i, star]] };
+    D.pokemon.forEach(p => {
+      [p].concat(p.forms || []).forEach(o => { if (o.tm) o.tm = tm(o.tm); });
+      if (p.rp) p.rp = [].concat.apply([], p.rp.map(e => (open[e[0]] ? e[4][0].map(i => open[e[0]](e, i, 0)).concat(e[4][1].map(i => open[e[0]](e, i, 1))) : [e])));
+    });
+    D.unpacked = true;
+  }
   const GAME_NAME = GI.name;
   const APP_TITLE = 'RunDex';
   const ANDROID = !!window.RPAndroid;
@@ -44,14 +58,14 @@ window.RPAPP = function (BOOT) {
   const VER_LABEL = {};
   VERSIONS.forEach(v => { VER_LABEL[v[0]] = v[1]; });
   const DATA_LINE = RP ? `Renegade Platinum v${D.version} data` : `${GAME_NAME} data`;
-  const APP_VERSION = '3.5.2';
+  const APP_VERSION = '3.6';
 
   // ---------------------------------------------------------------- helpers
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.prototype.slice.call((r || document).querySelectorAll(s));
   const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ESC[c]);
-  const pad3 = n => ('00' + n).slice(-3);
+  const pad3 = n => (n > 999 ? String(n) : ('00' + n).slice(-3));
   const norm = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '')
     .replace(/♀/g, 'f').replace(/♂/g, 'm').toLowerCase().replace(/[^a-z0-9]/g, '');
   const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
@@ -193,11 +207,23 @@ window.RPAPP = function (BOOT) {
     'Wonder Guard': { wg: true, text: 'only super-effective moves can hit it' }
   };
   // From Gen 5 on, these also make the Pokémon immune
-  if (GEN5) {
+  if (GEN5 || MODERN) {
     Object.assign(AB_FX, {
       'Lightning Rod': { m: { electric: 0 }, text: 'immune to Electric moves' },
       'Storm Drain': { m: { water: 0 }, text: 'immune to Water moves' },
       'Sap Sipper': { m: { grass: 0 }, text: 'immune to Grass moves' }
+    });
+  }
+  if (MODERN) {
+    Object.assign(AB_FX, {
+      'Earth Eater': { m: { ground: 0 }, text: 'immune to Ground moves' },
+      'Well-Baked Body': { m: { fire: 0 }, text: 'immune to Fire moves' },
+      'Water Bubble': { m: { fire: 0.5 }, text: 'takes half damage from Fire moves' },
+      'Purifying Salt': { m: { ghost: 0.5 }, text: 'takes half damage from Ghost moves' },
+      'Fluffy': { m: { fire: 2 }, text: 'takes double damage from Fire moves and half from moves that make contact' },
+      'Desolate Land': { m: { water: 0 }, text: 'Water moves fail in its harsh sunlight' },
+      'Primordial Sea': { m: { fire: 0 }, text: 'Fire moves fail in its heavy rain' },
+      'Delta Stream': { m: { electric: 0.5, ice: 0.5, rock: 0.5 }, text: 'its strong winds take away the weaknesses of the Flying type' }
     });
   }
 
@@ -330,7 +356,9 @@ window.RPAPP = function (BOOT) {
   // The HP DV is made of the last bits of the other four
   const hpDv = iv => (iv[1] & 1) << 3 | (iv[2] & 1) << 2 | (iv[5] & 1) << 1 | iv[3] & 1;
   const dvText = iv => (GEN1 ? [1, 2, 5, 3] : [1, 2, 5, 3]).map(k => `${k === 3 ? 'Spc' : STAT_ABBR[k]} ${iv[k]}`).join(' · ');
-  const COSMETIC = {
+  // Forms and looks. Heartfelt Gold lists the looks of its Pokémon itself (D.looks) and names the form of a wild slot,
+  // a trainer's Pokémon or an evolution by its key
+  const COSMETIC = D.looks ? Object.assign({}, D.looks) : {
     201: 'abcdefghijklmnopqrstuvwxyz'.split('').concat(['exclamation', 'question']),
     351: ['sunny', 'rainy', 'snowy'],
     412: ['plant', 'sandy', 'trash'],
@@ -339,12 +367,22 @@ window.RPAPP = function (BOOT) {
     423: ['west', 'east'],
     493: TYPES.filter(t => t !== 'fairy')
   };
+  const PLAIN = {};   // the first form and the first look have the plain picture
+  if (D.looks) {
+    MON.forEach(p => { if (p.forms) PLAIN[p.id + '-' + p.forms[0].key] = 1; });
+    Object.keys(D.looks).forEach(id => { PLAIN[id + '-' + D.looks[id][0]] = 1; });
+  }
   if (GB) delete COSMETIC[201];      // the pictures show one letter
   if (GEN5) {
     COSMETIC[585] = COSMETIC[586] = ['spring', 'summer', 'autumn', 'winter'];
     COSMETIC[649] = ['douse', 'shock', 'burn', 'chill'];
   }
-  const cosmeticName = (id, k) => id === 201 ? (k === 'exclamation' ? '!' : k === 'question' ? '?' : k.toUpperCase()) : cap(k);
+  const cosmeticName = (id, k) => id === 201 ? (k === 'exclamation' ? '!' : k === 'question' ? '?' : k.toUpperCase()) : k === 'm' ? 'Male' : k === 'f' ? 'Female' : cap(k);
+  // A form by its key: its place in p.forms (0: the first one, also for looks and unknown keys), and its full name
+  const formIdx = (p, key) => (key && p.forms ? Math.max(0, p.forms.map(f => f.key).indexOf(key)) : 0);
+  const formTitle = (p, i) => { const f = i && p.forms ? p.forms[i] : null; return !f ? p.name : f.name.indexOf(p.name) >= 0 ? f.name : p.name + ' ' + f.name; };
+  // '' for the first form and for looks: what places, evolutions and held items go by
+  const formKey = (p, key) => { const i = formIdx(p, key); return i ? p.forms[i].key : ''; };
 
   // Evolutions
   const EVO_FROM = {}, EVO_TO = {};
@@ -352,15 +390,22 @@ window.RPAPP = function (BOOT) {
     (EVO_FROM[e.from] = EVO_FROM[e.from] || []).push(e);
     (EVO_TO[e.to] = EVO_TO[e.to] || []).push(e);
   });
+  // The evolutions from and to one form. Without a form of its own (ff, tf) an evolution is that of the first form
+  const evoFrom = (id, key) => (EVO_FROM[id] || []).filter(e => (e.ff || '') === (key || ''));
+  const evoTo = (id, key) => (EVO_TO[id] || []).filter(e => (e.tf || '') === (key || ''));
 
   // Where each Pokémon can be found: FIND[id] = [{loc, areas: [{a, ai, r: {method: rate}}], sp: [special]}]
+  // Heartfelt Gold: FIND['26:'] has the places of the first form alone and FIND['26:alola'] those of Alolan Raichu
   const FIND = {};
+  const findOf = (p, i) => FIND[p.forms && HFG ? p.id + ':' + formKey(p, p.forms[i || 0].key) : p.id] || [];
   LOCS.forEach(l => {
     const per = {};
     const get = pid => {
       if (!per[pid]) { per[pid] = { loc: l, areas: [], sp: [] }; (FIND[pid] = FIND[pid] || []).push(per[pid]); }
       return per[pid];
     };
+    // the entries a slot or event counts for: the Pokémon, and its form
+    const both = (pid, key) => { const p = mon(pid); return HFG && p.forms ? [get(pid), get(pid + ':' + formKey(p, key))] : [get(pid)]; };
     const mons = [];
     l.areas.forEach((a, ai) => {
       a.t.forEach(t => {
@@ -369,22 +414,23 @@ window.RPAPP = function (BOOT) {
         if (TABLES && !sideOk(t.v)) return;
         const key = TABLES ? [t.m, t.v || '', (t.z || []).join(',')].join('|') : t.m;
         t.s.forEach(sl => {
-          const e = get(sl[0]);
-          let ar = null;
-          e.areas.forEach(x => { if (x.ai === ai) ar = x; });
-          if (!ar) { ar = { a: a, ai: ai, r: {}, lv: {}, c: {} }; e.areas.push(ar); }
-          ar.r[key] = (ar.r[key] || 0) + sl[1];
-          if (sl[5]) ar.c[key] = (ar.c[key] ? ar.c[key] + ' or ' : '') + sl[5];   // Safari Zone: the blocks it needs
-          if (sl.length > 3) {   // Platinum, Gen 3 and Gen 5 slots carry their own levels
-            const k = TABLES ? key : WALK.indexOf(t.m) >= 0 ? 'walk' : t.m, o = ar.lv[k];
-            ar.lv[k] = o ? [Math.min(o[0], sl[2]), Math.max(o[1], sl[3])] : [sl[2], sl[3]];
-          }
+          both(sl[0], sl[4]).forEach(e => {
+            let ar = null;
+            e.areas.forEach(x => { if (x.ai === ai) ar = x; });
+            if (!ar) { ar = { a: a, ai: ai, r: {}, lv: {}, c: {} }; e.areas.push(ar); }
+            ar.r[key] = (ar.r[key] || 0) + sl[1];
+            if (sl[5]) ar.c[key] = (ar.c[key] ? ar.c[key] + ' or ' : '') + sl[5];   // Safari Zone: the blocks it needs
+            if (sl.length > 3) {   // Platinum, Gen 3 and Gen 5 slots carry their own levels
+              const k = TABLES ? key : WALK.indexOf(t.m) >= 0 ? 'walk' : t.m, o = ar.lv[k];
+              ar.lv[k] = o ? [Math.min(o[0], sl[2]), Math.max(o[1], sl[3])] : [sl[2], sl[3]];
+            }
+          });
           if (mons.indexOf(sl[0]) < 0) mons.push(sl[0]);
         });
       });
     });
     (l.specials || []).forEach(s => (TABLES && !sideOk(s.v) ? [] : s.mons).forEach(pid => {
-      get(pid).sp.push(s);
+      both(pid, s.form).forEach(e => e.sp.push(s));
       if (mons.indexOf(pid) < 0) mons.push(pid);
     }));
     l.mons = mons;
@@ -431,8 +477,9 @@ window.RPAPP = function (BOOT) {
   function look(p, fi, ver) {
     const f = p.forms ? p.forms[fi || 0] : null;
     const c = (ver || settings.ver) === 'classic';
-    const o = { types: p.types, abilities: p.abilities, stats: p.stats, levelup: p.levelup, form: f, ha: p.ha || '' };
+    const o = { types: p.types, abilities: p.abilities, stats: p.stats, levelup: p.levelup, form: f, ha: p.ha || '', tm: p.tm, tutor: p.tutor, kg: p.kg, gender: p.gender, catchRate: p.catchRate };
     if (f) {
+      ['tm', 'tutor', 'kg', 'gender', 'catchRate'].forEach(k => { if (f[k] != null) o[k] = f[k]; });
       o.types = f.types || o.types; o.abilities = f.abilities || o.abilities;
       if (f.abilities) o.ha = f.ha || '';
       o.stats = f.stats || o.stats; o.levelup = f.levelup || o.levelup;
@@ -459,19 +506,32 @@ window.RPAPP = function (BOOT) {
   const SPR_DIR = GS && settings.side === 's' ? 'img/pokemon2/s/' : sprDirOf(GAME);
   const TRAINER_DIR = B2 ? 'img/trainer5/b2w2/' : GEN5 ? 'img/trainer5/' : PT || RP ? 'img/trainer/' : `img/trainer${D.gen}/${GAME}/`;
   const SPR_OWN = {}, SPR_OWN_DIR = FR ? 'img/pokemon3/f/' : RS ? 'img/pokemon3/r/' : `img/pokemon4/${GAME}/`;
-  (FR ? window.SPR3F : RS ? window.SPR3R : DP || HG ? (window.SPR4 || {})[GAME] : []).forEach(n => { SPR_OWN[n] = 1; });
-  const spr = (id, key) => { const n = pad3(id) + (key ? '-' + key : ''); return `${SPR_OWN[n] ? SPR_OWN_DIR : SPR_DIR}${n}.png`; };
+  (FR ? window.SPR3F : RS ? window.SPR3R : HFG ? [] : DP || HG ? (window.SPR4 || {})[GAME] : []).forEach(n => { SPR_OWN[n] = 1; });
+  // Heartfelt Gold (items_hfg.js: SPR_HFG) is the other way round: most are its own, in pokemon4/hfg, and the listed ones are Platinum's
+  const SPR_SAME = {};
+  if (HFG) (window.SPR_HFG || []).forEach(n => { SPR_SAME[n] = 1; });
+  const spr = (id, key) => {
+    const n = pad3(id) + (key && !PLAIN[id + '-' + key] ? '-' + key : '');
+    return `${HFG ? (SPR_SAME[n] ? SPR_DIR : SPR_OWN_DIR) : SPR_OWN[n] ? SPR_OWN_DIR : SPR_DIR}${n}.png`;
+  };
   const formSprite = (p, f) => (!f || ((p.id === 479 || p.id === 172) && f.key === 'normal')) ? spr(p.id) : spr(p.id, f.key);
   // A wild slot's form ([species, %, lo, hi, form]): its own form, or a look such as Shellos's East Sea
   const slotKey = sl => {
     const p = mon(sl[0]), fi = sl[4] || 0;
-    if (!fi) return '';
+    if (!fi || typeof fi === 'string') return fi || '';
     if (p.forms && p.forms[fi]) return p.forms[fi].key;
     return COSMETIC[p.id] && COSMETIC[p.id][fi] ? COSMETIC[p.id][fi] : '';
   };
   const slotImg = sl => { const k = slotKey(sl); return k ? spr(sl[0], k) : spr(sl[0]); };
+  const slotName = sl => {
+    const p = mon(sl[0]), k = HFG ? slotKey(sl) || (p.forms ? p.forms[0].key : '') : '';
+    return k === 'm' ? p.name + ' ♂' : k === 'f' ? p.name + ' ♀' : formTitle(p, formIdx(p, k));
+  };
   const typePill = (t, sm) => `<span class="type t-${t}${sm ? ' sm' : ''}">${t}</span>`;
-  const monLink = id => `<a href="#/dex/${id}">${esc(mon(id).name)}</a>`;
+  // The page of a Pokémon, of one of its forms or looks ('#/dex/26-alola')
+  const dexHref = (id, key) => '#/dex/' + id + (key && !PLAIN[id + '-' + key] ? '-' + key : '');
+  const monLink = (id, i) => `<a href="${dexHref(id, i ? mon(id).forms[i].key : '')}">${esc(formTitle(mon(id), i))}</a>`;
+  const evoLink = (e, to) => { const id = to ? e.to : e.from; return monLink(id, formIdx(mon(id), to ? e.tf : e.ff)); };
   const locLink = l => `<a href="#/loc/${l.id}">${esc(l.name)}</a>`;
   const itemIcon = n => `<span class="mi"><img class="px" src="img/items/${n}.png" alt=""></span>`;
 
@@ -531,7 +591,7 @@ window.RPAPP = function (BOOT) {
   function parse(h) {
     let m;
     if ((m = /^#\/(dex|loc|boss|team|calc|more)$/.exec(h))) return { root: m[1] };
-    if ((m = /^#\/dex\/(\d+)$/.exec(h)) && +m[1] >= 1 && +m[1] <= MON.length) return { page: 'mon', id: +m[1] };
+    if ((m = /^#\/dex\/(\d+)(?:-([\w-]+))?$/.exec(h)) && +m[1] >= 1 && +m[1] <= MON.length) return { page: 'mon', id: +m[1], fk: m[2] || '' };
     if ((m = /^#\/loc\/([\w-]+)$/.exec(h)) && LOC[m[1]]) return { page: 'loc', id: m[1] };
     if ((m = /^#\/boss\/([\w-]+)$/.exec(h)) && BOSS[m[1]]) return { page: 'boss', id: m[1] };
     if ((m = /^#\/trainer\/([^/]+)$/.exec(h)) && TR[decodeURIComponent(m[1])]) return { page: 'trainer', id: decodeURIComponent(m[1]) };
@@ -713,7 +773,7 @@ window.RPAPP = function (BOOT) {
         `<div class="ph-prog"><div><b>${caught.size}</b> of ${MON.length} caught</div><div class="progress"><i style="width:${(caught.size / MON.length * 100).toFixed(1)}%"></i></div></div>`;
       if (team.length) {
         h += `<div class="ph-sub">${esc(RUN.name)}</div><div class="ph-team">` + team.map(m =>
-          `<a href="#/dex/${m.id}"><img class="px" src="${monImg(m)}" alt=""><span>${esc(monName(m))}</span><small>Lv. ${m.lv}</small></a>`).join('') + '</div>';
+          `<a href="${monHref(m)}"><img class="px" src="${monImg(m)}" alt=""><span>${esc(monName(m))}</span><small>Lv. ${m.lv}</small></a>`).join('') + '</div>';
       }
     } else if (t === 'loc') {
       h += `<div class="ph-ic">${ICON.pin}</div><h2>Pick a place</h2><p>The places are listed in story order. Each one shows its wild Pokémon by method and time of day, gifts and its trainers.</p>`;
@@ -787,7 +847,7 @@ window.RPAPP = function (BOOT) {
     else if (r.root === 'team') { t = 'Runs'; sub = runs.length ? `${runs.length} run${runs.length === 1 ? '' : 's'}, last played first` : 'Your playthroughs and their teams'; }
     else if (r.page === 'run') { t = RUN.name; sub = GAME_NAME; }
     else if (r.page === 'backup') { t = 'Backup'; sub = 'Move your runs to another device'; }
-    else if (r.root === 'calc') { t = 'Battle calculator'; sub = GAME_NAME + ` · Gen ${D.gen || 4} damage rules`; }
+    else if (r.root === 'calc') { t = 'Battle calculator'; sub = GAME_NAME + ` · Gen ${RULES} damage rules`; }
     else if (r.root === 'more') { t = 'More'; sub = GAME_NAME; }
     else if (r.page === 'mon') {
       const p = mon(r.id);
@@ -939,7 +999,7 @@ window.RPAPP = function (BOOT) {
   dexF.types = (dexF.types || []).filter(t => TYPES.indexOf(t) >= 0);
   if (!Array.isArray(dexF.types)) dexF.types = [];
   // The generation a Pokémon first appeared in
-  const GENS = [[1, 151, 'Kanto'], [2, 251, 'Johto'], [3, 386, 'Hoenn'], [4, 493, 'Sinnoh'], [5, 649, 'Unova']];
+  const GENS = [[1, 151, 'Kanto'], [2, 251, 'Johto'], [3, 386, 'Hoenn'], [4, 493, 'Sinnoh'], [5, 649, 'Unova'], [6, 721, 'Kalos'], [7, 809, 'Alola'], [8, 905, 'Galar'], [9, 1025, 'Paldea']];
   const genOf = id => (GENS.filter(g => id <= g[1])[0] || GENS[GENS.length - 1])[0];
   const DEX_GENS = GENS.filter(g => MON.some(p => genOf(p.id) === g[0]));
   dexF.gens = (Array.isArray(dexF.gens) ? dexF.gens : []).filter(n => DEX_GENS.length > 1 && DEX_GENS.some(g => g[0] === n));
@@ -979,14 +1039,14 @@ window.RPAPP = function (BOOT) {
     return 'Wild';
   }
   function hintFor(p) {
-    const f = FIND[p.id];
+    const fi = HFG && p.forms ? [0].concat(p.forms.map((x, i) => i)).filter(i => findOf(p, i).length)[0] || 0 : 0;
+    const pre = evoTo(p.id)[0] || (EVO_TO[p.id] || [])[0], f = fi && pre ? [] : findOf(p, fi);
     if (f && f.length) {
       const e = f[0];
       const how = e.areas.length ? methodLabel(e.areas) : KIND[e.sp[0].kind].label;
-      return `<b>${esc(e.loc.name)}</b> · ${esc(how)}${f.length > 1 ? ` <span class="plus">+${f.length - 1} more</span>` : ''}`;
+      return `<b>${esc(e.loc.name)}</b> · ${esc(how)}${fi ? ' · ' + esc(formTitle(p, fi)) : ''}${f.length > 1 ? ` <span class="plus">+${f.length - 1} more</span>` : ''}`;
     }
-    const pre = EVO_TO[p.id];
-    return pre ? `Evolve ${esc(mon(pre[0].from).name)}` : 'Not obtainable';
+    return pre ? `Evolve ${esc(formTitle(mon(pre.from), formIdx(mon(pre.from), pre.ff)))}` : 'Not obtainable';
   }
   function dexRow(p) {
     const lk = look(p);
@@ -1211,7 +1271,7 @@ window.RPAPP = function (BOOT) {
     const notes = s.notes || [];
     return `<div class="special"><div class="sp-mons${s.mons.length > 6 ? ' many' : ''}">` +
       s.mons.map(id => (tileCtx && s.kind !== 'trade' && s.kind !== 'breed')
-        ? `<button type="button" data-enc="${id}" data-lv="${spLv(s)}" class="sp-mon enc-sp${encKeys(tileCtx.l.id).some(k => RUN.enc[k].p === id) ? ' mine' : ''}" title="${esc(mon(id).name)}"><img class="px" loading="lazy" src="${spr(id)}" alt="${esc(mon(id).name)}"></button>`
+        ? `<button type="button" data-enc="${id}" data-lv="${spLv(s)}" class="sp-mon enc-sp${encHas(tileCtx.l.id, id) ? ' mine' : ''}" title="${esc(mon(id).name)}"><img class="px" loading="lazy" src="${spr(id)}" alt="${esc(mon(id).name)}"></button>`
         : `<a href="#/dex/${id}" class="sp-mon${caught.has(id) ? ' got' : ''}" title="${esc(mon(id).name)}"><img class="px" loading="lazy" src="${spr(id)}" alt="${esc(mon(id).name)}"></a>`).join('') +
       `</div><div class="sp-title">${esc(specialTitle(s))} <span class="badge ${k.cls}">${k.label}</span>${s.v && !settings.side ? verTag(s.v) : ''}</div>` +
       (sub.length ? `<div class="sp-sub">${sub.join(' · ')}</div>` : '') + trade +
@@ -1236,7 +1296,7 @@ window.RPAPP = function (BOOT) {
   (D.bosses || []).forEach(b => { if (isPartnerBoss(b)) PARTNER_IDS[b.id] = 1; });
   // only: a boss of one version (Team Magma and Team Aqua in Ruby and Sapphire)
   const BOSSES = (D.bosses || []).filter(b => !((PT || DP) && PARTNER_IDS[b.id]) && sideOk(b.only));
-  const BSETS = D.bossSets || [];     // [pokémon, level, item, nature, ability, flags, moves, note, form]
+  const BSETS = D.bossSets || [];     // [pokémon, level, item, nature, ability, flags, moves, note, form, IVs, EVs]
   const BOSS = {};
   BOSSES.forEach(b => { BOSS[b.id] = b; });
   // The starters of each generation, grass, fire, water (games.js: gen)
@@ -1282,10 +1342,10 @@ window.RPAPP = function (BOOT) {
   function bset(i) {
     const r = BSETS[i], p = mon(r[0]);
     const s = { i: i, p: r[0], lv: r[1], full: r.length > 2, item: r[2] || '', nat: r[3] || '', ab: r[4] || '', fl: r[5] || 0,
-      mv: (r[6] || []).slice(), extra: r[7] || '', form: r[8] || '', fi: 0, iv: r[9] };
+      mv: (r[6] || []).slice(), extra: r[7] || '', form: r[8] || '', fi: 0, iv: r[9], evs: r[10] || null };
     if (s.form && p.forms) p.forms.forEach((f, k) => { if (f.key === s.form) s.fi = k; });
     s.ivs = Array.isArray(s.iv) ? s.iv : null;     // Gen 1 and 2: its DVs
-    s.img = s.fi ? formSprite(p, p.forms[s.fi]) : spr(p.id);
+    s.img = s.fi ? formSprite(p, p.forms[s.fi]) : spr(p.id, HFG ? s.form : '');
     if (s.iv == null) { const m = /(\d+) IV/.exec(s.extra); s.iv = m ? +m[1] : 31; s.ivGuess = !m; }
     if (/^\d+ IV$/.test(s.extra)) s.extra = '';
     if (!s.mv.length) { s.mv = defaultMoves(p, s.fi, s.lv); s.guess = true; }
@@ -1739,6 +1799,7 @@ window.RPAPP = function (BOOT) {
       notes.push(esc(`${ts[0].n} and ${ts[1].n} fight you together in a double battle.`) +
         (TR_MATE[ts[0].id].sight ? ' ' + esc('They stand facing each other, so both spot you at once when you walk between them.') : ''));
     }
+    if (MODERN && megaNote(sets)) notes.push(megaNote(sets));
     if (t.b && BOSS[t.b]) notes.push(esc('This is a boss battle. The boss page has every version of it.'));
     if (notes.length) h += `<ul class="bh-notes">${notes.map(x => `<li>${x}</li>`).join('')}</ul>`;
     if (t.b && BOSS[t.b]) h += `<a class="btn small block" href="#/boss/${t.b}">Open the boss page</a>`;
@@ -1782,9 +1843,9 @@ window.RPAPP = function (BOOT) {
   }
   function setCard(s, lead, k, owner) {
     const p = mon(s.p), lk = look(p, s.fi);
-    const name = s.fi && lk.form ? lk.form.name : p.name;
-    let h = `<div class="card mset${owner ? ' owned o' + owner.n : ''}"><div class="ms-top"><a class="ms-img" href="#/dex/${p.id}"><img class="px" loading="lazy" src="${s.img}" alt=""></a>` +
-      `<div class="ms-mid"><div class="ms-name"><a href="#/dex/${p.id}">${esc(name)}</a>${lead ? '<span class="lead">Lead</span>' : ''}${owner ? `<span class="owner o${owner.n}">${esc(owner.name)}</span>` : ''}</div>` +
+    const name = formTitle(p, s.fi), href = dexHref(p.id, s.form);
+    let h = `<div class="card mset${owner ? ' owned o' + owner.n : ''}"><div class="ms-top"><a class="ms-img" href="${href}"><img class="px" loading="lazy" src="${s.img}" alt=""></a>` +
+      `<div class="ms-mid"><div class="ms-name"><a href="${href}">${esc(name)}</a>${lead ? '<span class="lead">Lead</span>' : ''}${owner ? `<span class="owner o${owner.n}">${esc(owner.name)}</span>` : ''}</div>` +
       `<div class="types">${lk.types.map(t => typePill(t, true)).join('')}</div></div><div class="ms-lv"><small>Lv.</small>${s.lv}</div>` +
       (k != null ? `<button type="button" class="ms-calc" data-calc="${k}" aria-label="Open in the calculator">${ICON.calc}<span>Calc</span></button>` : '') + '</div>';
     if (!s.full) {
@@ -1801,9 +1862,17 @@ window.RPAPP = function (BOOT) {
       `${s.fl & 1 ? ' <span class="tag tag-ver">Complete only</span>' : ''}</span></div>` +
       `<div><span class="k">Nature</span><span class="v">${s.nat ? esc(s.nat) + (nat ? ` <small class="muted">+${STAT_SHORT[nat[0]]} −${STAT_SHORT[nat[1]]}</small>` : '') : '<span class="muted">Not set</span>'}</span></div>` +
       `<div><span class="k">IVs</span><span class="v">${s.iv} <small class="muted">in every stat</small></span></div>` +
+      (s.evs ? `<div><span class="k">EVs</span><span class="v">${evText(s.evs)}</span></div>` : '') +
       '</div>';
     h += `<div class="ms-moves">${s.mv.map(mi => moveChip(mi, { two: true })).join('')}</div>`;
-    h += setStats(s, lk);
+    const bf = itemForm(s);
+    if (bf != null) {
+      const f = p.forms[bf], ab = f.abilities[0];
+      h += `<div class="ms-mega"><img class="px" loading="lazy" src="${formSprite(p, f)}" alt=""><div><small>${/^mega/.test(f.key) ? 'Mega Evolves when it first moves' : 'In battle'}</small>` +
+        `<b><a href="${dexHref(p.id, f.key)}">${esc(formTitle(p, bf))}</a></b><span class="types">${f.types.map(t => typePill(t, true)).join('')}</span>` +
+        `<button type="button" class="ab-link" data-ability="${esc(ab)}">${esc(ab)}</button></div></div>`;
+    }
+    h += setStats(s, lk, bf == null ? null : p.forms[bf]);
     const notes = [];
     if ((s.fl & 1) && isClassic()) notes.push('This ability is only in the Complete version. In Classic it has one of its usual abilities.');
     if (s.guess) notes.push('No moves are listed; these are its last four level-up moves.');
@@ -1811,10 +1880,14 @@ window.RPAPP = function (BOOT) {
     if (notes.length) h += `<div class="ms-note">${notes.map(esc).join('<br>')}</div>`;
     return h + '</div>';
   }
+  // The form its item gives a trainer's Pokémon in battle (Mega Evolution), or null
+  const itemForm = s => { const l = battleForms({ id: s.p, fi: s.fi, item: s.item, mv: s.mv, lk: s.form }).filter(i => BY_ITEM.test(mon(s.p).forms[i].key)); return l.length ? l[0] : null; };
+  const megaNote = sets => (sets.filter(s => { const i = itemForm(s); return i != null && /^mega/.test(mon(s.p).forms[i].key); }).length > 1 ? 'Only one of these Pokémon can Mega Evolve in a battle, the first one that moves.' : '');
   // Stats of a trainer's Pokémon at its level. Without a known nature: the range from a lowering to a raising nature.
-  function setStats(s, lk) {
-    const iv = s.ivs || six(s.iv), ev = six(0);
-    const st = n => statsAt(lk.stats, s.lv, iv, ev, n, s.p);
+  const evText = ev => STAT_ABBR.map((x, k) => [ev[k], x]).filter(x => x[0]).sort((a, b) => b[0] - a[0]).map(x => x.join(' ')).join(' · ');
+  function setStats(s, lk, bf) {
+    const iv = s.ivs || six(s.iv), ev = s.evs || six(0);
+    const st = n => statsAt(lk.stats, s.lv, iv, ev, n, s.p), fst = bf ? statsAt(bf.stats, s.lv, iv, ev, s.nat, s.p) : null;
     let vals;
     if (GB || NATURES.indexOf(s.nat) >= 0) vals = st(s.nat).map(String);
     else {
@@ -1826,7 +1899,8 @@ window.RPAPP = function (BOOT) {
     return `<div class="ms-stats"><div class="mst-row mst-h"><span></span>${perStat(k => `<span>${STAT_ABBR[k]}</span>`)}</div>` +
       `<div class="mst-row mst-base"><span>Base</span>${perStat(k => `<span>${lk.stats[k]}</span>`)}</div>` +
       `<div class="mst-row mst-val${GB || NATURES.indexOf(s.nat) >= 0 ? '' : ' range'}"><span>Lv. ${s.lv}</span>${perStat(k => `<span>${vals[k]}</span>`)}</div>` +
-      `<div class="mst-note">${GB ? 'With these DVs and no Stat Exp.' : [nat, `IVs ${s.iv}${s.ivGuess ? ' (assumed)' : ''}`, 'no EVs'].filter(Boolean).join(' · ')}</div></div>`;
+      (fst ? `<div class="mst-row mst-val mst-form"><span>${bf.key === 'crowned' ? 'Form' : cap(bf.key.split('-')[0])}</span>${perStat(k => `<span>${fst[k]}</span>`)}</div>` : '') +
+      `<div class="mst-note">${GB ? 'With these DVs and no Stat Exp.' : [nat, `IVs ${s.iv}${s.ivGuess ? ' (assumed)' : ''}`, s.evs ? 'with its EVs' : 'no EVs'].filter(Boolean).join(' · ')}</div></div>`;
   }
   // The items a trainer uses in battle
   function bagText(bag) {
@@ -1922,7 +1996,8 @@ window.RPAPP = function (BOOT) {
     const owners = mv ? ownerNames([bossName(b), bossName(mate)]) : null;
     pageCalc = { label: (mate ? `${bossName(b)} & ${bossName(mate)}` : bossName(b)) + ' · ' + b.place + (b.round ? ' · ' + b.round : ''), link: '#/boss/' + b.id, sets: allSets.slice(),
       split: mv ? tv.m.length : 0, who: owners };
-    h += `<div class="group-h${mv ? ' owner-h o0' : ''}">${mate ? esc(bossFull(b)) : b.cat === 'partner' ? 'Their team' : 'Team'} <small>${tv.m.length} Pokémon</small></div>${tv.bag ? `<div class="mini-note">${bagText(tv.bag)}</div>` : ''}<div class="sets">` +
+    const mega = MODERN ? megaNote(tv.m.map(bset)) : '';
+    h += `<div class="group-h${mv ? ' owner-h o0' : ''}">${mate ? esc(bossFull(b)) : b.cat === 'partner' ? 'Their team' : 'Team'} <small>${tv.m.length} Pokémon</small></div>${tv.bag ? `<div class="mini-note">${bagText(tv.bag)}</div>` : ''}${mega ? `<div class="mini-note">${mega}</div>` : ''}<div class="sets">` +
       tv.m.map((i, j) => setCard(bset(i), !mate && j === 0 && b.cat !== 'partner' && tv.m.length > 1, j, mv ? { name: owners[0], n: 0 } : null)).join('') + '</div>';
     if (mv) {
       h += `<div class="group-h owner-h o1"><a href="#/boss/${mate.id}">${esc(bossFull(mate))}</a> <small>${mv.m.length} Pokémon · fights together with ${esc(bossName(b))}</small></div>${mv.bag ? `<div class="mini-note">${bagText(mv.bag)}</div>` : ''}<div class="sets">` +
@@ -1951,13 +2026,14 @@ window.RPAPP = function (BOOT) {
   // Items only the Gen 3 games have (img/item_icons3.png, items3.js), and what items do in those games
   const ICONS3 = window.ITEMICON3 || { n: 8, i: {} };
   // Items of the Game Boy games (items2.js) and those only the other Gen 4 games have (items4.js)
-  const ICON_SETS = (GB ? [[window.ITEMICON2 || { n: 8, i: {} }, 'img/item_icons2.png']] : []).concat([[ICONS, 'img/item_icons.png']], DP || HG ? [[window.ITEMICON4 || { n: 8, i: {} }, 'img/item_icons4.png']] : GEN5 ? [[ICONS5, 'img/item_icons5.png']] : GEN3 ? [[ICONS3, 'img/item_icons3.png']] : []);
-  const ITEMFX = GB ? (GEN1 ? window.ITEMFX1 : window.ITEMFX2) || {} : Object.assign({}, window.ITEMFX, GEN3 ? window.ITEMFX3 : HG ? window.ITEMFX4 : null);
+  // Heartfelt Gold has its own icons and texts for everything in it (items_hfg.js)
+  const ICON_SETS = HFG && window.ITEMICON_HFG ? [[window.ITEMICON_HFG, 'img/item_icons_hfg.png'], [ICONS, 'img/item_icons.png'], [window.ITEMICON4 || { n: 8, i: {} }, 'img/item_icons4.png']] : (GB ? [[window.ITEMICON2 || { n: 8, i: {} }, 'img/item_icons2.png']] : []).concat([[ICONS, 'img/item_icons.png']], DP || HG ? [[window.ITEMICON4 || { n: 8, i: {} }, 'img/item_icons4.png']] : GEN5 ? [[ICONS5, 'img/item_icons5.png']] : GEN3 ? [[ICONS3, 'img/item_icons3.png']] : []);
+  const ITEMFX = GB ? (GEN1 ? window.ITEMFX1 : window.ITEMFX2) || {} : Object.assign({}, window.ITEMFX, GEN3 ? window.ITEMFX3 : HG ? window.ITEMFX4 : null, HFG ? window.ITEMFX_HFG : null);
   // Gen 3 and 5 TMs teach other moves than in Platinum: the disc with the color of the move's type
   const DISC = { dragon: 'tm02', psychic: 'tm04', poison: 'tm06', fighting: 'tm08', ice: 'tm14', normal: 'tm15', water: 'tm03', grass: 'tm22',
     electric: 'tm24', ground: 'tm26', ghost: 'tm30', fire: 'tm35', rock: 'tm39', flying: 'tm40', dark: 'tm41', steel: 'tm47', bug: 'tm62' };
   function iconKey(n) {
-    const k = itemKey(n), t = TABLES && /^[th]m\d\d$/.test(k) && D.tms ? D.tms[k.toUpperCase()] : null;
+    const k = itemKey(n), t = TABLES && /^[th]m\d\d\d?$/.test(k) && D.tms ? D.tms[k.toUpperCase()] : null;
     if (t) {
       const mv = MOVES[MOVE_BY_NAME[t.move]], d = mv && DISC[mv[1]];
       return k[0] === 'h' && mv && mv[1] === 'water' ? 'hm03' : k[0] === 't' && d ? d : k;
@@ -1978,19 +2054,24 @@ window.RPAPP = function (BOOT) {
     const o = D.heldV[id], own = settings.side ? o[settings.side] : null, all = [].concat.apply([], VERSIONS.map(v => o[v[0]] || []));
     HELD[id] = own || uniq(all.map(x => x[0])).map(n => { const r = all.filter(x => x[0] === n).map(x => x[1]).sort((a, b) => a - b); return [n, uniq([r[0], r[r.length - 1]]).join('–')]; });
   });
-  const heldChips = id => (HELD[id] || []).map(x => `<button type="button" class="hl-item" data-item="${esc(x[0])}">${itIcon(x[0], 24)}<span>${esc(x[0])}</span><b>${x[1]}%</b></button>`).join('');
+  // What one form holds (Heartfelt Gold: HELD['27:alola']; an empty list means it holds nothing)
+  const heldOf = (id, key) => HELD[key ? id + ':' + key : id] || HELD[id] || [];
+  const heldChips = (id, key) => heldOf(id, key).map(x => `<button type="button" class="hl-item" data-item="${esc(x[0])}">${itIcon(x[0], 24)}<span>${esc(x[0])}</span><b>${x[1]}%</b></button>`).join('');
   // The Pokémon of a place that may hold an item: wild slots, then legendaries and static encounters
   function locHeld(l) {
-    const ids = [];
-    const add = id => { if (HELD[id] && ids.indexOf(id) < 0) ids.push(id); };
-    l.areas.forEach(a => a.t.forEach(t => { if (!TABLES || sideOk(t.v)) t.s.forEach(s => add(s[0])); }));
-    (l.specials || []).forEach(s => { if (s.kind === 'legendary' || s.kind === 'static') s.mons.forEach(add); });
+    const ids = [], seen = {};
+    const add = (id, key) => {
+      const fk = HFG ? formKey(mon(id), key) : '', k = id + ':' + fk;
+      if (heldOf(id, fk).length && !seen[k]) { seen[k] = 1; ids.push([id, fk]); }
+    };
+    l.areas.forEach(a => a.t.forEach(t => { if (!TABLES || sideOk(t.v)) t.s.forEach(s => add(s[0], s[4])); }));
+    (l.specials || []).forEach(s => { if (s.kind === 'legendary' || s.kind === 'static') s.mons.forEach(id => add(id, s.form)); });
     return ids;
   }
   function heldCard(ids) {
     return `<div class="area" id="area-held"><div class="area-h">Held items <small class="muted">&nbsp;${ids.length} Pokémon here may hold one</small></div><div class="card held-list">` +
-      ids.map(id => `<div class="hl-row"><a class="hl-mon" href="#/dex/${id}"><img class="px" loading="lazy" src="${spr(id)}" alt=""><span>${esc(mon(id).name)}</span></a>` +
-        `<div class="hl-items">${heldChips(id)}</div></div>`).join('') +
+      ids.map(x => `<div class="hl-row"><a class="hl-mon" href="${dexHref(x[0], x[1])}"><img class="px" loading="lazy" src="${spr(x[0], x[1])}" alt=""><span>${esc(formTitle(mon(x[0]), formIdx(mon(x[0]), x[1])))}</span></a>` +
+        `<div class="hl-items">${heldChips(x[0], x[1])}</div></div>`).join('') +
       `</div><div class="mini-note">Wild Pokémon sometimes hold an item: catch them, or take it with Thief${GEN2 ? '' : ' or Covet'}. Tap an item to see what it does.` +
       (GAME === 'bbvw' ? ' Blaze Black and Volt White change some of the items wild Pokémon hold (Drayano’s Pokémon Changes).' : '') + '</div></div>';
   }
@@ -2002,7 +2083,7 @@ window.RPAPP = function (BOOT) {
   // What an item does, where to find it and who holds it (the body of its sheet)
   function itemInfo(n, onMap) {
     const k = itemKey(n), fx = ITEMFX[k] || null;
-    const tm = /^[TH]M\d\d$/.test(n) && D.tms ? D.tms[n] : null;
+    const tm = /^[TH]M\d\d\d?$/.test(n) && D.tms ? D.tms[n] : null;
     const evos = tm ? [] : (D.evolutions || []).filter(e => e.methods.some(m => itemKey(m).indexOf(k) >= 0));
     // A TM or HM: the move of this game (Renegade Platinum changed some), not the item's own texts
     const mi = tm ? MOVE_BY_NAME[tm.move] : null, mv = mi != null ? MOVES[mi] : null;
@@ -2020,15 +2101,18 @@ window.RPAPP = function (BOOT) {
     if (game) h += `<p class="si-game">${effect ? '<span>In the game</span>' : ''}${esc(game)}</p>`;
     if (!effect && !game) h += '<p>No description available.</p>';
     if (evos.length) {
-      h += '<div class="si-h">Evolution</div><ul class="si-list">' + evos.map(e => `<li>${monLink(e.from)} → ${monLink(e.to)} <small class="muted">${esc(e.methods.join(' or '))}</small></li>`).join('') + '</ul>';
+      h += '<div class="si-h">Evolution</div><ul class="si-list">' + evos.map(e => `<li>${evoLink(e, 0)} → ${evoLink(e, 1)} <small class="muted">${esc(e.methods.join(' or '))}</small></li>`).join('') + '</ul>';
     }
     if (where) h += `<div class="si-h">Where to find it</div><p class="si-where">${esc(where)}</p>`;
-    const holders = Object.keys(HELD).map(Number).filter(id => HELD[id].some(x => itemKey(x[0]) === k));
-    if (holders.length) {
-      h += '<div class="si-h">Held by wild Pokémon</div><ul class="si-list">' + holders.map(id => {
-        const x = HELD[id].find(y => itemKey(y[0]) === k), f = FIND[id] || [];
-        return `<li>${monLink(id)} <small class="muted">${x[1]}%${f.length ? ` · found in ${f.length} place${f.length === 1 ? '' : 's'}` : ''}</small></li>`;
-      }).join('') + '</ul>';
+    // those found in the most places first when there are many forms and holders (Heartfelt Gold)
+    const holders = Object.keys(HELD).filter(id => HELD[id].some(x => itemKey(x[0]) === k)).map(id => {
+      const a = id.split(':'), p = mon(+a[0]), i = formIdx(p, a[1]);
+      return { p: p, i: i, x: HELD[id].find(y => itemKey(y[0]) === k), f: findOf(p, i) };
+    });
+    const wildHolders = HFG ? holders.filter(o => o.f.some(e => e.areas.length || e.sp.some(s => s.kind === 'legendary' || s.kind === 'static'))) : holders;
+    if (wildHolders.length) {
+      h += '<div class="si-h">Held by wild Pokémon</div><ul class="si-list">' + wildHolders.map(o =>
+        `<li>${monLink(o.p.id, o.i)} <small class="muted">${o.x[1]}%${o.f.length ? ` · found in ${o.f.length} place${o.f.length === 1 ? '' : 's'}` : ''}</small></li>`).join('') + '</ul>';
     }
     if (!onMap) h += itemSpots(n);
     return h;
@@ -2061,11 +2145,14 @@ window.RPAPP = function (BOOT) {
   const natLabel = n => { const x = CALC.NATURE[n]; return x ? ` (+${STAT_ABBR[x[0]]} −${STAT_ABBR[x[1]]})` : ' (neutral)'; };
   // IVs that are not known (flag ivu): the average is used until the stats are typed in
   const IV_AVG = GB ? 8 : 15;
-  function newMon(id, lv) {
-    const p = mon(id), level = lv || 5;
-    return { id: id, fi: 0, nick: '', lv: level, nat: 'Hardy', ab: look(p, 0).abilities[0] || '', item: '',
-      mv: defaultMoves(p, 0, level), iv: six(IV_AVG), ivu: true, ev: six(0), st: null, uid: newUid() };
+  function newMon(id, lv, form) {
+    const p = mon(id), level = lv || 5, fi = form || 0;
+    return { id: id, fi: fi, nick: '', lv: level, nat: 'Hardy', ab: look(p, fi).abilities[0] || '', item: '',
+      mv: defaultMoves(p, fi, level), iv: six(IV_AVG), ivu: true, ev: six(0), st: null, uid: newUid() };
   }
+  // m.lk: its look, one without values of its own, like Shellos's East Sea or a female Unfezant
+  const hasLook = (id, k) => typeof k === 'string' && !!k && (COSMETIC[id] || []).indexOf(k) >= 0;
+  const monImg = m => { const p = mon(m.id); return m.fi && p.forms ? formSprite(p, p.forms[m.fi]) : spr(p.id, m.lk); };
   function cleanMon(m) {
     if (!m || typeof m !== 'object' || !(m.id >= 1 && m.id <= MON.length)) return null;
     const p = mon(m.id);
@@ -2085,6 +2172,7 @@ window.RPAPP = function (BOOT) {
     ['guess', 'natUnknown', 'abUnknown', 'ivGuess', 'ivu', 'evGuess'].forEach(k => { if (m[k]) o[k] = true; });
     // Runs: an id (links a Nuzlocke encounter to its Pokémon), where it was met, IV ranges, how it fainted
     o.uid = typeof m.uid === 'string' && m.uid ? m.uid.slice(0, 24) : newUid();
+    if (hasLook(m.id, m.lk)) o.lk = m.lk;
     if (typeof m.sv === 'string' && m.sv) o.sv = m.sv.slice(0, 20);      // read from a save file: which Pokémon there it is
     if (typeof m.met === 'string' && m.met) o.met = m.met.slice(0, 80);
     if (m.metLv) o.metLv = clampInt(m.metLv, 1, 100, 5);
@@ -2153,7 +2241,7 @@ window.RPAPP = function (BOOT) {
     const e = {};
     Object.keys(RUN.enc).forEach(k => {
       const x = RUN.enc[k];
-      if (x && x.p >= 1 && x.p <= MON.length && ENC_OUT[x.s]) e[k] = { p: x.p, s: x.s, uid: typeof x.uid === 'string' ? x.uid : '', lv: x.lv | 0 };
+      if (x && x.p >= 1 && x.p <= MON.length && ENC_OUT[x.s]) e[k] = Object.assign({ p: x.p, s: x.s, uid: typeof x.uid === 'string' ? x.uid : '', lv: x.lv | 0 }, typeof x.f === 'string' ? { f: x.f } : {});
     });
     RUN.enc = e;
     if (RUN.pend) {
@@ -2170,6 +2258,7 @@ window.RPAPP = function (BOOT) {
     const i = runs.indexOf(RUN), none = emptyRun(RUN);
     if (none && i >= 0) runs.splice(i, 1);
     if (!none && i < 0) runs.push(RUN);
+    RUN.team.forEach(m => { m.pic = monImg(m); });      // the list of runs also shows it while another game is open
     store.set('runs', runs);
     store.set('activeRun', none ? null : RUN.id);
   };
@@ -2181,9 +2270,9 @@ window.RPAPP = function (BOOT) {
     ['team', 'box', 'dead'].forEach(k => RUN[k].forEach((m, i) => { if (!f && m.uid === uid) f = { list: k, i: i, m: m }; }));
     return f;
   }
-  const formName = m => { const p = mon(m.id), lk = look(p, m.fi); return m.fi && lk.form ? lk.form.name : p.name; };
+  const formName = m => formTitle(mon(m.id), m.fi);
+  const monHref = m => { const p = mon(m.id); return dexHref(m.id, m.fi && p.forms ? p.forms[m.fi].key : ''); };
   const monName = m => m.nick || formName(m);
-  const monImg = m => { const p = mon(m.id); return m.fi && p.forms ? formSprite(p, p.forms[m.fi]) : spr(p.id); };
   const monTypes = m => look(mon(m.id), m.fi).types;
   function monStats(m) {
     if (m.st) return m.st.slice();
@@ -2238,7 +2327,7 @@ window.RPAPP = function (BOOT) {
       if (k === 'evolve') evolveSheet(list, i, runChanged);
       else if (k === 'edit') go(list === 'team' ? '#/team/' + i : `#/team/${list}/${i}`);
       else if (k === 'stats') openStats(m, () => { saveTeam(); runChanged(); });
-      else if (k === 'dex') go('#/dex/' + p.id);
+      else if (k === 'dex') go(monHref(m));
       else if (k === 'calc') useInCalc(i, list);
       else if (k === 'team') boxToTeam(i, runChanged);
       else if (k === 'dead') deadSheet(list, i, runChanged);
@@ -2316,18 +2405,19 @@ window.RPAPP = function (BOOT) {
   }
   // ---- evolving a Pokémon of the run: only what it can evolve into in this game
   function evoOptions(m) {
-    const seen = {};
-    return (EVO_FROM[m.id] || []).filter(e => (seen[e.to] ? false : (seen[e.to] = 1)));
+    const seen = {}, k = e => e.to + ':' + (e.tf || '');
+    return (HFG ? evoFrom(m.id, pageKey(mon(m.id), m.fi)) : EVO_FROM[m.id] || []).filter(e => (seen[k(e)] ? false : (seen[k(e)] = 1)));
   }
-  function evolveMon(m, to) {
+  function evolveMon(m, to, tf) {
     const op = mon(m.id), np = mon(to);
-    const oldAbs = look(op, m.fi).abilities;
-    const fi = np.forms && np.forms[m.fi] ? m.fi : 0; // Burmy's cloak carries over to Wormadam
-    const newAbs = look(np, fi).abilities;
-    const slot = oldAbs.indexOf(m.ab);
+    const old = look(op, m.fi), oldAbs = old.abilities;
+    const fi = HFG ? formIdx(np, tf) : formIdx(np, m.lk) || (np.forms && np.forms[m.fi] ? m.fi : 0); // Burmy's cloak carries over to Wormadam
+    const now = look(np, fi), newAbs = now.abilities.concat(now.ha && m.ab === old.ha ? [now.ha] : []);
+    const slot = m.ab && m.ab === old.ha && now.ha ? newAbs.length - 1 : oldAbs.indexOf(m.ab);
     const from = m.id;
     if (m.st) { const f = ivFitAuto(m, m.st, false); if (f) useFit(m, f); }
     m.id = to; m.fi = fi; m.st = null;
+    if (!hasLook(to, m.lk)) delete m.lk;
     m.ab = slot >= 0 && newAbs[slot] ? newAbs[slot] : newAbs.indexOf(m.ab) >= 0 ? m.ab : newAbs[0] || '';
     if (!m.mv.length) m.mv = defaultMoves(np, fi, m.lv);
     m.evoFrom = from;
@@ -2341,9 +2431,9 @@ window.RPAPP = function (BOOT) {
     if (!opts.length) { toast(`${mon(m.id).name} does not evolve`); return; }
     const lvNeed = e => { const x = /^Lv\. (\d+)/.exec(e.methods[0] || ''); return x ? +x[1] : 0; };
     openSheet(() => `<h3>Evolve ${esc(monName(m))}</h3><div class="evo-pick">` + opts.map(e => {
-      const p = mon(e.to), need = lvNeed(e);
-      return `<button type="button" class="evo-opt" data-evto="${e.to}"><img class="px" src="${spr(p.id)}" alt="">` +
-        `<span class="eo-mid"><span class="eo-name">${esc(p.name)}</span><span class="types">${look(p, 0).types.map(t => typePill(t, true)).join('')}</span>` +
+      const p = mon(e.to), need = lvNeed(e), i = formIdx(p, e.tf);
+      return `<button type="button" class="evo-opt" data-evto="${e.to}" data-evtf="${esc(e.tf || '')}"><img class="px" src="${spr(p.id, e.tf)}" alt="">` +
+        `<span class="eo-mid"><span class="eo-name">${esc(formTitle(p, i))}</span><span class="types">${look(p, i).types.map(t => typePill(t, true)).join('')}</span>` +
         `<span class="eo-how">${esc(e.methods.join(' or '))}${need && m.lv < need ? ` · yours is Lv. ${m.lv}` : ''}</span></span>${ICON.evolve}</button>`;
     }).join('') + '</div><div class="mini-note">' + (GB ? 'It keeps its level, moves, DVs, Stat Exp. and nickname.' : 'It keeps its level, nature, moves, IVs, EVs and nickname. The ability stays in the same slot.') + '</div>' +
       '<div class="actions"><button type="button" class="btn" data-act="no">Cancel</button></div>',
@@ -2351,10 +2441,10 @@ window.RPAPP = function (BOOT) {
       const b = e2.target.closest('[data-evto]');
       if (!b) { if (e2.target.closest('[data-act]')) closeSheet(); return; }
       const to = +b.getAttribute('data-evto');
-      const name = monName(m), op = evolveMon(m, to);
+      const name = monName(m), op = evolveMon(m, to, b.getAttribute('data-evtf'));
       closeSheet();
       saveTeam(); saveCalc();
-      toast(`${name === op.name ? op.name : name} evolved into ${mon(to).name}!`);
+      toast(`${name} evolved into ${formName(m)}!`);
       if (done) done();
     });
   }
@@ -2420,13 +2510,29 @@ window.RPAPP = function (BOOT) {
           let r;
           try { r = window.RPSAVE.read(new Uint8Array(rd.result)); } catch (e) { r = { err: 'This file could not be read.' }; }
           f.value = '';
-          if (r.err) saveError(r.err); else saveSheet(r);
+          if (r.err) saveError(r.err); else withSaveIds(r, () => saveSheet(r));
         };
         rd.onerror = () => { f.value = ''; saveError('This file could not be opened.'); };
         rd.readAsArrayBuffer(file);
       };
     }
     f.click();
+  }
+  // Heartfelt Gold's numbers stand in a file of its own, which is not loaded yet while another game is open
+  function withSaveIds(r, done) {
+    const go = () => { window.RPSAVE.finish(r); done(); };
+    if (r.game !== 'hfg' || window.SAVEIDS_HFG) { go(); return; }
+    const s = document.createElement('script');
+    s.src = GAMES.hfg.items;
+    s.onload = go;
+    s.onerror = () => saveError('The data of Heartfelt Gold could not be loaded.');
+    document.body.appendChild(s);
+  }
+  // Name and picture of a Pokémon in a save, also of a game that is not open
+  const saveName = (g, m) => ((g === 'hfg' ? window.SAVEIDS_HFG : window.SAVEIDS).sp[m.id] || '#' + m.id);
+  function saveImg(g, m) {
+    const n = pad3(m.id) + (m.fk ? '-' + m.fk : '');
+    return `${g !== 'hfg' || (window.SPR_HFG || []).indexOf(n) >= 0 ? sprDirOf(g) : 'img/pokemon4/hfg/'}${n}.png`;
   }
   function saveError(text) {
     openSheet(() => `<h3>Save file</h3><div class="sheet-info"><p>${esc(text)}</p></div><div class="actions"><button type="button" class="btn" data-savefile="1">Pick another file</button><button type="button" class="btn primary" data-act="close">Close</button></div>`,
@@ -2440,11 +2546,11 @@ window.RPAPP = function (BOOT) {
     const first = () => { const l = of(st.game); st.run = st.game === GAME && hasRun() ? RUN.id : l.length ? l[0].id : 'new'; };
     first();
     const who = r.trainer ? ` · Trainer ${r.trainer}` : '';
-    const name = m => { const n = window.SAVEIDS.sp[m.id] || '#' + m.id; return n + (m.nick && m.nick.toLowerCase() !== n.toLowerCase() ? ` “${m.nick}”` : ''); };
+    const name = m => { const n = saveName(r.game, m); return n + (m.nick && m.nick.toLowerCase() !== n.toLowerCase() ? ` “${m.nick}”` : ''); };
     const render = () => {
       const l = of(st.game).slice(0, 5);
       return `<h3>Team from your save<small>${esc((r.game === 'pt' ? 'Platinum save' : r.ver ? 'Pokémon ' + SAVE_VER[r.game][r.ver] : GAMES[r.game].name) + who)}</small></h3><div class="ns">` +
-        `<div class="sv-list">${r.mons.map(m => `<div class="sv-mon"><img class="px" src="${sprDirOf(st.game)}${pad3(m.id)}.png" alt=""><span>${esc(name(m))}</span><small>Lv. ${m.lv}</small></div>`).join('')}</div>` +
+        `<div class="sv-list">${r.mons.map(m => `<div class="sv-mon"><img class="px" src="${saveImg(st.game, m)}" alt=""><span>${esc(name(m))}</span><small>Lv. ${m.lv}</small></div>`).join('')}</div>` +
         (r.eggs || r.bad ? `<div class="mini-note">${r.eggs ? `${r.eggs === 1 ? 'An Egg was' : r.eggs + ' Eggs were'} left out. ` : ''}${r.bad ? `${r.bad} Pokémon could not be read.` : ''}</div>` : '') +
         (r.game === 'pt' ? '<div class="fld"><span class="fl">Which game is it?</span>' + seg2('game', st.game, [['rp', GAMES.rp.name], ['pt', GAMES.pt.name]]) + '<span class="fn">Both games write the same kind of file.</span></div>' : '') +
         '<div class="fld"><span class="fl">Add to</span>' + seg2('run', st.run, l.map(x => [x.id, x.name]).concat([['new', 'New run']])).replace('class="seg"', `class="seg${l.length > 1 ? ' wrap' : ''}"`) +
@@ -2477,15 +2583,18 @@ window.RPAPP = function (BOOT) {
   function monOfSave(x, ver) {
     const p = mon(x.id);
     if (!p) return null;
-    const S = window.RPSAVE, m = newMon(x.id, clampInt(x.lv, 1, 100, 5));
+    const S = window.RPSAVE, H = HFG ? window.SAVEIDS_HFG : null, m = newMon(x.id, clampInt(x.lv, 1, 100, 5));
     // Gen 3: Deoxys has the one form of its game
-    m.fi = !p.forms || GB ? 0 : GEN3 ? (ver === 'l' ? Math.min(1, p.forms.length - 1) : 0) : clampInt(x.form, 0, p.forms.length - 1, 0);
-    const abs = look(p, m.fi).abilities, ab = x.slot != null ? abs[x.slot] : x.ab != null ? S.abilityName(x.ab) : '';
+    m.fi = H ? formIdx(p, x.fk) : !p.forms || GB ? 0 : GEN3 ? (ver === 'l' ? Math.min(1, p.forms.length - 1) : 0) : clampInt(x.form, 0, p.forms.length - 1, 0);
+    const abs = look(p, m.fi).abilities, ab = x.slot != null ? abs[x.slot] : x.ab != null ? (H ? H.ab[x.ab] || '' : S.abilityName(x.ab)) : '';
+    // A look without values of its own: Gastrodon's color, or male and female where they look different
+    if (H && !m.fi) { const k = COSMETIC[x.id] || []; m.lk = x.fk || (x.id !== 201 && k.indexOf('f') >= 0 ? (x.sex === 1 ? 'f' : 'm') : ''); }
+    else if (x.form > 0 && [201, 412, 422, 423, 585, 586].indexOf(x.id) >= 0) m.lk = (COSMETIC[x.id] || [])[x.form] || '';
     m.ab = Object.keys(D.abilities).filter(a => ab && itemKey(a) === itemKey(ab))[0] || abs[0] || '';
-    const it = x.item ? S.itemName(GAME, x.item) : '', ik = itemKey(it);
+    const it = x.item ? (H ? H.it[x.item] || '' : S.itemName(GAME, x.item)) : '', ik = itemKey(it);
     m.item = !it ? '' : ITEM_BY_KEY[ik] || (!TABLES && ITEMFX[ik] ? ITEMFX[ik][0] : it);
-    const mk = x.mv.map(i => itemKey(S.moveName(GAME, i)));
-    m.mv = mk.map(k => MOVES.map(v => itemKey(v[0])).indexOf(k)).filter(i => i >= 0);
+    const mk = H ? [] : x.mv.map(i => itemKey(S.moveName(GAME, i)));
+    m.mv = (H ? x.mv.map(i => H.mv[i]) : mk.map(k => MOVES.map(v => itemKey(v[0])).indexOf(k))).filter(i => i >= 0);
     m.nat = NATURES[x.nat] || 'Hardy'; m.iv = x.iv; m.ev = x.ev; delete m.ivu;
     const plain = s => s.toUpperCase().replace(/[’'. ]/g, '');
     m.nick = x.nick && plain(x.nick) !== plain(p.name) ? x.nick : '';
@@ -2593,7 +2702,7 @@ window.RPAPP = function (BOOT) {
     return n === 1 ? 'yesterday' : n + ' days ago';
   };
   // A run of another game shows that game's pictures
-  const runMonImg = (r, m) => (r.game === GAME ? spr(m.id) : `${sprDirOf(r.game)}${pad3(m.id)}.png`);
+  const runMonImg = (r, m) => (/^img\/pokemon[\w/-]*\.png$/.test(m.pic) ? m.pic : r.game === GAME ? spr(m.id) : `${sprDirOf(r.game)}${pad3(m.id)}.png`);
   function nuzStats(r) {
     const e = Object.keys(r.enc).map(k => r.enc[k]);
     return { enc: e.length, caught: e.filter(x => x.s === 'caught').length, alive: r.team.length + r.box.length, dead: r.dead.length };
@@ -2777,6 +2886,10 @@ window.RPAPP = function (BOOT) {
   const encPlace = k => k.split('#')[0];
   const encKeys = lid => Object.keys(RUN.enc).filter(k => encPlace(k) === lid).sort((a, b) => (+a.split('#')[1] || 1) - (+b.split('#')[1] || 1));
   const encNewKey = lid => { const ks = encKeys(lid); return ks.length ? `${lid}#${(+ks[ks.length - 1].split('#')[1] || 1) + 1}` : lid; };
+  // f: the form or look that was met, missing in older logs
+  const encImg = e => spr(e.p, e.f || '');
+  const encName = e => formTitle(mon(e.p), formIdx(mon(e.p), e.f));
+  const encHas = (lid, pid, key) => encKeys(lid).some(k => RUN.enc[k].p === pid && (key === undefined || RUN.enc[k].f === undefined || RUN.enc[k].f === key));
   const encPlaces = () => LOCS.filter(l => hasWild(l) && encKeys(l.id).length).length;
   // State of an encounter: {e, m, st: 'alive' | 'dead' | 'gone' | 'ko' | 'fled'}
   function encState(key) {
@@ -2791,7 +2904,7 @@ window.RPAPP = function (BOOT) {
     const ks = encKeys(lid);
     return ks.slice(0, 2).map(k => {
       const s = encState(k), ic = s.st === 'alive' || s.st === 'gone' ? ICON.check : s.st === 'dead' ? ICON.skull : ICON.close;
-      return `<span class="encb s-${s.st}" title="${esc(EST[s.st])}"><img class="px" src="${spr(s.e.p)}" alt="">${ic}</span>`;
+      return `<span class="encb s-${s.st}" title="${esc(EST[s.st])}"><img class="px" src="${encImg(s.e)}" alt="">${ic}</span>`;
     }).join('') + (ks.length > 2 ? `<span class="encb-n">+${ks.length - 2}</span>` : '');
   }
   function nextOpenPlace() {
@@ -2813,11 +2926,11 @@ window.RPAPP = function (BOOT) {
   }
   function encOne(key, title) {
     const s = encState(key);
-    const p = mon(s.e.p), m = s.f ? s.f.m : null;
+    const m = s.f ? s.f.m : null;
     const where = s.f ? (s.f.list === 'team' ? 'In your team' : s.f.list === 'box' ? 'In your box' : 'Fainted' + (m.cause ? ': ' + m.cause : '')) : '';
     const h = s.f ? (s.f.list === 'team' ? `#/team/${s.f.i}` : `#/team/${s.f.list}/${s.f.i}`) : '';
-    return `<div class="card enc-card s-${s.st}"><img class="px" src="${m ? monImg(m) : spr(p.id)}" alt="">` +
-      `<div class="ec-mid"><div class="ec-k">${title}</div><div class="ec-name">${esc(m ? monName(m) : p.name)}${m && m.nick ? ` <small>${esc(formName(m))}</small>` : ''}</div>` +
+    return `<div class="card enc-card s-${s.st}"><img class="px" src="${m ? monImg(m) : encImg(s.e)}" alt="">` +
+      `<div class="ec-mid"><div class="ec-k">${title}</div><div class="ec-name">${esc(m ? monName(m) : encName(s.e))}${m && m.nick ? ` <small>${esc(formName(m))}</small>` : ''}</div>` +
       `<div class="ec-sub"><span class="encs s-${s.st}">${esc(EST[s.st])}</span>${(m ? m.metLv : s.e.lv) ? ` · met at Lv. ${m ? m.metLv : s.e.lv}` : ''}${where ? ' · ' + esc(where) : ''}</div></div>` +
       `<div class="ec-btns">${h ? `<a class="tbtn" href="${h}">${ICON.edit}<span>Edit</span></a>` : ''}` +
       `<button type="button" class="tbtn" data-encclear="${esc(key)}">${ICON.close}<span>Clear</span></button></div></div>`;
@@ -2934,12 +3047,12 @@ window.RPAPP = function (BOOT) {
   // and with ES.m the stats of one that is already there are typed in
   let ES = null;
   function encSheetHtml() {
-    const s = ES, p = s.p, lk = look(p, 0);
+    const s = ES, p = s.p, lk = look(p, s.fi), name = formTitle(p, s.fi);
     const lvs = lvOpts(s.lvr);
     const abil = lk.abilities;
-    let h = `<div class="es-head"><img class="px" src="${spr(p.id)}" alt=""><div class="es-mid"><div class="es-name">${esc(p.name)}</div>` +
+    let h = `<div class="es-head"><img class="px" src="${monImg({ id: p.id, fi: s.fi })}" alt=""><div class="es-mid"><div class="es-name">${esc(name)}</div>` +
       `<div class="types">${lk.types.map(t => typePill(t, true)).join('')}</div><div class="es-sub">${s.l ? esc(s.l.name) + (s.lvr ? ' · ' + lvText(s.lvr) : '') : s.m ? 'Its stats now' : 'Add a Pokémon'}</div></div>` +
-      `<a class="tbtn es-dex" href="#/dex/${p.id}" data-esdex="1">${ICON.dex}<span>Pokédex</span></a></div>`;
+      `<a class="tbtn es-dex" href="${monHref({ id: p.id, fi: s.fi })}" data-esdex="1">${ICON.dex}<span>Pokédex</span></a></div>`;
     if (s.l && encKeys(s.l.id).length) {
       h += '<div class="es-sec"><div class="es-l">This place already has an encounter</div><div class="es-chips">' +
         [['', 'Log another one']].concat(encKeys(s.l.id).map(k => {
@@ -2967,11 +3080,11 @@ window.RPAPP = function (BOOT) {
         abil.map(a => `<button type="button" class="chip${a === s.ab ? ' on' : ''}" data-esab="${esc(a)}">${esc(a)}</button>`).join('') + '</div>' +
         (s.ab && D.abilities[s.ab] ? `<div class="es-note">${esc(D.abilities[s.ab])}</div>` : '') + '</div>';
       const lv = s.lv || (s.lvr ? s.lvr[0] : 0);
-      const mv = lv ? defaultMoves(p, 0, lv) : [];
-      const same = s.lvr && s.lvr[0] !== s.lvr[1] && JSON.stringify(defaultMoves(p, 0, s.lvr[0])) === JSON.stringify(defaultMoves(p, 0, s.lvr[1]));
+      const mv = lv ? defaultMoves(p, s.fi, lv) : [];
+      const same = s.lvr && s.lvr[0] !== s.lvr[1] && JSON.stringify(defaultMoves(p, s.fi, s.lvr[0])) === JSON.stringify(defaultMoves(p, s.fi, s.lvr[1]));
       h += `<div class="es-sec"><div class="es-l">Moves <small>${!lv ? 'pick the level' : s.lv || same ? 'filled in from its level-up moves' : `at Lv. ${lv}; pick the level to be sure`}</small></div>` +
         (mv.length ? `<div class="ms-moves">${mv.map(mi => moveChip(mi, { two: true })).join('')}</div>` : '<div class="es-note">Pick its level to fill in the moves it knows.</div>') + '</div>';
-      h += `<div class="es-sec"><div class="es-l">Nickname</div><input type="text" class="es-in" id="es-nick" maxlength="12" value="${esc(s.nick)}" placeholder="${esc(p.name)}" autocomplete="off"></div>`;
+      h += `<div class="es-sec"><div class="es-l">Nickname</div><input type="text" class="es-in" id="es-nick" maxlength="12" value="${esc(s.nick)}" placeholder="${esc(name)}" autocomplete="off"></div>`;
       h += `<div class="es-sec"><div class="es-l">Put it in</div>${seg2('dest', s.dest, [['team', `Team (${team.length - (s.oldM && s.oldM.list === 'team' ? 1 : 0)}/6)`], ['box', 'Box']])}</div>`;
       }
     }
@@ -2981,7 +3094,7 @@ window.RPAPP = function (BOOT) {
   }
   // What the typed stats say about the IVs, or null
   function esFit(s) {
-    const m = { id: s.p.id, fi: s.m ? s.m.fi : 0, lv: s.lv || (s.lvr ? s.lvr[0] : 5), nat: s.nat || 'Hardy', ev: s.m ? s.m.ev : six(0), evGuess: s.m && s.m.evGuess };
+    const m = { id: s.p.id, fi: s.fi, lv: s.lv || (s.lvr ? s.lvr[0] : 5), nat: s.nat || 'Hardy', ev: s.m ? s.m.ev : six(0), evGuess: s.m && s.m.evGuess };
     return s.l ? ivFit(m, s.st, six(0)) : ivFitAuto(m, s.st, s.tr === '1', s.m && s.m.ivr);
   }
   // Live IV ranges in the encounter sheet
@@ -3006,29 +3119,30 @@ window.RPAPP = function (BOOT) {
       (f.open ? (s.tr === '1' ? '' : 'These stats only fit with EVs. ') + 'Its EVs are not known, so each IV is a range. ' : '') +
       (wide && s.nat ? 'Type its stats in again at a higher level to narrow the ranges down.' : '');
   }
-  const freshES = (p, o) => Object.assign({ l: null, m: null, p: p, lvr: null, out: 'caught', old: null, oldM: null, same: null, dupe: false, lv: 0,
-    ab: look(p, 0).abilities[0] || '', nat: '', nick: '', st: ['', '', '', '', '', ''], tr: '0', dest: team.length < 6 ? 'team' : 'box' }, o);
+  const freshES = (p, o) => Object.assign({ l: null, m: null, p: p, fi: 0, lvr: null, out: 'caught', old: null, oldM: null, same: null, dupe: false, lv: 0,
+    ab: look(p, o.fi).abilities[0] || '', nat: '', nick: '', st: ['', '', '', '', '', ''], tr: '0', dest: team.length < 6 ? 'team' : 'box' }, o);
   function openES() {
     openSheet(encSheetHtml, onEncClick);
     sheet.oninput = onEncInput;
     encIvRefresh();
   }
   // Add a Pokémon by hand: its level, nature and stats
-  function openAdd(id) { ES = freshES(mon(id), { lv: defaultLv() }); openES(); }
+  function openAdd(id, fi) { ES = freshES(mon(id), { fi: fi || 0, lv: defaultLv() }); openES(); }
   // The stats of a Pokémon you have, for its IVs. done() after a change
   function openStats(m, done) {
-    ES = freshES(mon(m.id), { m: m, done: done, lv: m.lv, nat: m.ivu && m.nat === 'Hardy' ? '' : m.nat, st: m.st ? m.st.slice() : ['', '', '', '', '', ''], tr: m.evGuess ? '1' : '0' });
+    ES = freshES(mon(m.id), { m: m, fi: m.fi, done: done, lv: m.lv, nat: m.ivu && m.nat === 'Hardy' ? '' : m.nat, st: m.st ? m.st.slice() : ['', '', '', '', '', ''], tr: m.evGuess ? '1' : '0' });
     openES();
   }
-  function openEncounter(l, pid, lvr) {
-    ES = freshES(mon(pid), { l: l, lvr: lvr, lv: lvr && lvr[0] === lvr[1] ? lvr[0] : 0, ab: look(mon(pid), 0).abilities.length === 1 ? look(mon(pid), 0).abilities[0] : '' });
+  function openEncounter(l, pid, lvr, fi, key) {
+    const abs = look(mon(pid), fi).abilities;
+    ES = freshES(mon(pid), { l: l, fi: fi || 0, fk: key, lvr: lvr, lv: lvr && lvr[0] === lvr[1] ? lvr[0] : 0, ab: abs.length === 1 ? abs[0] : '' });
     encTarget('');
     openES();
   }
   // What the sheet saves to: a new encounter of the place ('') or one that is logged there
   function encTarget(key) {
     const s = ES, pid = s.p.id, was = s.same, old = key ? RUN.enc[key] : null, oldM = old && old.uid ? findMon(old.uid) : null;
-    const same = oldM && oldM.m.id === pid && old.s === 'caught' ? oldM.m : null;
+    const same = oldM && oldM.m.id === pid && old.s === 'caught' && (s.fk === undefined || (oldM.m.fi || 0) === s.fi) ? oldM.m : null;
     const fams = ownedFams();
     if (same || (old && famRoot(old.p) === famRoot(pid))) delete fams[famRoot(pid)];
     s.key = key; s.old = old; s.oldM = oldM; s.same = same;
@@ -3097,7 +3211,7 @@ window.RPAPP = function (BOOT) {
       s.done();
       return;
     }
-    const m = newMon(p.id, s.lv);
+    const m = newMon(p.id, s.lv, s.fi);
     m.nat = s.nat || 'Hardy'; m.ab = s.ab || m.ab; m.nick = s.nick;
     if (f) useFit(m, f);
     const list = putInRun(m, s.dest);
@@ -3115,19 +3229,20 @@ window.RPAPP = function (BOOT) {
       if (f) { RUN[f.list].splice(f.i, 1); if (f.list === 'team') fixCalcAfterRemove(f.i); }
     }
     if (s.out !== 'caught') {
-      RUN.enc[key] = { p: p.id, s: s.out, uid: '', lv: s.lv || 0 };
+      RUN.enc[key] = { p: p.id, s: s.out, uid: '', lv: s.lv || 0, f: s.fk || '' };
       saveTeam(); saveCalc();
-      toast(`${p.name}: ${ENC_OUT[s.out].toLowerCase()} on ${l.name}`);
+      toast(`${encName(RUN.enc[key])}: ${ENC_OUT[s.out].toLowerCase()} on ${l.name}`);
       rerenderDetail();
       return;
     }
     const lv = s.lv || (s.lvr ? s.lvr[0] : 5);
     let m = s.same;
     const fresh = !m;
-    if (fresh) m = newMon(p.id, lv);
-    else if (m.lv === (m.metLv || m.lv)) { m.lv = lv; m.mv = defaultMoves(p, 0, lv); }
+    if (fresh) m = newMon(p.id, lv, s.fi);
+    else if (m.lv === (m.metLv || m.lv)) { m.lv = lv; m.mv = defaultMoves(p, m.fi, lv); }
     m.metLv = lv; m.met = l.id;
-    m.ab = s.ab || look(p, 0).abilities[0] || '';
+    if (!m.fi && hasLook(p.id, s.fk)) m.lk = s.fk;
+    m.ab = s.ab || look(p, m.fi).abilities[0] || '';
     m.nat = s.nat || 'Hardy';
     m.nick = s.nick;
     const fit = s.st.some(x => x > 0) ? ivFit({ id: p.id, fi: m.fi, lv: lv, nat: m.nat }, s.st, six(0)) : null;
@@ -3146,21 +3261,22 @@ window.RPAPP = function (BOOT) {
         RUN[dest].push(m);
       }
     }
-    RUN.enc[key] = { p: p.id, s: 'caught', uid: m.uid, lv: lv };
+    RUN.enc[key] = { p: p.id, s: 'caught', uid: m.uid, lv: lv, f: s.fk || '' };
     saveTeam(); saveCalc();
     toast(`${monName(m)} ${fresh ? 'caught' : 'updated'} · ${dest === 'team' ? 'in your team' : 'in your box'}`);
     rerenderDetail();
   }
   // One tap, no dialog: caught, at the lowest level, first ability
-  function quickEncounter(l, pid, lvr) {
-    const p = mon(pid), lv = lvr ? lvr[0] : 5, m = newMon(pid, lv);
+  function quickEncounter(l, pid, lvr, fi, key) {
+    const p = mon(pid), lv = lvr ? lvr[0] : 5, m = newMon(pid, lv, fi);
     m.met = l.id; m.metLv = lv;
+    if (!m.fi && hasLook(pid, key)) m.lk = key;
     const dest = team.length < 6 ? 'team' : 'box';
     RUN[dest].push(m);
     if (dest === 'team' && calc.me < 0 && !calc.meMon) calc.me = team.length - 1;
-    RUN.enc[l.id] = { p: pid, s: 'caught', uid: m.uid, lv: lv };
+    RUN.enc[l.id] = { p: pid, s: 'caught', uid: m.uid, lv: lv, f: key || '' };
     saveTeam(); saveCalc();
-    toast(`${p.name} caught · ${dest === 'team' ? 'in your team' : 'in your box'}. Tap Edit to add details.`);
+    toast(`${monName(m)} caught · ${dest === 'team' ? 'in your team' : 'in your box'}. Tap Edit to add details.`);
     rerenderDetail();
   }
   function onEncTap(el) {
@@ -3168,15 +3284,15 @@ window.RPAPP = function (BOOT) {
     if (!l) return;
     const pid = +el.getAttribute('data-enc');
     const m = /^(\d+)-(\d+)$/.exec(el.getAttribute('data-lv') || '');
-    const lvr = m ? [+m[1], +m[2]] : null;
-    if (RUN.opts.ask === false && !encKeys(l.id).length && !el.classList.contains('dupe')) quickEncounter(l, pid, lvr);
-    else openEncounter(l, pid, lvr);
+    const lvr = m ? [+m[1], +m[2]] : null, key = el.getAttribute('data-fk') || '', fi = formIdx(mon(pid), key);
+    if (RUN.opts.ask === false && !encKeys(l.id).length && !el.classList.contains('dupe')) quickEncounter(l, pid, lvr, fi, key);
+    else openEncounter(l, pid, lvr, fi, key);
   }
   function clearEncounter(key) {
     const s = encState(key), lid = encPlace(key), left = encKeys(lid).length - 1;
     if (!s) return;
     const m = s.f ? s.f.m : null;
-    openSheet(() => `<h3>Clear this encounter?</h3><div class="prose"><p>${esc(mon(s.e.p).name)} no longer counts as an encounter of ${esc(LOC[lid] ? LOC[lid].name : '')}${left ? '' : ', which is open again'}.` +
+    openSheet(() => `<h3>Clear this encounter?</h3><div class="prose"><p>${esc(encName(s.e))} no longer counts as an encounter of ${esc(LOC[lid] ? LOC[lid].name : '')}${left ? '' : ', which is open again'}.` +
       (m && s.f.list !== 'dead' ? ` What about ${esc(monName(m))}?` : '') + '</p></div>' +
       (m && s.f.list !== 'dead' ? '<div class="sheet-btns"><button type="button" class="btn block" data-act="keep">Keep the Pokémon, clear the encounter</button>' +
         `<button type="button" class="btn primary block" data-act="all">Remove it from your ${s.f.list} too</button><button type="button" class="btn block" data-act="no">Cancel</button></div>`
@@ -3251,7 +3367,7 @@ window.RPAPP = function (BOOT) {
   };
   function movePicker(m, done) {
     const p = mon(m.id), lk = look(p, m.fi);
-    const learn = uniq(lk.levelup.map(x => x[1]).concat(p.tm.map(x => x[1]), p.tutor)).filter(i => MOVES[i]);
+    const learn = uniq(lk.levelup.map(x => x[1]).concat(lk.tm.map(x => x[1]), lk.tutor)).filter(i => MOVES[i]);
     const byName = (a, b) => MOVES[a][0].localeCompare(MOVES[b][0]);
     pickerSheet({
       title: 'Pick a move', placeholder: 'Search a move or a type',
@@ -3281,11 +3397,15 @@ window.RPAPP = function (BOOT) {
     if (r.target === 'opp') return calc.opp ? { mon: calc.opp.mon, save: saveCalc, title: monName(calc.opp.mon), sub: 'Opponent (calculator)', kind: 'opp' } : null;
     return null;
   }
-  function itemSelect(cur) {
-    const known = [];
+  // Heartfelt Gold: the items that give this Pokémon another form in battle, [item, number of the form]
+  const formItems = m => (MODERN ? (mon(m.id).forms || []).map((f, i) => [f.item, i]).filter(x => x[0] && BY_ITEM.test(mon(m.id).forms[x[1]].key) &&
+    battleForms(Object.assign({}, m, { item: x[0] })).indexOf(x[1]) >= 0) : []);
+  function itemSelect(m) {
+    const known = [], cur = m.item, own = formItems(m);
     let h = `<select data-f="item"><option value=""${cur ? '' : ' selected'}>None</option>`;
-    (GEN2 ? CALC.BATTLE_ITEMS2 : GEN5 ? CALC.BATTLE_ITEMS5 : GEN3 ? CALC.BATTLE_ITEMS3 : CALC.BATTLE_ITEMS).forEach(g => {
-      h += `<optgroup label="${esc(g[0])}">` + g[1].map(n => { known.push(n); return `<option${n === cur ? ' selected' : ''}>${esc(n)}</option>`; }).join('') + '</optgroup>';
+    if (own.length) h += `<optgroup label="${esc(monName(m))}">` + own.map(x => { known.push(x[0]); return `<option value="${esc(x[0])}"${x[0] === cur ? ' selected' : ''}>${esc(x[0] + ' → ' + mon(m.id).forms[x[1]].name)}</option>`; }).join('') + '</optgroup>';
+    (MODERN ? CALC.BATTLE_ITEMS9 : GEN2 ? CALC.BATTLE_ITEMS2 : GEN5 ? CALC.BATTLE_ITEMS5 : GEN3 ? CALC.BATTLE_ITEMS3 : CALC.BATTLE_ITEMS).forEach(g => {
+      h += `<optgroup label="${esc(g[0])}">` + g[1].filter(n => !own.length || known.indexOf(n) < 0).map(n => { known.push(n); return `<option${n === cur ? ' selected' : ''}>${esc(n)}</option>`; }).join('') + '</optgroup>';
     });
     if (cur && known.indexOf(cur) < 0) h += `<option selected>${esc(cur)}</option>`;
     return h + '</select>';
@@ -3311,18 +3431,22 @@ window.RPAPP = function (BOOT) {
       (m.ivr ? `<div class="mini-note ivr-note">${IVN}s worked out from its stats: ${STAT_IDX.map(k => { const x = m.ivr[k]; return `${STAT_ABBR[k]} <b>${x[0] === x[1] ? x[0] : x[0] + '–' + x[1]}</b>`; }).join(' · ')}. The middle of each range is used${m.evGuess ? `, with ${GB ? 'Stat Exp. that gives' : 'EVs that give'} the stats you typed in` : ''}.</div>`
         : m.ivu ? `<div class="mini-note ivr-note">Its ${IVN}s are not known, ${IV_AVG} is used for each. Its level${GB ? '' : ', nature'} and stats are enough to work them out.</div>` : '');
   }
+  // What the held item or a move does to the form in battle
+  const formNote = m => battleForms(m).filter(i => BY_ITEM.test(mon(m.id).forms[i].key)).map(i => esc((/^mega/.test(mon(m.id).forms[i].key) ? 'Mega Evolves in battle into ' : 'In battle: ') + formTitle(mon(m.id), i) + '.'))[0] || '';
   function renderEdit(r) {
     const g = editTarget(r);
     if (!g) return '<div class="empty">This Pokémon is no longer there.</div>';
     const m = g.mon, p = mon(m.id), lk = look(p, m.fi);
-    const abil = uniq(lk.abilities.concat(GEN5 && lk.ha ? [lk.ha] : [], m.ab ? [m.ab] : []));
-    let h = `<div class="card ed-head"><a href="#/dex/${p.id}"><img class="px" src="${monImg(m)}" alt=""></a><div class="ed-mid">` +
+    const abil = uniq(lk.abilities.concat((GEN5 || MODERN) && lk.ha ? [lk.ha] : [], m.ab ? [m.ab] : []));
+    let h = `<div class="card ed-head"><a href="${monHref(m)}"><img class="px" src="${monImg(m)}" alt=""></a><div class="ed-mid">` +
       `<div class="ed-name">${esc(formName(m))}</div><div class="types">${lk.types.map(t => typePill(t, true)).join('')}</div>` +
-      `<div class="ed-links"><a href="#/dex/${p.id}">${ICON.dex}<span>Pokédex</span></a>` +
+      `<div class="ed-links"><a href="${monHref(m)}">${ICON.dex}<span>Pokédex</span></a>` +
       (g.kind === 'team' && g.list !== 'dead' && evoOptions(m).length ? `<button type="button" class="ed-evo" data-edevolve="1">${ICON.evolve}<span>Evolve</span></button>` : '') +
       `<button type="button" data-species="1">${ICON.swap}<span>Change Pokémon</span></button></div>` +
       (g.kind === 'team' && metText(m) ? `<div class="ed-met">${m.met && LOC[m.met] ? `<a href="#/loc/${m.met}">${esc(metText(m))}</a>` : esc(metText(m))}</div>` : '') + '</div></div>';
-    if (p.forms) h += `<div class="chips">${p.forms.map((f, i) => `<button type="button" class="chip${i === m.fi ? ' on' : ''}" data-efi="${i}">${esc(f.name)}</button>`).join('')}</div>`;
+    // Mega Evolutions and other forms it only has in battle come from its item or from the calculator
+    const fs = (p.forms || []).map((f, i) => i).filter(i => i === m.fi || !MODERN || !BATTLE_FORM.test(p.forms[i].key));
+    if (fs.length > (MODERN ? 1 : 0)) h += `<div class="chips">${fs.map(i => `<button type="button" class="chip${i === m.fi ? ' on' : ''}" data-efi="${i}">${esc(p.forms[i].name)}</button>`).join('')}</div>`;
     const flags = [];
     if (g.kind === 'opp') {
       if (m.guess) flags.push('Moves are a guess (its last four level-up moves).');
@@ -3338,7 +3462,7 @@ window.RPAPP = function (BOOT) {
       (GB ? '' : fld('Nature', `<select data-f="nat">${NATURES.map(n => `<option value="${n}"${n === m.nat ? ' selected' : ''}>${n}${natLabel(n)}</option>`).join('')}</select>`) +
       fld('Ability', `<select data-f="ab">${abil.map(a => `<option${a === m.ab ? ' selected' : ''}>${esc(a)}</option>`).join('')}</select>`,
         m.ab && D.abilities[m.ab] ? esc(D.abilities[m.ab]) : '')) +
-      (GEN1 ? '' : fld('Held item', itemSelect(m.item))) + '</div>';
+      (GEN1 ? '' : fld('Held item', itemSelect(m), formNote(m))) + '</div>';
     const hl = h; h = '';
     h += '<div class="card"><h2>Moves</h2><div class="ed-moves">' + [0, 1, 2, 3].map(k => {
       const mi = m.mv[k], mv = mi != null ? MOVES[mi] : null;
@@ -3423,7 +3547,7 @@ window.RPAPP = function (BOOT) {
     else if (el.hasAttribute('data-st')) { if (el.value === '') return; const k = +el.getAttribute('data-st'); m.st[k] = clampInt(el.value, 1, 999, 1); if (GEN1 && k === 3) m.st[4] = m.st[3]; }
     else return;
     refreshEditStats(g);
-    if (!live) editChanged(g, f === 'nat' || f === 'ab');
+    if (!live) editChanged(g, f === 'nat' || f === 'ab' || (MODERN && f === 'item'));
   }
   function onEditClick(ev, r) {
     const g = editTarget(r);
@@ -3436,7 +3560,7 @@ window.RPAPP = function (BOOT) {
     if (t.closest('[data-species]')) {
       speciesPicker('Change Pokémon', id => {
         const p = mon(id), old = m.id;
-        m.id = id; m.fi = 0; m.st = null; delete m.ivr;
+        m.id = id; m.fi = 0; m.st = null; delete m.ivr; delete m.lk;
         if (look(p, 0).abilities.indexOf(m.ab) < 0) m.ab = look(p, 0).abilities[0] || '';
         if (!m.mv.length || g.kind !== 'team') m.mv = defaultMoves(p, 0, m.lv);
         delete m.guess; delete m.abUnknown; delete m.natUnknown;
@@ -3447,7 +3571,7 @@ window.RPAPP = function (BOOT) {
       return true;
     }
     const fb = t.closest('[data-efi]');
-    if (fb) { m.fi = +fb.getAttribute('data-efi'); m.st = null; const lk = look(mon(m.id), m.fi); if (lk.abilities.indexOf(m.ab) < 0) m.ab = lk.abilities[0] || ''; editChanged(g, true); return true; }
+    if (fb) { m.fi = +fb.getAttribute('data-efi'); m.st = null; const lk = look(mon(m.id), m.fi); if (lk.abilities.indexOf(m.ab) < 0 && m.ab !== lk.ha) m.ab = lk.abilities[0] || ''; editChanged(g, true); return true; }
     const ms = t.closest('[data-mslot]');
     if (ms) {
       const k = +ms.getAttribute('data-mslot');
@@ -3534,20 +3658,23 @@ window.RPAPP = function (BOOT) {
   // ---------------------------------------------------------------- battle calculator
   const STATUSES = [['', 'None'], ['brn', 'Burn'], ['par', 'Paralysis'], ['psn', 'Poison'], ['tox', 'Bad poison'], ['slp', 'Sleep'], ['frz', 'Freeze']];
   const BOOSTS = ['Atk', 'Def', GEN1 ? 'Special' : 'SpA', 'SpD', 'Spe', 'Accuracy', 'Evasion'];
-  const WEATHERS = GEN1 ? [] : [['', 'None'], ['sun', 'Sun'], ['rain', 'Rain'], ['sand', 'Sand']].concat(GEN2 ? [] : [['hail', 'Hail']]);
+  const WEATHERS = GEN1 ? [] : [['', 'None'], ['sun', 'Sun'], ['rain', 'Rain'], ['sand', 'Sand']].concat(GEN2 ? [] : MODERN ? [['snow', 'Snow']] : [], GEN2 ? [] : [['hail', 'Hail']],
+    MODERN ? [['harshsun', 'Extreme sun'], ['heavyrain', 'Heavy rain'], ['winds', 'Strong winds']] : []);
+  const TERRAINS = [['', 'None'], ['electric', 'Electric'], ['grassy', 'Grassy'], ['misty', 'Misty'], ['psychic', 'Psychic']];
   // Gen 3: the Badges that raise the stats of your Pokémon (each step holds until the next one)
   const BADGE_STEPS = GEN2 ? [[0, 'None'], [1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5'], [6, '6'], [7, '7'], [8, '8'], [16, 'All 16']] : [[0, 'None'], [1, '1 or 2'], [3, '3 or 4'], [5, '5 or 6'], [7, '7 or 8']];
   const BADGE_TEXT = GEN1 ? 'Badges raise the stats of your own Pokémon by an eighth: Attack with the Boulder Badge, Defense with the Thunder Badge, Speed with the Soul Badge, Special with the Volcano Badge.'
     : GEN2 ? 'Johto Badges raise the stats of your own Pokémon by an eighth: Attack with the 1st, Speed with the 3rd, Defense with the 6th, Sp. Atk and sometimes Sp. Def with the 7th. Each Badge also makes moves of its Gym’s type an eighth stronger.'
       : 'Badges raise the stats of your own Pokémon by 10%: Attack with the 1st Badge, Speed with the 3rd, Defense with the 5th, Sp. Atk and Sp. Def with the 7th.' + (FR ? ' They do not count in the Trainer Tower.' : ' They do not count in the Battle ' + (EM ? 'Frontier.' : 'Tower.'));
-  const freshSt = () => ({ hp: 100, status: '', boosts: [0, 0, 0, 0, 0, 0, 0] });
-  const freshField = () => ({ weather: '', double: false, refl: [false, false], ls: [false, false], trickRoom: false, gravity: false, badges: 0 });
+  const freshSt = () => ({ hp: 100, status: '', boosts: [0, 0, 0, 0, 0, 0, 0], form: '' });
+  const freshField = () => ({ weather: '', terrain: '', double: false, refl: [false, false], ls: [false, false], av: [false, false], trickRoom: false, gravity: false, badges: 0 });
   function cleanSt(st) {
     const o = freshSt();
     if (!st || typeof st !== 'object') return o;
     o.hp = clampInt(st.hp, 1, 100, 100);
     o.status = STATUSES.some(x => x[0] === st.status) ? st.status : '';
     if (Array.isArray(st.boosts)) o.boosts = o.boosts.map((x, i) => clampInt(st.boosts[i], -6, 6, 0));
+    if (MODERN && typeof st.form === 'string') o.form = st.form.slice(0, 20);
     return o;
   }
   function loadCalc() {
@@ -3557,6 +3684,7 @@ window.RPAPP = function (BOOT) {
     const f = Object.assign(freshField(), c.field || {});
     if (!Array.isArray(f.refl) || f.refl.length !== 2) f.refl = [false, false];
     if (!Array.isArray(f.ls) || f.ls.length !== 2) f.ls = [false, false];
+    if (!Array.isArray(f.av) || f.av.length !== 2) f.av = [false, false];
     f.badges = clampInt(f.badges, 0, GEN2 ? 16 : 8, 0);
     // calc.me is a slot of the team of a run: start from the first slot when another run is active
     const o = { nSets: BSETS.length, run: RUN.id, me: typeof c.me === 'number' && (c.run === RUN.id || c.run == null) ? c.me : 0, meMon: cleanMon(c.meMon), opp: null,
@@ -3580,18 +3708,64 @@ window.RPAPP = function (BOOT) {
   function setToMon(s) {
     const p = mon(s.p), lk = look(p, s.fi);
     const m = cleanMon({ id: s.p, fi: s.fi, lv: s.lv, nat: s.nat, ab: s.ab || lk.abilities[0] || '', item: s.item,
-      mv: s.mv.filter(x => typeof x === 'number'), iv: s.ivs || six(s.iv == null ? 31 : s.iv), ev: six(0) });
+      mv: s.mv.filter(x => typeof x === 'number'), iv: s.ivs || six(s.iv == null ? 31 : s.iv), ev: s.evs || six(0), lk: s.form && !s.fi ? s.form : '' });
     if (!s.nat && !GB) m.natUnknown = true;
     if (!s.ab && !GB) m.abUnknown = true;
     if (s.guess) m.guess = true;
     if (s.ivGuess) m.ivGuess = true;
     return m;
   }
+  // ---- Heartfelt Gold: the forms a Pokémon takes in battle
+  // Mega Evolution and the like take the right item (item) and start from one form (of), Rayquaza takes Dragon Ascent.
+  // The others hang on its HP, on a move or on what happened before.
+  const BY_ITEM = /^(mega|primal|crowned)/, BATTLE_FORM = /^(mega|primal|crowned|zen|galar-zen|blade|school|noice|hero|pirouette|ash)/;
+  function battleForms(m) {
+    const p = mon(m.id);
+    if (!MODERN || !p.forms) return [];
+    const fi = m.fi || 0, now = p.forms[fi].key, looks = COSMETIC[m.id] || [];
+    return p.forms.map((f, i) => i).filter(i => {
+      const f = p.forms[i];
+      if (i === fi || !BATTLE_FORM.test(f.key) || /cannot get this form/.test(f.how || '')) return false;
+      if (!BY_ITEM.test(f.key)) return f.key === 'galar-zen' ? now === 'galar' : f.key === 'ash' ? now === 'bond' : !fi;
+      const from = !f.of ? !fi : f.of.indexOf(now) >= 0 || (!fi && f.of.some(k => looks.indexOf(k) >= 0) && (!m.lk || f.of.indexOf(m.lk) >= 0));
+      return from && (f.item ? f.item === m.item : m.mv.some(x => MOVES[x] && MOVES[x][0] === 'Dragon Ascent'));
+    });
+  }
+  // The form it has now: the one picked by hand (st.form, '-' for its usual one) or the one the game gives it.
+  // att: while it attacks, when Aegislash draws its blade
+  function formNow(m, st, att) {
+    const list = battleForms(m);
+    if (!list.length) return m.fi;
+    const p = mon(m.id), by = re => list.filter(i => re.test(p.forms[i].key))[0];
+    let i = list.filter(x => p.forms[x].key === st.form)[0];
+    if (i == null && st.form !== '-') {
+      i = by(BY_ITEM);
+      if (i == null && m.ab === 'Zen Mode' && st.hp <= 50) i = by(/zen$/);
+      if (i == null && st.hp > 25) i = by(/^school$/);
+    }
+    if (i == null && att && m.ab === 'Stance Change') i = by(/^blade$/);
+    return i == null ? m.fi : i;
+  }
+  // The Pokémon in that form, with its ability. Stats that were typed in become IVs and EVs, for the stats of the other form
+  function inBattle(m, st, att) {
+    const fi = formNow(m, st, att);
+    if (fi === m.fi) return m;
+    const c = Object.assign({}, m), abs = look(mon(m.id), fi).abilities;
+    if (c.st) { const f = ivFitAuto(c, c.st, false); if (f) useFit(c, f); c.st = null; }
+    c.fi = fi;
+    if (abs.indexOf(c.ab) < 0) c.ab = abs[0] || c.ab;
+    return c;
+  }
   // Weather from Drizzle, Drought, Sand Stream or Snow Warning. A new battle starts without weather.
+  // With modern rules also the terrain, and the weather of a Primal Reversion or of Mega Rayquaza beats the others
   function autoWeather(newBattle) {
     const me = myMon(), opp = calc.opp && calc.opp.mon;
-    const w = (opp && CALC.WEATHER_ABILITY[opp.ab]) || (me && CALC.WEATHER_ABILITY[me.ab]) || '';
-    if (w) calc.field.weather = w; else if (newBattle) calc.field.weather = '';
+    const ab = [opp && inBattle(opp, calc.oppSt).ab, me && inBattle(me, calc.meSt).ab];
+    const from = T => ab.map(a => a && T[a]).filter(Boolean), ws = from(MODERN ? CALC.WEATHER_ABILITY9 : CALC.WEATHER_ABILITY);
+    const w = ws.filter(x => /^(harshsun|heavyrain|winds)$/.test(x))[0] || ws[0] || '';
+    if (w) calc.field.weather = w; else if (newBattle || /^(harshsun|heavyrain|winds)$/.test(calc.field.weather)) calc.field.weather = '';
+    const t = MODERN ? from(CALC.TERRAIN_ABILITY9)[0] || '' : '';
+    if (t) calc.field.terrain = t; else if (newBattle) calc.field.terrain = '';
   }
   function loadOpp(ctx, k) {
     const same = !!calc.opp && calc.opp.link === ctx.link && calc.opp.label === ctx.label;
@@ -3600,9 +3774,15 @@ window.RPAPP = function (BOOT) {
     autoWeather(!same);
     saveCalc();
   }
-  function battler(m, st) {
-    const p = mon(m.id), lk = look(p, m.fi), form = (p.forms || [])[m.fi || 0];
+  function battler(own, st, att) {
+    const m = inBattle(own, st, att), p = mon(m.id), lk = look(p, m.fi), form = (p.forms || [])[m.fi || 0];
     const stats = monStats(m);
+    if (MODERN) {
+      const sex = m.lk === 'm' || m.lk === 'f' ? m.lk : lk.gender === 0 ? 'm' : lk.gender === 8 ? 'f' : '';
+      return { id: m.id, name: monName(m), types: lk.types, lv: m.lv, stats: stats, hp: Math.max(1, Math.round(stats[0] * st.hp / 100)),
+        ability: m.ab, item: m.item, status: st.status, boosts: st.boosts, kg: lk.kg || 0, iv: m.iv, base: lk.stats, gen: RULES, gender: sex,
+        form: form ? form.key : '', nfe: evoFrom(m.id, pageKey(p, m.fi)).length > 0, ownStone: (p.forms || []).some(f => /^mega/.test(f.key) && f.item && f.item === m.item) };
+    }
     return { id: m.id, name: monName(m), types: lk.types, lv: m.lv, stats: stats, hp: Math.max(1, Math.round(stats[0] * st.hp / 100)),
       ability: m.ab, item: m.item, status: st.status, boosts: st.boosts, kg: (form && CALC.FORM_KG[p.id + '-' + form.key]) || p.kg || 0, iv: m.iv,
       base: lk.stats, nfe: !!(EVO_FROM[m.id] && EVO_FROM[m.id].length), gen: D.gen || 4 };
@@ -3635,15 +3815,16 @@ window.RPAPP = function (BOOT) {
     const m = MOVES[mi];
     const type = r.type || m[1];
     const head = `<span class="cr-name">${esc(m[0])}</span>${typePill(type, true)}`;
-    const prio = m[7] ? `<span class="tag tag-prio">${m[7] > 0 ? '+' : ''}${m[7]} priority</span>` : '';
+    const pr = r.prio != null ? r.prio : m[7];
+    const prio = pr ? `<span class="tag tag-prio">${pr > 0 ? '+' : ''}${pr} priority</span>` : '';
     if (r.status) {
-      return `<div class="cr st"><div class="cr-top">${head}<span class="cr-pct muted">Status</span></div><div class="cr-sub muted">${esc(accText(r))}${prio ? ' · ' : ''}${prio}</div></div>`;
+      return `<div class="cr st"><div class="cr-top">${head}<span class="cr-pct muted">Status</span></div><div class="cr-sub muted">${esc([accText(r)].concat(MODERN ? r.notes : []).join(' · '))}${prio ? ' · ' : ''}${prio}</div></div>`;
     }
     if (r.unknown) return `<div class="cr"><div class="cr-top">${head}<span class="cr-pct muted">?</span></div><div class="cr-sub muted">${esc(r.notes.join(' ') || 'Damage not calculated.')}</div></div>`;
     if (r.immune) return `<div class="cr"><div class="cr-top">${head}<span class="cr-pct muted">0%</span></div><div class="cr-sub muted">${esc(r.immune)}</div></div>`;
     const pMin = r.min / r.maxHP * 100, pMax = r.max / r.maxHP * 100;
     const range = (a, b, unit) => (fmt1(a) === fmt1(b) ? fmt1(a) : fmt1(a) + '–' + fmt1(b)) + unit;
-    const eff = r.eff > 1 ? `<span class="eff se">×${r.eff}</span>` : r.eff < 1 ? `<span class="eff nve">×${r.eff === 0.25 ? '¼' : '½'}</span>` : '';
+    const eff = r.eff > 1 ? `<span class="eff se">×${r.eff}</span>` : r.eff < 1 ? `<span class="eff nve">×${r.eff === 0.25 ? '¼' : r.eff === 0.125 ? '⅛' : '½'}</span>` : '';
     let koAcc = '';
     if (r.ko && !r.ko.far && r.acc && !r.acc.sure && r.acc.pct < 100) koAcc = ` <span class="muted">(${fmtChance(r.ko.p * Math.pow(r.acc.pct / 100, r.ko.n))} counting misses)</span>`;
     let critKo = '';
@@ -3663,28 +3844,32 @@ window.RPAPP = function (BOOT) {
       (r.notes.length ? `<div>${r.notes.map(esc).join('<br>')}</div>` : '') +
       '</div></details>';
   }
-  function sideHtml(side, m, st) {
-    const p = mon(m.id), lk = look(p, m.fi);
+  function sideHtml(side, own, st) {
+    const m = inBattle(own, st), p = mon(m.id), lk = look(p, m.fi);
     const stats = monStats(m);
-    const bi = boxIdx();
-    const editHref = side === 'me' ? (bi >= 0 && RUN.box[bi] === m ? '#/team/box/' + bi : calc.me >= 0 && team[calc.me] === m ? '#/team/' + calc.me : '#/calc/me') : '#/calc/opp';
+    const bi = boxIdx(), forms = battleForms(own);
+    const editHref = side === 'me' ? (bi >= 0 && RUN.box[bi] === own ? '#/team/box/' + bi : calc.me >= 0 && team[calc.me] === own ? '#/team/' + calc.me : '#/calc/me') : '#/calc/opp';
     const curHp = Math.max(1, Math.round(stats[0] * st.hp / 100));
     const flags = [];
     if (m.guess) flags.push('moves guessed');
     if (m.abUnknown) flags.push('ability assumed');
     if (m.natUnknown) flags.push('nature not set');
+    const af = forms.length ? formNow(own, st, true) : m.fi;
+    if (af !== m.fi) flags.push('attacks in ' + p.forms[af].name);
     const changed = st.hp !== 100 || st.status || st.boosts.some(x => x);
     const open = calc.ui[side] ? ' open' : '';
     const ivAll = m.iv.every(x => x === m.iv[0]) ? m.iv[0] : null;
-    return `<div class="cs-top"><a href="#/dex/${p.id}"><img class="px" src="${monImg(m)}" alt=""></a><div class="cs-mid">` +
+    return `<div class="cs-top"><a href="${monHref(m)}"><img class="px" src="${monImg(m)}" alt=""></a><div class="cs-mid">` +
       `<div class="cs-name">${esc(monName(m))} <span class="lvl">Lv. ${m.lv}</span>${side === 'opp' && calc.opp && calc.opp.who && calc.opp.split > 0
         ? (n => `<span class="owner o${n}">${esc(calc.opp.who[n])}</span>`)(calc.opp.k >= calc.opp.split ? 1 : 0) : ''}</div>` +
       `<div class="types">${lk.types.map(t => typePill(t, true)).join('')}</div>` +
       `<div class="cs-sub">${GEN1 ? '' : subLinks(m.ab, m.item, GB ? (m.item ? '' : 'No item') : (m.item ? '' : 'No item · ') + m.nat + (m.natUnknown ? '?' : ''))}</div>` +
       (flags.length ? `<div class="cs-flags">${esc(flags.join(' · '))}</div>` : '') + '</div>' +
       `<a class="icon-btn edit" href="${editHref}" aria-label="Edit">${ICON.edit}</a></div>` +
+      (forms.length ? `<div class="cf-tg cs-forms">${[own.fi].concat(forms).map(i => `<button type="button" class="chip${i === m.fi ? ' on' : ''}" data-cform="${side}:${i === own.fi ? '-' : p.forms[i].key}">${esc(i ? p.forms[i].name : p.name)}</button>`).join('')}</div>` : '') +
       `<div class="cs-stats">${perStat(k => `<span${k === 0 && st.hp !== 100 ? ' class="hl"' : ''}><small>${STAT_ABBR[k]}</small>${k === 0 && st.hp !== 100 ? curHp + '/' : ''}${stats[k]}</span>`)}</div>` +
       (GB && side === 'opp' && !sum(m.ev) ? `<div class="cs-iv">DVs ${dvText(m.iv)}</div>` : '') +
+      (MODERN && side === 'opp' && sum(m.ev) ? `<div class="cs-iv">IVs ${ivAll != null ? ivAll : m.iv.join('/')} · EVs ${evText(m.ev)}</div>` : '') +
       (!GB && side === 'opp' && ivAll != null && !sum(m.ev) ? `<div class="cs-iv">IVs ${ivAll}${m.ivGuess ? ' (assumed)' : ''} · EVs 0</div>` : '') +
       `<details class="cs-more" data-ui="${side}"${open}><summary>Stat stages, status &amp; HP${changed ? ' <span class="dot-on"></span>' : ''}</summary>` +
       `<div class="cs-hp"><span>Current HP</span><input type="number" inputmode="numeric" min="1" max="100" data-chp="${side}" value="${st.hp}"><span>% = ${curHp} / ${stats[0]} HP</span></div>` +
@@ -3698,6 +3883,17 @@ window.RPAPP = function (BOOT) {
   function fieldHtml() {
     const f = calc.field;
     const tg = (k, label, on) => `<button type="button" class="chip${on ? ' on' : ''}" data-ct="${k}">${label}</button>`;
+    if (MODERN) {
+      const grp = (title, body) => `<div><div class="cs-lbl">${title}</div><div class="cf-tg">${body}</div></div>`;
+      const pick = (title, list, attr, cur) => grp(title, list.map(w => `<button type="button" class="chip${cur === w[0] ? ' on' : ''}" ${attr}="${w[0]}">${w[1]}</button>`).join(''));
+      // the three strong kinds only come from a Pokémon that is there
+      const strong = [myMon() && inBattle(myMon(), calc.meSt), calc.opp && inBattle(calc.opp.mon, calc.oppSt)].map(m => m && CALC.WEATHER_ABILITY9[m.ab]);
+      return '<div class="group-h">Field</div><div class="card cfield cf-grid">' +
+        pick('Weather', WEATHERS.filter((w, i) => i < 6 || f.weather === w[0] || strong.indexOf(w[0]) >= 0), 'data-cw', f.weather) + pick('Terrain', TERRAINS, 'data-cter', f.terrain) +
+        grp('Your side', tg('refl0', 'Reflect', f.refl[0]) + tg('ls0', 'Light Screen', f.ls[0]) + tg('av0', 'Aurora Veil', f.av[0])) +
+        grp('Their side', tg('refl1', 'Reflect', f.refl[1]) + tg('ls1', 'Light Screen', f.ls[1]) + tg('av1', 'Aurora Veil', f.av[1])) +
+        grp('Battle', tg('double', 'Double battle', f.double) + tg('trickRoom', 'Trick Room', f.trickRoom) + tg('gravity', 'Gravity', f.gravity)) + '</div>';
+    }
     return '<div class="group-h">Field</div><div class="card cfield">' +
       (WEATHERS.length ? `<div class="seg" data-cwseg="1">${WEATHERS.map(w => `<button type="button" data-cw="${w[0]}" class="${f.weather === w[0] ? 'on' : ''}">${w[1]}</button>`).join('')}</div>` : '') +
       '<div class="cf-tg">' + tg('refl0', 'Your Reflect', f.refl[0]) + tg('ls0', 'Your Light Screen', f.ls[0]) +
@@ -3706,9 +3902,9 @@ window.RPAPP = function (BOOT) {
       (GEN3 || GB ? `<div class="cs-lbl">Your Badges</div><div class="cf-tg">${BADGE_STEPS.map(x => `<button type="button" class="chip${f.badges === x[0] ? ' on' : ''}" data-cbadge="${x[0]}">${x[1]}</button>`).join('')}</div>` +
         `<div class="mini-note cf-note">${BADGE_TEXT}</div>` : '') + '</div>';
   }
-  function speedHtml(A, B, me, opp) {
+  function speedHtml(A, B, me, opp, res) {
     const f = calc.field;
-    const sA = CALC.speedOf(A, f), sB = CALC.speedOf(B, f);
+    const sA = CALC.speedOf(A, f, B), sB = CALC.speedOf(B, f, A);
     let line;
     const ord = CALC.order(A, B, null, null, f);
     if (!ord) line = `Speed tie (${sA}): who moves first is random.`;
@@ -3717,7 +3913,7 @@ window.RPAPP = function (BOOT) {
       line = `${esc(meFirst ? monName(me) : monName(opp))} moves first${f.trickRoom ? ' (Trick Room)' : ''}.`;
     }
     const notes = [];
-    const prioOf = (m, mi) => (MOVES[mi][7] || 0) + (GEN5 && m.ab === 'Prankster' && MOVES[mi][2] === 'status' ? 1 : 0);
+    const prioOf = (m, mi) => (MODERN ? res[m === me ? 0 : 1][m.mv.indexOf(mi)].prio : 0) || (MODERN ? 0 : MOVES[mi][7] || 0) + (GEN5 && m.ab === 'Prankster' && MOVES[mi][2] === 'status' ? 1 : 0);
     const prio = (m, who) => m.mv.filter(mi => MOVES[mi] && prioOf(m, mi)).map(mi => `${who}: ${MOVES[mi][0]} (${prioOf(m, mi) > 0 ? '+' : ''}${prioOf(m, mi)})`);
     const pl = prio(me, monName(me)).concat(prio(opp, monName(opp)));
     if (pl.length) notes.push('Priority moves go first whatever the Speed: ' + pl.join(', ') + '.');
@@ -3727,30 +3923,35 @@ window.RPAPP = function (BOOT) {
     if (opp.ab === 'Intimidate') notes.push(`${monName(opp)}’s Intimidate lowers your Attack by one stage when it comes in. Set it under “Stat stages” above.`);
     if (me.ab === 'Intimidate') notes.push(`${monName(me)}’s Intimidate lowers their Attack by one stage when it comes in.`);
     if (opp.ab === 'Unburden' && opp.item) notes.push(`${monName(opp)}’s Speed doubles once its item is used up (Unburden).`);
-    if (GEN5) [me, opp].forEach(m => { if (m.ab === 'Prankster') notes.push(`${monName(m)}’s status moves get +1 priority from Prankster.`); });
+    if (GEN5 || MODERN) [me, opp].forEach(m => { if (m.ab === 'Prankster') notes.push(`${monName(m)}’s status moves get +1 priority from Prankster.`); });
     return `<div class="card cspeed"><div class="sp-line">${ICON.bolt}<span><b>${line}</b><small>Speed ${sA} (you) vs ${sB} (them)</small></span></div>` +
       (notes.length ? `<div class="mini-note">${notes.map(esc).join('<br>')}</div>` : '') + '</div>';
   }
   function resultsHtml(me, opp) {
     const f = calc.field;
-    const A = battler(me, calc.meSt), B = battler(opp, calc.oppSt);
+    const A = battler(me, calc.meSt), B = battler(opp, calc.oppSt), Aa = MODERN ? battler(me, calc.meSt, true) : A, Ba = MODERN ? battler(opp, calc.oppSt, true) : B;
+    me = inBattle(me, calc.meSt); opp = inBattle(opp, calc.oppSt);
     if (GEN3 || GB) A.badges = f.badges;
     const ord = CALC.order(A, B, null, null, f), meFirst = ord ? ord > 0 : null;
     const base = { weather: f.weather, double: f.double, gravity: f.gravity, trickRoom: f.trickRoom };
+    if (MODERN) base.terrain = f.terrain;
     const fMe = Object.assign({}, base, { reflect: f.refl[1], lightScreen: f.ls[1], attackerFirst: meFirst });
     const fOpp = Object.assign({}, base, { reflect: f.refl[0], lightScreen: f.ls[0], attackerFirst: meFirst == null ? null : !meFirst });
-    let h = '<div class="c-speed">' + speedHtml(A, B, me, opp) + '</div>';
+    if (MODERN) { fMe.auroraVeil = f.av[1]; fOpp.auroraVeil = f.av[0]; }
+    const hits = (att, def, m, fl) => m.mv.map(mi => CALC.calcMove(att, def, MOVES[mi], fl, TCHART)), res = [hits(Aa, B, me, fMe), hits(Ba, A, opp, fOpp)];
+    let h = '<div class="c-speed">' + speedHtml(A, B, me, opp, res) + '</div>';
     const sashOf = (att, def, r) => def.hp >= def.stats[0] && (def.item === 'Focus Sash' || !!r.sturdy);
-    const list = (att, def, m, fl) => (m.mv.length ? m.mv.map(mi => { const r = CALC.calcMove(att, def, MOVES[mi], fl, TCHART); return moveResult(mi, r, sashOf(att, def, r)); }).join('')
+    const list = (att, def, m, rs) => (m.mv.length ? m.mv.map((mi, k) => moveResult(mi, rs[k], sashOf(att, def, rs[k]))).join('')
       : '<div class="cr-none">No moves set.</div>');
-    h += `<div class="c-meatt"><div class="group-h">${esc(monName(me))} attacks <small>vs ${esc(monName(opp))}</small></div><div class="card cres">${list(A, B, me, fMe)}</div></div>`;
-    h += `<div class="c-oppatt"><div class="group-h">${esc(monName(opp))} attacks <small>vs ${esc(monName(me))}</small></div><div class="card cres">${list(B, A, opp, fOpp)}` +
-      (opp.guess ? '<div class="mini-note">Its moves are a guess (last four level-up moves).</div>' : '') + '</div></div>';
+    h += `<div class="c-meatt"><div class="group-h">${esc(monName(me))} attacks <small>vs ${esc(monName(opp))}</small></div><div class="card cres">${list(A, B, me, res[0])}</div></div>`;
+    h += `<div class="c-oppatt"><div class="group-h">${esc(monName(opp))} attacks <small>vs ${esc(monName(me))}</small></div><div class="card cres">${list(B, A, opp, res[1])}` +
+      (opp.guess ? '<div class="mini-note">Its moves are a guess (last four level-up moves).</div>' : '') +
+      (MODERN && res[1].some(r => r.acc && !r.acc.sure) ? '<div class="mini-note">If your Pokémon has full friendship, these moves have 10 points less accuracy against it, unless they never miss.</div>' : '') + '</div></div>';
     if (GB) {
       h += `<div class="c-foot mini-note calc-foot">Damage uses the ${esc(GI.short.replace(' / ', ' and '))} formula, with random rolls from 85 to 100%. ${GEN1 ? 'Even moves with 100% accuracy miss 1 time in 256. ' : ''}KO chances leave out critical hits and healing. Tap a move for crits and all rolls.</div>`;
       return h;
     }
-    h += `<div class="c-foot mini-note calc-foot">Damage uses ${DP ? 'the Diamond and Pearl' : HG ? 'the HeartGold and SoulSilver' : RS ? 'the Ruby and Sapphire' : B2 ? 'the Black 2 and White 2' : GEN5 ? 'the Black and White' : EM ? 'Emerald’s' : FR ? 'the FireRed and LeafGreen' : 'Platinum’s'} formula, with random rolls from 85 to 100%. KO chances leave out critical hits and healing such as Leftovers or Berries. Tap a move for crits and all rolls.</div>`;
+    h += `<div class="c-foot mini-note calc-foot">Damage uses ${HFG ? 'the Heartfelt Gold' : DP ? 'the Diamond and Pearl' : HG ? 'the HeartGold and SoulSilver' : RS ? 'the Ruby and Sapphire' : B2 ? 'the Black 2 and White 2' : GEN5 ? 'the Black and White' : EM ? 'Emerald’s' : FR ? 'the FireRed and LeafGreen' : 'Platinum’s'} formula, with random rolls from 85 to 100%. KO chances leave out critical hits and healing such as Leftovers or Berries. Tap a move for crits and all rolls.</div>`;
     return h;
   }
   function renderCalcRoot() {
@@ -3909,11 +4110,22 @@ window.RPAPP = function (BOOT) {
     if (ch) { const k = ch.getAttribute('data-choose'); chooseOpponent(k === '1' ? null : k); return; }
     const cw = t.closest('[data-cw]');
     if (cw) { calc.field.weather = cw.getAttribute('data-cw'); rerenderCalc(); return; }
+    const ctr = t.closest('[data-cter]');
+    if (ctr) { calc.field.terrain = ctr.getAttribute('data-cter'); rerenderCalc(); return; }
+    const cfm = t.closest('[data-cform]');
+    if (cfm) {
+      const k = cfm.getAttribute('data-cform').split(':');
+      (k[0] === 'me' ? calc.meSt : calc.oppSt).form = k[1];
+      autoWeather(false);
+      rerenderCalc();
+      return;
+    }
     const ct = t.closest('[data-ct]');
     if (ct) {
       const k = ct.getAttribute('data-ct'), f = calc.field;
       if (k === 'refl0' || k === 'refl1') f.refl[+k.slice(-1)] = !f.refl[+k.slice(-1)];
       else if (k === 'ls0' || k === 'ls1') f.ls[+k.slice(-1)] = !f.ls[+k.slice(-1)];
+      else if (k === 'av0' || k === 'av1') f.av[+k.slice(-1)] = !f.av[+k.slice(-1)];
       else f[k] = !f[k];
       rerenderCalc();
       return;
@@ -3992,7 +4204,7 @@ window.RPAPP = function (BOOT) {
   const SIDE_TEXT = { fr: 'Some wild Pokémon, gifts and trades', b2w2: 'Some wild Pokémon, legendaries, gifts and trades', rs: 'Some wild Pokémon, legendaries and the evil team', rb: 'Some wild Pokémon and Game Corner prizes',
     gs: 'Some wild Pokémon and Game Corner prizes', dp: 'Some wild Pokémon, legendaries and held items', hgss: 'Some wild Pokémon and Game Corner prizes' }[GAME] || 'Some wild Pokémon, events, trainers and the last Gym Leader';
   const NOTES_LINE = { em: 'Tides, outbreaks, Feebas, fishing, rematches', fr: 'Versions, fishing, hidden items, the Sevii Islands', b2w2: 'Seasons, versions, Challenge Mode, Hidden Grottoes, move tutors',
-    pt: 'Times of day, swarms, dual-slot, Honey Trees', rp: 'Times of day, fishing, Honey Trees, Poké Radar', dp: 'Times of day, versions, swarms, dual-slot, Honey Trees', hgss: 'Times of day, versions, Headbutt, radio, Safari Zone, move tutors',
+    pt: 'Times of day, swarms, dual-slot, Honey Trees', rp: 'Times of day, fishing, Honey Trees, Poké Radar', dp: 'Times of day, versions, swarms, dual-slot, Honey Trees', hgss: 'Times of day, versions, Headbutt, radio, Safari Zone, move tutors', hfg: 'Level cap, Mega Evolution, battle rules, rematches, move tutors',
     rs: 'Versions, tides, outbreaks, Feebas, fishing', gs: 'Times of day, versions, Headbutt, swarms, DVs', cr: 'Times of day, Headbutt, swarms, DVs', rb: 'Versions, fishing, DVs, old battle rules', ye: 'Pikachu, the rival’s Eevee, DVs, old battle rules' }[GAME] ||
     'Seasons, versions, rustling grass, dust clouds, ripples';
 
@@ -4046,7 +4258,14 @@ window.RPAPP = function (BOOT) {
       '<li>Maps, events, wild levels and the places of trainers from the Black and White game files in the <a href="https://github.com/squiddonaut/pokeblack">squiddonaut/pokeblack</a> disassembly.</li>' +
       '<li>English names and item texts from <a href="https://pokeapi.co/">PokéAPI</a>.</li>' +
       '<li>The battle calculator uses the Black and White damage rules as the <a href="https://github.com/smogon/damage-calc">Smogon damage calculator</a> and <a href="https://github.com/smogon/pokemon-showdown">Pokémon Showdown</a> write them.</li></ul>' +
-      ART_LINE + TM_LINE + ' or with Drayano.</p>'
+      ART_LINE + TM_LINE + ' or with Drayano.</p>',
+    hfg: '<p><b>Heartfelt Gold mode</b> covers Trinsic64\'s <i>Pokémon Heartfelt Gold</i> v1.0.15, a ROM hack of HeartGold with Pokémon of all nine generations. It works without internet.</p>' +
+      '<p><b>Data sources</b></p><ul>' +
+      '<li>Pokémon, forms, moves, learnsets, wild Pokémon, trainers, items, shops, TMs, move tutors, sprites and the item map from the files of Heartfelt Gold itself.</li>' +
+      '<li>The names of places and people, story events and gifts from the <a href="https://github.com/pret/pokeheartgold">pret/pokeheartgold</a> decompilation and the scripts of the hack. Everything was compared with Trinsic64\'s <a href="https://github.com/Trinsic64/Heartfelt-Gold">player guide</a>.</li>' +
+      '<li>The battle rules from <a href="https://github.com/BluRosie/hg-engine">hg-engine</a>, the engine of the hack, whose authors also collected the sprites of the newer Pokémon. The calculator was tested against the code in the ROM.</li>' +
+      '<li>Spelling of names, weights and some texts from <a href="https://github.com/smogon/pokemon-showdown">Pokémon Showdown</a>.</li></ul>' +
+      ART_LINE + TM_LINE + ' or with Trinsic64.</p>'
   }[GAME] || (ABOUT_SRC[GAME] ? aboutNew(ABOUT_SRC[GAME]) : ''));
   function menuLink(h, icon, title, sub) {
     return `<a href="${h}">${ICON[icon]}<span class="t">${esc(title)}<small>${esc(sub)}</small></span>${ICON.chev}</a>`;
@@ -4059,7 +4278,7 @@ window.RPAPP = function (BOOT) {
       (RP ? `<div class="setting"><div class="lbl">Renegade Platinum version</div>${seg('ver', [['complete', 'Complete'], ['classic', 'Classic']])}` +
         '<div class="help">Renegade Platinum comes as two patches. <b>Complete</b> is the standard one. <b>Classic</b> leaves out the base stat changes and the new type changes. Wild Pokémon, items and events are the same in both.</div></div>' : '') +
       (BASE ? `<div class="setting"><div class="lbl">Changes from ${esc(BASE_SHORT)} on Pokémon pages</div>${seg('chg', [['btn', 'On a button'], ['always', 'Always shown']])}` +
-        `<div class="help">Pokémon pages show the ${esc(GAME_NAME)} data. The “Compare with ${esc(BASE_SHORT)}” button shows what Drayano changed.</div></div>` : '') +
+        `<div class="help">Pokémon pages show the ${esc(GAME_NAME)} data. The “Compare with ${esc(BASE_SHORT)}” button shows what ${HFG ? 'the hack' : 'Drayano'} changed.</div></div>` : '') +
       (VERSIONS.length ? `<div class="setting"><div class="lbl">Your version</div>${seg('side', [['', 'Both']].concat(VERSIONS.map(v => [v[0], esc(v[1])])))}` +
         '<div class="help">' + SIDE_TEXT + ' depend on the version. Pick yours to hide what only the other version has.</div></div>' : '') +
       (PICK_STARTER || HEROES.length ? `<div class="setting"><div class="lbl">Your starter</div>${seg('starter', STARTERS.map(x => [x[0], x[2]]))}` +
@@ -4286,29 +4505,33 @@ window.RPAPP = function (BOOT) {
       (notes.length ? `<details><summary>${s.kind === 'trade' ? 'Trade details' : 'How to get it'}</summary><ul>${notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul></details>` : '') +
       '</div>';
   }
-  function evoOnlyHtml(p) {
+  // The form whose evolutions and places count (only Heartfelt Gold keeps them apart)
+  const pageKey = (p, fi) => (HFG && fi ? p.forms[fi].key : '');
+  function evoOnlyHtml(p, fi) {
     const steps = [];
-    let id = p.id, guard = 0;
-    while (EVO_TO[id] && guard++ < 4) {
-      const e = EVO_TO[id][0];
+    let id = p.id, key = pageKey(p, fi), guard = 0;
+    while (evoTo(id, key).length && guard++ < 4) {
+      const e = evoTo(id, key)[0];
       steps.unshift(e);
-      id = e.from;
-      if (FIND[id]) break;
+      id = e.from; key = e.ff || '';
+      if (findOf(mon(id), formIdx(mon(id), key)).length) break;
     }
     if (!steps.length) return '<div class="evo-hint">Not obtainable in this game.</div>';
     let h = '<div class="evo-hint"><p>Not found in the wild. Get it by evolution:</p><ul>';
-    steps.forEach(e => { h += `<li>${monLink(e.from)} → ${monLink(e.to)}: ${esc(e.methods.join(' or '))}</li>`; });
+    steps.forEach(e => { h += `<li>${evoLink(e, 0)} → ${evoLink(e, 1)}: ${esc(e.methods.join(' or '))}</li>`; });
     h += '</ul>';
-    const rf = FIND[id];
-    if (rf) {
-      h += `<p>${monLink(id)} is found at ${rf.slice(0, 4).map(x => locLink(x.loc)).join(', ')}` +
+    const ri = formIdx(mon(id), key), rf = findOf(mon(id), ri);
+    if (rf.length) {
+      h += `<p>${monLink(id, ri)} is found at ${rf.slice(0, 4).map(x => locLink(x.loc)).join(', ')}` +
         (rf.length > 4 ? ` and ${rf.length - 4} more place${rf.length - 4 === 1 ? '' : 's'}` : '') + '.</p>';
-    }
+    } else if (HFG) h += `<p>${monLink(id, ri)} cannot be found in this game either, so you cannot get this one.</p>`;
     return h + '</div>';
   }
-  function whereHtml(p) {
-    const f = FIND[p.id] || [];
-    let h = '';
+  // How a Pokémon gets a form that is not met as such: a Mega Stone, a nectar, a battle ({item}: f.item)
+  const howHtml = f => `<div class="where-how">${ICON.swap}<div>${esc(f.how).replace('{item}', f.item ? itemLink(f.item) : '')}${f.item ? itemsWhere({ methods: [f.item] }) : ''}</div></div>`;
+  function whereHtml(p, fi) {
+    const f = findOf(p, fi), fm = HFG && p.forms ? p.forms[fi] : null, key = pageKey(p, fi);
+    let h = fm && fm.how ? howHtml(fm) : '';
     f.forEach(e => {
       const many = e.loc.areas.length > 1;
       let rows = '';
@@ -4319,11 +4542,12 @@ window.RPAPP = function (BOOT) {
       e.sp.forEach(s => { rows += specialRow(s); });
       h += `<div class="where"><a class="where-loc" href="#/loc/${e.loc.id}"><span class="ln">${esc(e.loc.name)}</span>${ICON.chev}</a>${rows}</div>`;
     });
-    if (!f.length) h += evoOnlyHtml(p);
-    else if (EVO_TO[p.id]) {
-      const e = EVO_TO[p.id][0];
-      h += `<div class="where-foot">You can also evolve ${monLink(e.from)} (${esc(e.methods.join(' or '))}).</div>`;
-    }
+    const pre = evoTo(p.id, key)[0];
+    if (!f.length) h += fm && fm.how && !pre ? '' : evoOnlyHtml(p, fi);
+    else if (pre) h += `<div class="where-foot">You can also evolve ${evoLink(pre, 0)} (${esc(pre.methods.join(' or '))}).</div>`;
+    // Heartfelt Gold: where the other forms are
+    const other = HFG && p.forms ? p.forms.map((x, i) => i).filter(i => i !== fi && findOf(p, i).length) : [];
+    if (other.length) h += `<div class="where-foot">Other forms you can find: ${other.map(i => `${monLink(p.id, i)} in ${findOf(p, i).length} place${findOf(p, i).length === 1 ? '' : 's'}`).join(', ')}.</div>`;
     return h;
   }
   function itemsWhere(e) {
@@ -4332,24 +4556,27 @@ window.RPAPP = function (BOOT) {
     ITEM_NAMES.forEach(n => { if (txt.indexOf(n) >= 0 && !found.some(f => f.indexOf(n) >= 0)) found.push(n); });
     return found.map(n => `<details class="iw"><summary>Where to find ${esc(n)}</summary><div>${esc(D.items[n])} <button type="button" class="ab-link" data-item="${esc(n)}">What it does</button></div></details>`).join('');
   }
-  function evoHtml(p) {
-    let root = p.id, g = 0;
-    while (EVO_TO[root] && g++ < 4) root = EVO_TO[root][0].from;
-    if (!EVO_FROM[root]) return '';
-    const node = (id, depth) => {
-      const m = mon(id), kids = depth < 4 ? (EVO_FROM[id] || []) : [];
-      let h = `<a class="evo-node${id === p.id ? ' cur' : ''}" href="#/dex/${id}"><img class="px" loading="lazy" src="${spr(id)}" alt="">` +
-        `<span class="en">${esc(m.name)}${caught.has(id) ? `<span class="got-dot" title="Caught">${ICON.check}</span>` : ''}</span>` +
-        `<span class="types">${look(m).types.map(t => typePill(t, true)).join('')}</span></a>`;
+  function evoHtml(p, fi) {
+    let root = p.id, key = pageKey(p, fi), g = 0;
+    // A form that has no evolutions of its own, such as a Mega Evolution: those of the first form
+    if (key && !evoTo(root, key).length && !evoFrom(root, key).length) key = '';
+    const mine = key;
+    while (evoTo(root, key).length && g++ < 4) { const e = evoTo(root, key)[0]; root = e.from; key = e.ff || ''; }
+    if (!evoFrom(root, key).length) return '';
+    const node = (id, k, depth) => {
+      const m = mon(id), i = formIdx(m, k), kids = depth < 4 ? evoFrom(id, k) : [];
+      let h = `<a class="evo-node${id === p.id && k === mine ? ' cur' : ''}" href="${dexHref(id, k)}"><img class="px" loading="lazy" src="${spr(id, k)}" alt="">` +
+        `<span class="en">${esc(formTitle(m, i))}${caught.has(id) ? `<span class="got-dot" title="Caught">${ICON.check}</span>` : ''}</span>` +
+        `<span class="types">${look(m, i).types.map(t => typePill(t, true)).join('')}</span></a>`;
       if (kids.length) {
         h += '<div class="evo-kids">' + kids.map(e =>
           `<div class="evo-m"><span class="arrow">↳</span><span>${esc(e.methods.join(' or '))}</span>` +
           (e.rp ? `<span class="badge b-rp" title="Changed in ${esc(GAME_NAME)}">${esc(HACK_TAG)} change</span>` : '') +
-          itemsWhere(e) + '</div>' + node(e.to, depth + 1)).join('') + '</div>';
+          itemsWhere(e) + '</div>' + node(e.to, e.tf || '', depth + 1)).join('') + '</div>';
       }
       return h;
     };
-    return `<div class="evo">${node(root, 0)}</div>`;
+    return `<div class="evo">${node(root, key, 0)}</div>`;
   }
   function statsHtml(stats) {
     const total = sum(STAT_IDX.map(k => stats[k]));
@@ -4357,7 +4584,7 @@ window.RPAPP = function (BOOT) {
       `<div class="stat"><span class="sl">${STAT_NAMES[i]}</span><span class="sv">${s}</span><span class="sb"><i style="width:${Math.min(100, s / 1.8).toFixed(1)}%;background:${statColor(s)}"></i></span></div>`); }) +
       `<div class="stat total"><span class="sl">Total</span><span class="sv">${total}</span><span class="sb"></span></div></div>`;
   }
-  function defensesHtml(types, abilities) {
+  function defensesHtml(types, abilities, ha) {
     const mult = {};
     TYPES.forEach(a => { let m = 1; types.forEach(d => { m *= CHART[a][d]; }); mult[a] = m; });
     const notes = [];
@@ -4370,7 +4597,8 @@ window.RPAPP = function (BOOT) {
     } else {
       fx.forEach(a => notes.push(`With ${a}: ${AB_FX[a].text}.`));
     }
-    const LABEL = { 4: '×4', 2.5: '×2.5', 2: '×2', 1.25: '×1.25', 0.625: '×⅝', 0.5: '×½', 0.25: '×¼', 0: '×0' };
+    if (ha && AB_FX[ha] && abilities.indexOf(ha) < 0) notes.push(`With the hidden ability ${ha}: ${AB_FX[ha].text}.`);
+    const LABEL = { 8: '×8', 4: '×4', 2.5: '×2.5', 2: '×2', 1.25: '×1.25', 0.625: '×⅝', 0.5: '×½', 0.25: '×¼', 0.125: '×⅛', 0: '×0' };
     const vals = uniq(TYPES.map(t => mult[t]).filter(v => v !== 1)).sort((a, b) => b - a);
     let h = '<div class="mu">';
     vals.forEach(v => {
@@ -4382,13 +4610,13 @@ window.RPAPP = function (BOOT) {
     return h;
   }
   function movesCard(p, lk, e) {
-    const tab = GB && e.mtab === 'tu' && !p.tutor.length ? 'lv' : e.mtab || 'lv';
+    const tab = GB && e.mtab === 'tu' && !lk.tutor.length ? 'lv' : e.mtab || 'lv';
     const lv = lk.levelup.map(x => [x[0] === 0 ? 'Evo' : String(x[0]), x[1], '']);
-    const tm = p.tm.slice().sort((a, b) => tmKey(a[0]) - tmKey(b[0])).map(x => {
+    const tm = lk.tm.slice().sort((a, b) => tmKey(a[0]) - tmKey(b[0])).map(x => {
       const t = D.tms[x[0]];
       return [x[0], x[1], t ? `<div class="tmwhere">${x[0]}: ${esc(t.where)}${t.how ? ' · ' + esc(t.how) : ''}</div>` : ''];
     });
-    const tu = p.tutor.map(mi => ['', mi, '']);
+    const tu = lk.tutor.map(mi => ['', mi, '']);
     const rows = list => list.map(x => {
       const m = MOVES[x[1]];
       return `<tr class="mrow"><td>${esc(x[0])}</td><td><span class="mn">${esc(m[0])}</span><span class="mt">${typePill(m[1], true)}<span class="cat cat-${m[2]}">${CAT[m[2]] || m[2]}</span></span></td>` +
@@ -4410,14 +4638,16 @@ window.RPAPP = function (BOOT) {
   const CHG_KINDS = { type: ['type', 'gtype'], stats: ['stats', 'gstats'], ab: ['ab'], evo: ['evo'], moves: ['lv', 'tm', 'tutor'] };
   const CHG_NAME = {
     type: 'type', gtype: 'type', ab: 'abilities', stats: 'base stats', gstats: 'base stats', evo: 'evolution', lv: 'level-up moves',
-    tm: 'TM moves', tutor: 'tutor moves', catch: 'catch rate', happy: 'friendship', evs: 'EV yield', exp: 'base experience', held: 'held item', note: 'notes'
+    tm: 'TM moves', tutor: 'tutor moves', catch: 'catch rate', gender: 'gender ratio', happy: 'friendship', evs: 'EV yield', exp: 'base experience', held: 'held item', note: 'notes'
   };
-  const OTHER_CHG = [['catch', 'Catch rate'], ['happy', 'Base friendship'], ['evs', 'EV yield'], ['exp', 'Base experience'], ['held', 'Held item']];
+  const OTHER_CHG = [['catch', 'Catch rate'], ['gender', 'Gender'], ['happy', 'Base friendship'], ['evs', 'EV yield'], ['exp', 'Base experience'], ['held', 'Held item']];
   function rpEntries(p, fkey, ver) {
     const v = ver || settings.ver;
     return (p.rp || []).filter(e => (!e[1] || e[1] === v) && (fkey == null || !e[2] || e[2] === fkey) &&
       !(e[0] === 'ab' && uniq(e[3]).join() === uniq(e[4]).join()));
   }
+  // Was this form in the original game? Heartfelt Gold adds 532 Pokémon and many forms to HeartGold
+  const inBase = (p, fi) => !D.old || (p.id <= D.old && (!fi || !!((window.BASEMV || {})[GAME] || {})[p.id + ':' + p.forms[fi].key]));
   const rpChanged = (p, k) => rpEntries(p).some(e => (k === 'any' ? e[0] !== 'note' : CHG_KINDS[k].indexOf(e[0]) >= 0));
   function statDiff(o, n) {
     const d = (a, b) => `<span class="${b > a ? 'up' : 'down'}">${b > a ? '+' : '−'}${Math.abs(b - a)}</span>`;
@@ -4436,7 +4666,7 @@ window.RPAPP = function (BOOT) {
   // The level-up moves in the order the hack teaches them, next to the level in the original game (base_moves.js).
   // Returns null when nothing changed. A move that is listed twice is paired with the nearest listing of the original.
   function levelupDiff(p, fi) {
-    const all = (window.BASEMV || {})[GAME] || {}, b = all[p.forms ? `${p.id}:${p.forms[fi].key}` : p.id] || (p.forms ? null : all[p.id]);
+    const all = (window.BASEMV || {})[GAME] || {}, b = all[p.forms ? `${p.id}:${p.forms[fi].key}` : p.id] || (fi ? null : all[p.id]);
     if (!b) return null;
     const now = look(p, fi).levelup.slice().sort((x, y) => x[0] - y[0]).map(x => ({ lv: x[0], m: x[1], was: null }));
     const left = b.l.map(x => ({ lv: x[0], m: x[1] }));
@@ -4522,6 +4752,8 @@ window.RPAPP = function (BOOT) {
     return m ? `Holds ${m[1]} (${m[2]})` : t;
   }
   function renderMon(p, e) {
+    const fk = e.form == null && !e.cos && parse(e.h).fk;
+    if (fk) { e.form = formIdx(p, fk); if (!e.form && (COSMETIC[p.id] || []).indexOf(fk) > 0) e.cos = fk; }
     const fi = p.forms ? Math.min(e.form || 0, p.forms.length - 1) : 0;
     const lk = look(p, fi);
     const t1 = lk.types[0], t2 = lk.types[1] || lk.types[0];
@@ -4530,25 +4762,26 @@ window.RPAPP = function (BOOT) {
     const cls = hasClassic(p);
     const other = cls ? look(p, fi, isClassic() ? 'complete' : 'classic') : null;
     const otherName = isClassic() ? 'Complete' : 'Classic';
+    const held = heldOf(p.id, pageKey(p, fi)), cmp = !!BASE && inBase(p, fi);
     let h = `<div class="hero" style="--h1:${shade(TC[t1], 0.98)};--h2:${shade(TC[t2], 0.68)}">` +
       `<button type="button" class="caught-btn${isCaught ? ' on' : ''}" id="caught-btn">${isCaught ? ICON.check : ICON.circle}<span>${isCaught ? 'Caught' : 'Mark as caught'}</span></button>` +
-      `<div class="num">#${pad3(p.id)}</div><div class="name">${esc(p.name)}</div>` +
+      `<div class="num">#${pad3(p.id)}</div><div class="name">${esc(formTitle(p, fi))}</div>` +
       `<div class="types">${lk.types.map(t => typePill(t)).join('')}</div>` +
       `<img class="art px" src="${art}" alt="${esc(p.name)}">`;
     if (p.forms) h += `<div class="forms">${p.forms.map((x, i) => `<button type="button" class="chip${i === fi ? ' on' : ''}" data-form="${i}">${esc(x.name)}</button>`).join('')}</div>`;
     if (COSMETIC[p.id]) {
       h += `<div class="cosmetic">${COSMETIC[p.id].map(k => `<button type="button" class="cos${e.cos === k ? ' on' : ''}" data-cos="${k}" title="${esc(cosmeticName(p.id, k))}"><img class="px" loading="lazy" src="${spr(p.id, k)}" alt="${esc(cosmeticName(p.id, k))}"></button>`).join('')}</div>`;
     }
-    h += `<div class="facts"><span>Catch rate <b>${p.catchRate}</b></span>${p.gender == null ? '' : `<span>${genderText(p.gender)}</span>`}${HELD[p.id] ? `<span class="f-held">Holds ${HELD[p.id].map(x => itemLink(x[0]) + ' ' + x[1] + '%').join(', ')}</span>` : p.held ? `<span>${esc(heldText(p.held))}</span>` : ''}${p.kg ? `<span>${p.kg} kg</span>` : ''}</div>`;
+    h += `<div class="facts"><span>Catch rate <b>${lk.catchRate}</b></span>${lk.gender == null ? '' : `<span>${genderText(lk.gender)}</span>`}${held.length ? `<span class="f-held">Holds ${held.map(x => itemLink(x[0]) + ' ' + x[1] + '%').join(', ')}</span>` : p.held ? `<span>${esc(heldText(p.held))}</span>` : ''}${lk.kg ? `<span>${lk.kg} kg</span>` : ''}</div>`;
     if (cls) h += `<button type="button" class="vchip" data-ver="1">${ICON.swap}<span>${isClassic() ? 'Classic' : 'Complete'} version · tap for ${otherName}</span></button>`;
     // Team and comparison buttons
     const inTeam = team.map((m, i) => [m, i]).filter(x => x[0].id === p.id);
-    const nChg = !BASE ? 0 : rpEntries(p, p.forms ? p.forms[fi].key : null).filter(x => x[0] !== 'note').length;
-    const showChg = !!BASE && (settings.chg === 'always' || e.cmp);
+    const nChg = !cmp ? 0 : rpEntries(p, p.forms ? p.forms[fi].key : null).filter(x => x[0] !== 'note').length;
+    const showChg = cmp && (settings.chg === 'always' || e.cmp);
     h += '<div class="hero-acts">' +
       (inTeam.length ? `<a class="hbtn on" href="#/team/${inTeam[0][1]}">${ICON.ball}<span>In your team</span></a>`
-        : `<button type="button" class="hbtn" data-addteam="${p.id}">${ICON.add}<span>${team.length >= 6 ? 'Add to box' : 'Add to team'}</span></button>`) +
-      (!BASE || settings.chg === 'always' ? '' : `<button type="button" class="hbtn${showChg ? ' on' : ''}" data-cmp="1">${ICON.swap}<span>${showChg ? 'Hide changes' : 'Compare with ' + esc(BASE_SHORT)}${nChg ? ` <b class="n">${nChg}</b>` : ''}</span></button>`) +
+        : `<button type="button" class="hbtn" data-addteam="${p.id}" data-addfi="${fi}">${ICON.add}<span>${team.length >= 6 ? 'Add to box' : 'Add to team'}</span></button>`) +
+      (!cmp || settings.chg === 'always' ? '' : `<button type="button" class="hbtn${showChg ? ' on' : ''}" data-cmp="1">${ICON.swap}<span>${showChg ? 'Hide changes' : 'Compare with ' + esc(BASE_SHORT)}${nChg ? ` <b class="n">${nChg}</b>` : ''}</span></button>`) +
       '</div>';
     h += '</div>';
 
@@ -4556,11 +4789,11 @@ window.RPAPP = function (BOOT) {
     if (showChg) h += changesCard(p, fi);
 
     // Where to find
-    const f = FIND[p.id] || [];
-    let h2 = `<div class="card"><h2>Where to find${f.length ? `<span class="meta">${f.length} place${f.length === 1 ? '' : 's'}</span>` : ''}</h2>${whereHtml(p)}</div>`;
+    const f = findOf(p, fi);
+    let h2 = `<div class="card"><h2>Where to find${f.length ? `<span class="meta">${f.length} place${f.length === 1 ? '' : 's'}</span>` : ''}</h2>${whereHtml(p, fi)}</div>`;
 
     // Evolution
-    const evo = evoHtml(p);
+    const evo = evoHtml(p, fi);
     h2 += `<div class="card"><h2>Evolution</h2>${evo || '<div class="pad muted">This Pokémon does not evolve.</div>'}</div>`;
     // Big screen: two columns (the Pokémon, its stats and matchups | where to find it, evolution, moves)
     if (!WIDE) { h += h2; h2 = ''; }
@@ -4582,7 +4815,7 @@ window.RPAPP = function (BOOT) {
     if (!GB) h += '</div>';
 
     // Type matchups
-    h += `<div class="card"><h2>Weaknesses &amp; resistances</h2>${defensesHtml(lk.types, lk.abilities)}</div>`;
+    h += `<div class="card"><h2>Weaknesses &amp; resistances</h2>${defensesHtml(lk.types, lk.abilities, lk.ha)}</div>`;
 
     // Moves
     if (!WIDE) return h + movesCard(p, lk, e);
@@ -4597,18 +4830,19 @@ window.RPAPP = function (BOOT) {
     const p = mon(sl[0]);
     const rate = sl[1] ? `${sl[1]}%` : '';
     const need = sl[5] ? `<span class="tb">${esc(sl[5])}</span>` : '';
+    const key = slotKey(sl), held = heldOf(p.id, HFG ? formKey(p, key) : '');
     const body = `<img class="px" loading="lazy" src="${slotImg(sl)}" alt="">` +
-      `<span class="tn">${esc(p.name)}</span>` + (rate ? `<span class="tr">${rate}</span>` : '') + need +
+      `<span class="tn">${esc(slotName(sl))}</span>` + (rate ? `<span class="tr">${rate}</span>` : '') + need +
       (showLv && sl.length > 3 ? `<span class="tl">${lvText([sl[2], sl[3]])}</span>` : '') +
-      (HELD[p.id] ? `<span class="th" title="${esc('May hold ' + HELD[p.id].map(x => x[0] + ' (' + x[1] + '%)').join(', '))}">${itIcon(HELD[p.id][HELD[p.id].length - 1][0], 20)}</span>` : '');
+      (held.length ? `<span class="th" title="${esc('May hold ' + held.map(x => x[0] + ' (' + x[1] + '%)').join(', '))}">${itIcon(held[held.length - 1][0], 20)}</span>` : '');
     if (tileCtx) {
       const r = sl.length > 3 ? [sl[2], sl[3]] : (Array.isArray(lvr) ? lvr : null);
-      const mine = encKeys(tileCtx.l.id).some(k => RUN.enc[k].p === p.id);
+      const mine = encHas(tileCtx.l.id, p.id, key);
       const dupe = !mine && tileCtx.fams[famRoot(p.id)];
-      return `<button type="button" class="tile enc-t${mine ? ' mine' : ''}${dupe ? ' dupe' : ''}" data-enc="${p.id}" data-lv="${r ? r[0] + '-' + r[1] : ''}">` + body +
+      return `<button type="button" class="tile enc-t${mine ? ' mine' : ''}${dupe ? ' dupe' : ''}" data-enc="${p.id}" data-fk="${esc(key)}" data-lv="${r ? r[0] + '-' + r[1] : ''}">` + body +
         (mine ? `<span class="tick">${ICON.check}</span>` : '') + (dupe ? '<span class="dp">Dupe</span>' : '') + '</button>';
     }
-    return `<a class="tile${caught.has(p.id) ? ' got' : ''}" href="#/dex/${p.id}">` + body +
+    return `<a class="tile${caught.has(p.id) ? ' got' : ''}" href="${dexHref(p.id, key)}">` + body +
       (caught.has(p.id) ? `<span class="tick">${ICON.check}</span>` : '') + '</a>';
   }
   // Level range of a list of slots ([id, %, lo, hi]); null if the slots carry no levels
@@ -4730,18 +4964,21 @@ window.RPAPP = function (BOOT) {
         em: 'Tap an item to see what it does. Hidden items need the Itemfinder, or you press A on the spot. From the game files.',
         fr: 'Tap an item to see what it does. Hidden items need the Itemfinder, or you press A on the spot. From the game files.',
         dp: 'Tap an item to see what it does. “Hidden” items need the Dowsing Machine, a Pokétch app. From the game files.',
-        hgss: 'Tap an item to see what it does. Hidden items need the Dowsing Machine, or you press A on the spot. From the game files.'
+        hgss: 'Tap an item to see what it does. Hidden items need the Dowsing Machine, or you press A on the spot. From the game files.',
+        hfg: 'Tap an item to see what it does and which wild Pokémon hold it. Hidden items need the Dowsing Machine, or you press A on the spot. Berries, medicine and Poké Balls are only on the map. From the files of the hack.'
       }[GAME] || (GEN3 || GB ? 'Tap an item to see what it does. Hidden items need the Itemfinder, or you press A on the spot. From the game files. ' + (GB ? 'This list has the items that make Pokémon stronger or evolve them. The map has every item.' : '') : '') || 'Tap an item to see what it does.') + '</div>';
   }
+  // Every source of a TM with the way to get it there
+  const tmSources = t => { const a = t.where.split('; '), b = (t.how || '').split('; '); return a.length > 1 && a.length === b.length ? a.map((x, i) => x + ' · ' + b[i]) : [t.where + (t.how ? ' · ' + t.how : '')]; };
   function renderTms() {
     const keys = Object.keys(D.tms).sort((a, b) => tmKey(a) - tmKey(b));
     return `<div class="search-wrap">${searchBox('tm-q', 'Search TM, move or place', '')}</div>` +
-      `<div class="count" id="tm-count">${keys.length} TMs and HMs</div><div class="card" id="tm-list">` +
+      `<div class="count" id="tm-count">${keys.length} TMs and HMs</div><div class="card${HFG ? ' tm-3' : ''}" id="tm-list">` +
       keys.map(k => {
         const t = D.tms[k], mi = MOVE_BY_NAME[t.move], m = mi != null ? MOVES[mi] : null;
         return `<div class="tm-row" data-n="${esc(norm(k + ' ' + t.move + ' ' + t.where + ' ' + (m ? m[1] : '')))}"><span class="tm-no">${k}</span><div class="tm-mid">` +
           `<div class="tm-name"><b>${esc(t.move)}</b>${m ? ' ' + typePill(m[1], true) + ` <span class="cat cat-${m[2]}">${CAT[m[2]]}</span>` : ''}</div>` +
-          `<div class="tm-where">${esc(t.where)}${t.how ? ' · ' + esc(t.how) : ''}</div>` +
+          tmSources(t).map(x => `<div class="tm-where">${esc(x)}</div>`).join('') +
           (m ? `<div class="tm-stats">Power ${m[3] == null ? '—' : m[3]} · Accuracy ${m[4] == null ? '—' : m[4]} · PP ${m[5]}</div>` : '') +
           '</div></div>';
       }).join('') + '</div>';
@@ -4842,7 +5079,34 @@ window.RPAPP = function (BOOT) {
     GEN1 ? 'There is one Special stat for attack and defense.' : 'Sp. Atk and Sp. Def share one DV.',
     'Every battle adds the base stats of the beaten Pokémon to your Pokémon’s Stat Exp., up to 65535 for each stat. There is no limit for all stats together.',
     `When you add a Pokémon to a run, type in its level and stats. The app works out the DVs.`]);
+  // Heartfelt Gold: HeartGold's world with the rules of the newest games
+  function notesHfg() {
+    const undone = uniq([].concat.apply([], D.tutors.map(t => t[2].map(x => x[0])))).filter(i => /undone/.test(MOVES[i][8] || '')).map(i => MOVES[i][0]);
+    return noteCard('Level cap', ['Your Pokémon cannot grow past the level cap. It starts at 18, and a win raises it to the number behind the name.',
+      '<b>Johto</b>: Falkner 24, Bugsy 29, Whitney 34, Morty 38, Chuck 42, Jasmine 45, Pryce 50, Clair 65.', '<b>Pokémon League</b>: Will 67, Koga 68, Bruno 70, the Champion 72.',
+      '<b>Kanto</b>: Lt. Surge 74, Sabrina 76, Misty 78, Erika 80, Janine 82, Brock 84, Blaine 86, Blue 94.', '<b>League again</b>: Karen 98, the Champion 100.',
+      'An assistant in most Pokémon Centers tells you the cap and can lower it, raise it or switch it off.', 'The upper floor of Professor Elm’s lab has 999 Rare Candies.']) +
+      noteCard('Mega Evolution', ['Mr. Pokémon on Route 30 gives you the Mega Ring. A Pokémon of yours that holds its Mega Stone can then Mega Evolve, one in each battle.',
+        'Many trainers do it too, with the first such Pokémon that moves. Their pages show the Mega form and its stats.',
+        'The calculator uses the Mega form when the stone is held. Tap the other name there to see the Pokémon without it.']) +
+      noteCard('Forms', ['Regional forms have their own places, stats, moves and evolutions. Tap a form on a Pokémon’s page to see them.', 'A few forms cannot be had in this version of the game. Their pages say so.',
+        'Deerling and Sawsbuck look like the season, and it changes every month. January is spring, February summer, March autumn, April winter, then it starts again.']) +
+      noteCard('Battle rules', ['Battles follow the rules of the newest games, with the Fairy type, terrain and snow. The calculator also knows where the hack differs.',
+        'Your Pokémon with full friendship are harder to hit. Moves have 10 points less accuracy against them, unless they never miss.', 'Wide Lens raises accuracy by 21%, not by 10%. Tinted Lens raises the damage of resisted hits by 25%, not by 100%.',
+        'Assurance, Avalanche, Barb Barrage, Fickle Beam, Infernal Parade and Revenge never do double damage. Rage Fist always has 50 power.', 'Raging Bull and Revelation Dance are always Normal-type moves.',
+        `Some moves do not work yet in this version of the game. Pokémon do not learn them by level and battles refuse to use them. Move tutors still offer ${undone.slice(0, -1).join(', ')} and ${undone[undone.length - 1]}.`]) +
+      noteCard('More battles', ['Every Gym Leader, the Elite Four and the Champion offer a second, harder battle right after the first one.', 'Gym Leaders battle you again in the Fighting Dojo in Saffron City, with teams at Lv. 90.',
+        'Many trainers give you their number and call you for a rematch, with stronger teams. Their page lists each team.']) +
+      timeNote() + noteCard('Fishing', [li('old', 'Old Rod: the Pokémon Center on Route 32.'), li('good', 'Good Rod: a house in Olivine City.'), li('super', 'Super Rod: a house on Route 12.')]) +
+      noteCard('Headbutt', ['A tutor in Ilex Forest teaches Headbutt. Use it on the trees next to the path.', 'Which trees hold common, rare or no Pokémon depends on your Trainer ID. A tree stays the way it is for the whole game.', 'Special trees are few and grow in places you can only reach later.']) +
+      noteCard('Empty spots in the game’s lists', ['At night the Good Rod and the Super Rod have empty spots in New Bark Town, Cherrygrove City, Ecruteak City, Celadon City, Union Cave, Ilex Forest, Dragon’s Den, the Lake of Rage and on Routes 34 and 35.',
+        'The Hoenn Sound and the Sinnoh Sound on the radio, and mass outbreaks, only bring Pokémon to Violet City. In all other places their spots are empty.', 'The app leaves the empty spots out, so those rates add up to less than 100%.']) +
+      noteCard('Safari Zone', ['You pick six areas. Each has its usual Pokémon and more that need blocks you place there.', 'Under “with blocks” each Pokémon shows the blocks it needs. The blocks count for more the longer an area stands.']) +
+      noteCard('TMs and HMs', 'TMs can be used again and again, and Pokémon can forget HM moves.') + tutorsCard() +
+      noteCard('Levels and rates', ['Encounter rates and levels come from the game’s own data.', 'A level range is the lowest and highest level you can meet.', 'The shiny rate is 1/8192.', 'No evolution needs a trade. Each Pokémon’s evolution section says how it evolves.']);
+  }
   function renderNotesNew() {
+    if (HFG) return notesHfg();
     if (DP) {
       return timeNote() + versionNote(['The Pokémon of Mt. Coronet’s Spear Pillar is Dialga in Diamond and Palkia in Pearl.', 'Electabuzz, Magmar and their families hold their evolution items at other rates in each version.', 'Trainers, items and maps are the same in both.']) +
         noteCard('Fishing', [li('old', 'Old Rod: a Fisherman in the gate between Jubilife City and Route 218.'), li('good', 'Good Rod: Route 209.'), li('super', 'Super Rod: Fight Area, after the Elite Four.')]) +
@@ -4904,8 +5168,8 @@ window.RPAPP = function (BOOT) {
     tutorsCard();
   }
   // Move tutors with prices: shards in Black 2 / White 2, Battle Points in HeartGold / SoulSilver
-  const tutorsCard = () => `<div class="card"><h2>Move tutors</h2><div class="prose">${D.tutors.map(t => `<p><b>${esc(t[0])}</b>, for ${t[1] === 'BP' ? 'Battle Points' : esc(t[1]) + 's'}</p><ul>` +
-      `${t[2].map(x => `<li>${esc(MOVES[x[0]][0])} <small class="muted">${x[1]}</small></li>`).join('')}</ul>`).join('')}</div></div>`;
+  const tutorsCard = () => `<div class="card"><h2>Move tutors</h2><div class="prose">${D.tutors.map(t => `<p><b>${esc(t[0])}</b>, for ${t[1] === 'BP' ? 'Battle Points' : t[1] ? esc(t[1]) + 's' : 'free'}</p>` +
+      (t[1] ? `<ul>${t[2].map(x => `<li>${esc(MOVES[x[0]][0])} <small class="muted">${x[1]}</small></li>`).join('')}</ul>` : `<p class="muted">${t[2].map(x => esc(MOVES[x[0]][0])).sort().join(', ')}</p>`)).join('')}</div></div>`;
 
   function renderNotes5() {
     const now = nowSeason();
@@ -4967,7 +5231,7 @@ window.RPAPP = function (BOOT) {
   const doorTo = d => { const a = [].concat(d[2]), b = a.filter(i => sideOk(MAPS[i].v)); return b.length ? b : a; };
   const money = n => '$' + String(n).replace(/\B(?=(\d{3})+$)/g, ',');
   const itemPrice = (e, x) => x[2] == null ? '' : e.ex.g === 'bp' ? x[2] + ' BP' : e.ex.g === 'coin' ? x[2] + ' Coins' : e.ex.g === 'powder' ? x[2] + ' Berry Powder' : e.ex.g === 'buena' ? x[2] + ` point${x[2] === 1 ? '' : 's'}` : money(x[2]) + (x[3] ? ` with ${x[3]} Badge${x[3] === 1 ? '' : 's'}` : '');
-  const tmName = n => { const t = /^[TH]M\d\d$/.test(n) && D.tms && D.tms[n]; return t ? `${n} ${t.move}` : n; };
+  const tmName = n => { const t = /^[TH]M\d\d\d?$/.test(n) && D.tms && D.tms[n]; return t ? `${n} ${t.move}` : n; };
   // Markers of the open game, both read from the games' own files. kind: 0 item ball, 1 hidden item,
   // 2 a person gives it, 3 a story event, 4 a person sells it, 5 a Type Master (Renegade Platinum), 6 a Berry tree (Emerald).
   // items: [[name, quantity], ...]; was: Platinum's item at this spot; room: the house or cave without a
@@ -5515,7 +5779,7 @@ window.RPAPP = function (BOOT) {
   }
   function mapLegend() {
     const n = allMarks().length, BW = GAME === 'bw' || B2;
-    const own = { dp: 'Diamond itself', hgss: 'SoulSilver itself', rs: 'Ruby and Sapphire themselves', gs: 'Gold and Silver themselves', cr: 'Crystal itself', rb: 'Red and Blue themselves', ye: 'Yellow itself' }[GAME] || (B2 ? 'Black 2 and White 2 themselves' : BW ? 'Black and White themselves' : EM ? 'Emerald itself' : FR ? 'FireRed itself' : 'Renegade Platinum itself');
+    const own = { dp: 'Diamond itself', hgss: 'SoulSilver itself', hfg: 'Heartfelt Gold itself', rs: 'Ruby and Sapphire themselves', gs: 'Gold and Silver themselves', cr: 'Crystal itself', rb: 'Red and Blue themselves', ye: 'Yellow itself' }[GAME] || (B2 ? 'Black 2 and White 2 themselves' : BW ? 'Black and White themselves' : EM ? 'Emerald itself' : FR ? 'FireRed itself' : 'Renegade Platinum itself');
     let h = `<h3>About the map</h3><div class="sheet-info"><p>${n} spots: every item ball and hidden item of ${PT ? 'Pokémon Platinum' : (TABLES ? GAME_NAME.replace(' / ', ' and ') : 'Renegade Platinum') + ', and the items people give you or sell you' + (TREES ? `, and every ${TREE.replace('Fruit', 'fruit')}` : '')}, on the maps of the game seen from above. ` +
       'Drag to move, pinch, scroll or double-tap to zoom. Tap an item to see what it is.</p>' +
       '<ul class="si-list map-leg"><li><i class="lg-ball"></i>Item ball: a Poké Ball on the ground</li>' +
@@ -5526,7 +5790,7 @@ window.RPAPP = function (BOOT) {
         (TREES ? `<li><i class="lg-berry"></i>${TREE}: ${HG ? 'an Apricorn tree, one Apricorn a day' : GEN2 ? 'one Berry or Apricorn a day' : 'the Berry that grows there when you start the game'}</li>` : '') +
         '<li><i class="lg-sell"></i>Someone here sells it</li>') +
       '<li><i class="lg-door"></i>Entrance: tap it to open the map inside</li></ul>' +
-      (PT ? '' : `<p>All spots come from the files of ${own}. Items inside a house are marked at its door. Some people and events only appear later in the story.${BW ? ' The harbor of Castelia City and Skyarrow Bridge have no picture, because the game only shows them from the side.' : FR ? ' LeafGreen has the same maps and items.' : DP ? ' Pearl has the same maps and items.' : HG ? ' HeartGold has the same maps and items.' : ''}</p>`);
+      (PT ? '' : `<p>All spots come from the files of ${own}. Items inside a house are marked at its door. Some people and events only appear later in the story.${BW ? ' The harbor of Castelia City and Skyarrow Bridge have no picture, because the game only shows them from the side.' : FR ? ' LeafGreen has the same maps and items.' : DP ? ' Pearl has the same maps and items.' : HFG ? ' The hack redrew its world, so many places look different from HeartGold.' : HG ? ' HeartGold has the same maps and items.' : ''}</p>`);
     if (CAN_SAVE_MAP) {
       h += `<p>The website keeps the map pictures you have looked at for offline use. To keep all of them:</p>` +
         `<button type="button" class="btn small" data-msave>${ICON.download}Save all map pictures (${(MAPD.bytes / 1048576).toFixed(1)} MB)</button>`;
@@ -5710,7 +5974,7 @@ window.RPAPP = function (BOOT) {
     const at = t.closest('[data-addteam]');
     if (at) {
       const id = +at.getAttribute('data-addteam');
-      openAdd(id);
+      openAdd(id, +at.getAttribute('data-addfi') || 0);
       return;
     }
     if (t.closest('[data-cmp]')) { const e = cur(); e.cmp = !e.cmp; rerenderDetail(); return; }
