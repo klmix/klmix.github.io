@@ -9,7 +9,7 @@
    like: the game whose rules, pictures and texts a hack uses wherever it has none of its own. by: who made the hack. */
 window.RPGAMES = {
   // Games of one generation in the order they came out, and the hacks of one game too
-  order: ['bbvw', 'bw', 'bb2', 'bb2r', 'b2w2', 'rp', 'dp', 'pt', 'sgss', 'hfg', 'hgss', 'rs', 'em', 'fro', 'fr', 'gs', 'cr', 'rb', 'ye'],
+  order: ['bbvw', 'bw', 'bb2', 'bb2r', 'b2w2', 'rp', 'dp', 'pt', 'sgss', 'hfg', 'hgss', 'rs', 'em', 'fro', 'fr', 'gs', 'crl', 'cr', 'rb', 'yel', 'ye'],
   rp: { name: 'Renegade Platinum', short: 'Renegade', sub: 'Sinnoh · ROM hack of Platinum', file: 'data.js', global: 'RPDEX', gen: 4, region: 'sinnoh', map: 'map_data.js', base: 'pt', tag: 'RP', by: 'Drayano', origin: 'origin_rp.js', originVar: 'ORIGIN_RP' },
   pt: { name: 'Pokémon Platinum', short: 'Platinum', sub: 'Sinnoh', file: 'data_pt.js', global: 'PTDEX', gen: 4, region: 'sinnoh', map: 'map_data.js' },
   bbvw: { name: 'Blaze Black / Volt White', short: 'Blaze Black', sub: 'Unova · ROM hacks of Black and White', file: 'data_bbvw.js', global: 'BBVWDEX', gen: 5, region: 'unova', sides: ['b', 'w'], map: 'map_bbvw.js', base: 'bw', like: 'bw', tag: 'BBVW', by: 'Drayano', origin: 'origin_bbvw.js', originVar: 'ORIGIN_BBVW' },
@@ -28,7 +28,9 @@ window.RPGAMES = {
   gs: { name: 'Pokémon Gold / Silver', short: 'Gold / Silver', sub: 'Johto and Kanto', file: 'data_gs.js', global: 'GSDEX', gen: 2, region: 'johto', sides: ['g', 's'], map: 'map_gs.js' },
   cr: { name: 'Pokémon Crystal', short: 'Crystal', sub: 'Johto and Kanto', file: 'data_cr.js', global: 'CRDEX', gen: 2, region: 'johto', map: 'map_cr.js' },
   rb: { name: 'Pokémon Red / Blue', short: 'Red / Blue', sub: 'Kanto', file: 'data_rb.js', global: 'RBDEX', gen: 1, region: 'kanto', sides: ['r', 'b'], map: 'map_rb.js' },
-  ye: { name: 'Pokémon Yellow', short: 'Yellow', sub: 'Kanto', file: 'data_ye.js', global: 'YEDEX', gen: 1, region: 'kanto', map: 'map_ye.js' }
+  ye: { name: 'Pokémon Yellow', short: 'Yellow', sub: 'Kanto', file: 'data_ye.js', global: 'YEDEX', gen: 1, region: 'kanto', map: 'map_ye.js' },
+  crl: { name: 'Crystal Legacy', short: 'Crystal Legacy', sub: 'Johto and Kanto · ROM hack of Crystal', file: 'data_crl.js', global: 'CRLDEX', gen: 2, region: 'johto', map: 'map_crl.js', base: 'cr', like: 'cr', tag: 'CRL', by: 'TheSmithPlays and cRz Shadows', origin: 'origin_crl.js', originVar: 'ORIGIN_CRL' },
+  yel: { name: 'Yellow Legacy', short: 'Yellow Legacy', sub: 'Kanto · ROM hack of Yellow', file: 'data_yel.js', global: 'YELDEX', gen: 1, region: 'kanto', map: 'map_yel.js', base: 'ye', like: 'ye', tag: 'YEL', by: 'TheSmithPlays and cRz Shadows', origin: 'origin_yel.js', originVar: 'ORIGIN_YEL' }
 };
 
 /* Loads the files of a game while the page is open (index.html loads those of the first one). They are run again

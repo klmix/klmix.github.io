@@ -49,7 +49,9 @@ window.RPAPP = function (BOOT) {
   const TABLES = GEN5 || GEN3 || GB || DP || HG;
   // Tables that hold for a time of day
   const TIMED = GEN2 || DP || HG;
-  const EM = GAME === 'em', FR = KIN === 'fr', B2 = KIN === 'b2w2', RS = GAME === 'rs', YE = GAME === 'ye', CR = GAME === 'cr', GS = GAME === 'gs';
+  const EM = GAME === 'em', FR = KIN === 'fr', B2 = KIN === 'b2w2', RS = GAME === 'rs', YE = KIN === 'ye', GS = GAME === 'gs';
+  // Yellow Legacy and Crystal Legacy: built from their public source, so the app has their own maps and battle rules
+  const YEL = GAME === 'yel', CRL = GAME === 'crl', LEG = YEL || CRL;
   // A ROM hack and the game it changes (Renegade Platinum: Platinum). The original games have no base.
   const BASE = GI.base && GAMES[GI.base] ? GAMES[GI.base] : null;
   const BASE_NAME = BASE ? BASE.name : '';
@@ -66,7 +68,7 @@ window.RPAPP = function (BOOT) {
   const VER_LABEL = {};
   VERSIONS.forEach(v => { VER_LABEL[v[0]] = v[1]; });
   const DATA_LINE = RP ? `Renegade Platinum v${D.version} data` : `${GAME_NAME} data`;
-  const APP_VERSION = '4.5';
+  const APP_VERSION = '4.6';
 
   // ---------------------------------------------------------------- helpers
   const $ = (s, r) => (r || document).querySelector(s);
@@ -513,9 +515,9 @@ window.RPAPP = function (BOOT) {
   const SPR_OF = { 1: 'img/pokemon1/rb/', 2: 'img/pokemon2/cr/', 3: 'img/pokemon3/', 4: 'img/pokemon/', 5: 'img/pokemon5/', ye: 'img/pokemon1/ye/', gs: 'img/pokemon2/g/' };
   const sprDirOf = g => SPR_OF[kinOf(g)] || SPR_OF[(GAMES[g] || {}).gen] || SPR_OF[4];
   const SPR_DIR = GS && settings.side === 's' ? 'img/pokemon2/s/' : sprDirOf(GAME);
-  const TRAINER_DIR = B2 ? 'img/trainer5/b2w2/' : GEN5 ? 'img/trainer5/' : PT || RP ? 'img/trainer/' : `img/trainer${D.gen}/${KIN}/`;
-  const SPR_OWN = {}, SPR_OWN_DIR = FR ? 'img/pokemon3/f/' : RS ? 'img/pokemon3/r/' : `img/pokemon4/${KIN}/`;
-  (FR ? window.SPR3F : RS ? window.SPR3R : HFG ? [] : DP || HG ? (window.SPR4 || {})[KIN] : []).forEach(n => { SPR_OWN[n] = 1; });
+  const TRAINER_DIR = B2 ? 'img/trainer5/b2w2/' : GEN5 ? 'img/trainer5/' : PT || RP ? 'img/trainer/' : `img/trainer${D.gen}/${LEG ? GAME : KIN}/`;
+  const SPR_OWN = {}, SPR_OWN_DIR = FR ? 'img/pokemon3/f/' : RS ? 'img/pokemon3/r/' : YEL ? 'img/pokemon1/yel/' : `img/pokemon4/${KIN}/`;
+  (FR ? window.SPR3F : RS ? window.SPR3R : LEG ? (window.SPRGB || {})[GAME] || [] : HFG ? [] : DP || HG ? (window.SPR4 || {})[KIN] : []).forEach(n => { SPR_OWN[n] = 1; });
   // Heartfelt Gold (items_hfg.js: SPR_HFG) is the other way round: most are its own, in pokemon4/hfg, and the listed ones are Platinum's
   const SPR_SAME = {};
   if (HFG) (window.SPR_HFG || []).forEach(n => { SPR_SAME[n] = 1; });
@@ -1329,7 +1331,7 @@ window.RPAPP = function (BOOT) {
     fr: [['bulbasaur', 1, 'Bulbasaur'], ['charmander', 4, 'Charmander'], ['squirtle', 7, 'Squirtle']],
     ye: [['pikachu', 25, 'Pikachu']], gs: [['chikorita', 152, 'Chikorita'], ['cyndaquil', 155, 'Cyndaquil'], ['totodile', 158, 'Totodile']] };
   STARTERS_GEN.rs = STARTERS_GEN.em; STARTERS_GEN.rb = STARTERS_GEN.fr; STARTERS_GEN.cr = STARTERS_GEN.hgss = STARTERS_GEN.gs;
-  const startersOf = g => STARTERS_GEN[g] || STARTERS_GEN[(GAMES[g] || {}).gen === 5 ? 5 : 4];
+  const startersOf = g => STARTERS_GEN[g] || STARTERS_GEN[kinOf(g)] || STARTERS_GEN[(GAMES[g] || {}).gen === 5 ? 5 : 4];
   const STARTERS = TABLES && D.starters ? D.starters.map(x => [x[0], x[1], cap(x[0])]) : startersOf(GAME);
   // Gen 4: Dawn's or Lucas's team depends on who you play as. Emerald: the same with Brendan and May.
   // Gen 5 and FireRed / LeafGreen: no such battle, but the version matters.
@@ -1881,7 +1883,7 @@ window.RPAPP = function (BOOT) {
     const nat = NATURE[s.nat];
     if (GB) {
       h += '<div class="ms-kv">' + (GEN1 ? '' : `<div><span class="k">Item</span><span class="v">${s.item ? itemLink(s.item) : '<span class="muted">None</span>'}</span></div>`) +
-        `<div><span class="k">DVs</span><span class="v">${dvText(s.ivs || six(s.iv))}</span></div></div>`;
+        `<div><span class="k">DVs</span><span class="v">${dvText(s.ivs || six(s.iv))}</span></div>` + (s.evs ? `<div><span class="k">Stat Exp.</span><span class="v">${evText(GEN1 ? s.evs.slice(0, 4).concat(0, s.evs[5]) : s.evs)}</span></div>` : '') + '</div>';
     } else h += '<div class="ms-kv">' +
       `<div><span class="k">Item</span><span class="v">${s.item ? itemLink(s.item) : '<span class="muted">None</span>'}</span></div>` +
       `<div><span class="k">Ability</span><span class="v">${s.ab ? `<button type="button" class="ab-link" data-ability="${esc(s.ab)}">${esc(s.ab)}</button>` : '<span class="muted">Not listed</span>'}` +
@@ -1926,7 +1928,7 @@ window.RPAPP = function (BOOT) {
       `<div class="mst-row mst-base"><span>Base</span>${perStat(k => `<span>${lk.stats[k]}</span>`)}</div>` +
       `<div class="mst-row mst-val${GB || NATURES.indexOf(s.nat) >= 0 ? '' : ' range'}"><span>Lv. ${s.lv}</span>${perStat(k => `<span>${vals[k]}</span>`)}</div>` +
       (fst ? `<div class="mst-row mst-val mst-form"><span>${bf.key === 'crowned' ? 'Form' : cap(bf.key.split('-')[0])}</span>${perStat(k => `<span>${fst[k]}</span>`)}</div>` : '') +
-      `<div class="mst-note">${GB ? 'With these DVs and no Stat Exp.' : [nat, `IVs ${s.iv}${s.ivGuess ? ' (assumed)' : ''}`, s.evs ? 'with its EVs' : 'no EVs'].filter(Boolean).join(' · ')}</div></div>`;
+      `<div class="mst-note">${GB ? `With these DVs and ${s.evs ? 'this' : 'no'} Stat Exp.` : [nat, `IVs ${s.iv}${s.ivGuess ? ' (assumed)' : ''}`, s.evs ? 'with its EVs' : 'no EVs'].filter(Boolean).join(' · ')}</div></div>`;
   }
   // The items a trainer uses in battle
   function bagText(bag) {
@@ -2055,7 +2057,7 @@ window.RPAPP = function (BOOT) {
   // Items of the Game Boy games (items2.js) and those only the other Gen 4 games have (items4.js)
   // Heartfelt Gold has its own icons and texts for everything in it (items_hfg.js)
   const ICON_SETS = HFG && window.ITEMICON_HFG ? [[window.ITEMICON_HFG, 'img/item_icons_hfg.png'], [ICONS, 'img/item_icons.png'], [window.ITEMICON4 || { n: 8, i: {} }, 'img/item_icons4.png']] : (GB ? [[window.ITEMICON2 || { n: 8, i: {} }, 'img/item_icons2.png']] : []).concat([[ICONS, 'img/item_icons.png']], DP || HG ? [[window.ITEMICON4 || { n: 8, i: {} }, 'img/item_icons4.png']] : GEN5 ? [[ICONS5, 'img/item_icons5.png']] : GEN3 ? [[ICONS3, 'img/item_icons3.png']] : []);
-  const ITEMFX = GB ? (GEN1 ? window.ITEMFX1 : window.ITEMFX2) || {} : Object.assign({}, window.ITEMFX, GEN3 ? window.ITEMFX3 : HG ? window.ITEMFX4 : null, HFG ? window.ITEMFX_HFG : null);
+  const ITEMFX = GB ? Object.assign({}, GEN1 ? window.ITEMFX1 : window.ITEMFX2, (window.ITEMFX_GB || {})[GAME]) : Object.assign({}, window.ITEMFX, GEN3 ? window.ITEMFX3 : HG ? window.ITEMFX4 : null, HFG ? window.ITEMFX_HFG : null);
   // Gen 3 and 5 TMs teach other moves than in Platinum: the disc with the color of the move's type
   const DISC = { dragon: 'tm02', psychic: 'tm04', poison: 'tm06', fighting: 'tm08', ice: 'tm14', normal: 'tm15', water: 'tm03', grass: 'tm22',
     electric: 'tm24', ground: 'tm26', ghost: 'tm30', fire: 'tm35', rock: 'tm39', flying: 'tm40', dark: 'tm41', steel: 'tm47', bug: 'tm62' };
@@ -2682,7 +2684,7 @@ window.RPAPP = function (BOOT) {
     const of = g => runs.filter(x => x.game === g).sort(byUsed);
     // A hack writes the same file as its base game: take the game that is played here, or was last
     const kin = r.text ? [r.game] : [r.game].concat(GAMES.order.filter(g => GAMES[g].base === r.game && g !== 'hfg')), last = [].concat.apply([], kin.map(of)).sort(byUsed)[0];
-    const st = { game: kin.indexOf(r.hint) >= 0 ? r.hint : kin.indexOf(GAME) >= 0 ? GAME : last ? last.game : r.game === 'pt' ? 'rp' : r.game, run: '', all: r.box && r.box.length || r.bag ? 'all' : 'team', to: r.mons.length > 6 ? 'box' : 'team' };
+    const st = { game: kin.indexOf(r.hint) >= 0 ? r.hint : kin.indexOf(GAME) >= 0 ? GAME : last ? last.game : !r.text && r.game === 'pt' ? 'rp' : r.game, run: '', all: r.box && r.box.length || r.bag ? 'all' : 'team', to: r.mons.length > 6 ? 'box' : 'team' };
     const pick = r.text && r.plain, boxOnly = () => (pick ? st.to === 'box' : r.text && !r.mons.length);
     const first = () => { const l = of(st.game); st.run = st.game === GAME && hasRun() ? RUN.id : l.length ? l[0].id : 'new'; };
     first();
@@ -4097,11 +4099,12 @@ window.RPAPP = function (BOOT) {
       return { to: e.to, tfi: HFG ? formIdx(np, e.tf) : formIdx(np, envLk) || (np.forms && np.forms[fi] ? fi : 0), methods: e.methods, e: e };
     }),
     moveId: n => (MOVE_BY_NAME[n] == null ? -1 : MOVE_BY_NAME[n]),
-    relearn: !GB, has: bagHas, hm: GEN1 ? 'never' : HFG ? 'free' : 'deleter'
+    relearn: !GB || LEG, has: bagHas, hm: GEN1 && !YEL ? 'never' : HFG ? 'free' : 'deleter'
   });
   const REUSE_TM = GEN5 || HFG;
   const RELEARN_AT = { rp: 'Pastoria City, free in this game', pt: 'Pastoria City, for a Heart Scale', dp: 'Pastoria City, for a Heart Scale', hgss: 'Blackthorn City, for a Heart Scale', em: 'Fallarbor Town, for a Heart Scale',
-    rs: 'Fallarbor Town, for a Heart Scale', fr: 'Two Island, for 2 TinyMushrooms or a Big Mushroom', bw: 'Mistralton City, for a Heart Scale', b2w2: 'Pokémon World Tournament, for a Heart Scale' }[GAME === 'bb2r' ? '' : KIN] || '';
+    rs: 'Fallarbor Town, for a Heart Scale', fr: 'Two Island, for 2 TinyMushrooms or a Big Mushroom', bw: 'Mistralton City, for a Heart Scale', b2w2: 'Pokémon World Tournament, for a Heart Scale',
+    crl: 'The Move Deleter’s house in Blackthorn City, free', yel: 'The fossil room of the Pokémon Lab on Cinnabar Island, for $1000' }[GAME === 'bb2r' ? '' : LEG ? GAME : KIN] || '';
   const four = m => ({ id: m.id, fi: m.fi || 0, lv: m.lv, mv: m.mv });
   // from and to for plan.js. Another form of the same species is not an evolution
   const ends = (from, m) => { envLk = from.lk || ''; const a = four(from), b = four(m); if (a.id === b.id) a.fi = b.fi; return [a, b]; };
@@ -4306,6 +4309,7 @@ window.RPAPP = function (BOOT) {
     const A = battler(me, meSt), B = battler(opp, oppSt), Aa = MODERN ? battler(me, meSt, true) : A, Ba = MODERN ? battler(opp, oppSt, true) : B;
     me = inBattle(me, meSt); opp = inBattle(opp, oppSt);
     if (GEN3 || GB) A.badges = f.badges;
+    if (CRL) B.foe = true;
     const ord = CALC.order(A, B, null, null, f), meFirst = ord ? ord > 0 : null;
     const base = { weather: f.weather, double: f.double, gravity: f.gravity, trickRoom: f.trickRoom };
     if (MODERN) base.terrain = f.terrain;
@@ -4561,7 +4565,7 @@ window.RPAPP = function (BOOT) {
     return o.length ? ` <small>${esc(o.join(', '))}</small>` : '';
   }
   function footText() {
-    if (GB) return `Damage uses the ${esc(GI.short.replace(' / ', ' and '))} formula, with random rolls from 85 to 100%. ${GEN1 ? 'Even moves with 100% accuracy miss 1 time in 256. ' : ''}KO chances leave out critical hits and healing. Tap a move for crits and all rolls.`;
+    if (GB) return `Damage uses the ${esc(GI.short.replace(' / ', ' and '))} formula, with random rolls from 85 to 100%. ${YEL ? 'It follows the normal mode. In the hard mode even moves with 100% accuracy miss 1 time in 256. ' : GEN1 ? 'Even moves with 100% accuracy miss 1 time in 256. ' : ''}KO chances leave out critical hits and healing. Tap a move for crits and all rolls.`;
     return `Damage uses ${HFG ? 'the Heartfelt Gold' : DP ? 'the Diamond and Pearl' : HG ? 'the HeartGold and SoulSilver' : RS ? 'the Ruby and Sapphire' : B2 ? 'the Black 2 and White 2' : GEN5 ? 'the Black and White' : EM ? 'Emerald’s' : FR ? 'the FireRed and LeafGreen' : 'Platinum’s'} formula${GI.fairy ? ' and the type chart with Fairy' : ''}, with random rolls from 85 to 100%. KO chances leave out critical hits and healing such as Leftovers or Berries. Tap a move for crits and all rolls.`;
   }
   // Every Pokémon of the line against every Pokémon of theirs
@@ -4644,7 +4648,7 @@ window.RPAPP = function (BOOT) {
         else if (s.k === 'tutor') {
           const t = (D.tutors || []).filter(x => x[2].some(y => y[0] === s.mv))[0], pr = t && t[2].filter(y => y[0] === s.mv)[0][1];
           add(`Let a move tutor teach it ${mvName(s.mv)}${out}`, [t ? t[0] + (pr ? `, ${pr} ${t[1]}${pr > 1 && !/s$|BP/.test(t[1]) ? 's' : ''}` : '') : '', temp].filter(Boolean).join('. '), s.mv);
-        } else if (s.k === 'forget') add(GEN1 ? `Forget ${mvName(s.mv)}` : `Let the Move Deleter remove ${mvName(s.mv)}`, GEN1 ? '' : 'It is the move of an HM.');
+        } else if (s.k === 'forget') add(GEN1 && !YEL ? `Forget ${mvName(s.mv)}` : `Let the Move Deleter remove ${mvName(s.mv)}`, GEN1 && !YEL ? '' : 'It is the move of an HM.');
         else if (s.k === 'evolve') {
           const it = evoItem(s.t), np = s.e.e, name = formTitle(mon(np.to), s.e.tfi), have = !it || take(it);
           if (!have) need(it, '', who);
@@ -5124,6 +5128,17 @@ window.RPAPP = function (BOOT) {
       `<li>${x.other ? `What is different in ${x.other}, the names` : 'The names'} of places and people, story events, gifts and the battle rules from the ${gh(x.src)}${x.both ? ` and ${gh(x.both)} decompilations` : GB ? ' disassembly' : ' decompilation'}.</li>` +
       '<li>Spelling of names, evolution texts and item texts from <a href="https://pokeapi.co/">PokéAPI</a>.</li></ul>' + ART_LINE + TM_LINE + '.</p>';
   }
+  const LEGACY_SRC = {
+    yel: ['Yellow', 'cRz-Shadows/Pokemon_Yellow_Legacy', 'pret/pokeyellow'],
+    crl: ['Crystal', 'cRz-Shadows/Pokemon_Crystal_Legacy', 'pret/pokecrystal']
+  };
+  function aboutLegacy(x) {
+    const gh = r => `<a href="https://github.com/${r}">${r}</a>`;
+    return `<p><b>${esc(GAME_NAME)} mode</b> covers <i>Pokémon ${esc(GAME_NAME)}</i>, a ROM hack of ${x[0]} by TheSmithPlays and cRz Shadows. It works without internet.</p><p><b>Data sources</b></p><ul>` +
+      `<li>Pokémon, moves, learnsets, wild Pokémon, trainers, items, shops, sprites, the map and the battle rules from the public source of the hack, ${gh(x[1])}, and from a ROM built from it.</li>` +
+      `<li>The comparison with ${x[0]} uses ${gh(x[2])}, the disassembly the hack is based on.</li>` +
+      '<li>Spelling of names, evolution texts and item texts from <a href="https://pokeapi.co/">PokéAPI</a>.</li></ul>' + ART_LINE + TM_LINE + ', or with TheSmithPlays and cRz Shadows.</p>';
+  }
   // Hacks read by rom-wiki. docs: the wiki with the documents of the hack
   const WIKI_SRC = {
     bb2: ['Drayano’s <i>Pokémon Blaze Black 2</i> and <i>Volt White 2</i>, version 1.1, complete', ''],
@@ -5146,7 +5161,8 @@ window.RPAPP = function (BOOT) {
   const NOTES_LINE = { em: 'Tides, outbreaks, Feebas, fishing, rematches', fr: 'Versions, fishing, hidden items, the Sevii Islands', b2w2: 'Seasons, versions, Challenge Mode, Hidden Grottoes, move tutors',
     pt: 'Times of day, swarms, dual-slot, Honey Trees', rp: 'Times of day, fishing, Honey Trees, Poké Radar', dp: 'Times of day, versions, swarms, dual-slot, Honey Trees', hgss: 'Times of day, versions, Headbutt, radio, Safari Zone, move tutors', hfg: 'Level cap, Mega Evolution, battle rules, rematches, move tutors',
     rs: 'Versions, tides, outbreaks, Feebas, fishing', gs: 'Times of day, versions, Headbutt, swarms, DVs', cr: 'Times of day, Headbutt, swarms, DVs', rb: 'Versions, fishing, DVs, old battle rules', ye: 'Pikachu, the rival’s Eevee, DVs, old battle rules',
-    bb2: 'What the hack changes, seasons, versions, Challenge Mode, Hidden Grottoes', bb2r: 'What the hack changes, difficulty, seasons, Hidden Grottoes, move tutors', sgss: 'What the hack changes, times of day, Headbutt, Safari Zone, move tutors', fro: 'What the hack changes, new places, starters, fishing' }[GAME] ||
+    bb2: 'What the hack changes, seasons, versions, Challenge Mode, Hidden Grottoes', bb2r: 'What the hack changes, difficulty, seasons, Hidden Grottoes, move tutors', sgss: 'What the hack changes, times of day, Headbutt, Safari Zone, move tutors', fro: 'What the hack changes, new places, starters, fishing',
+    yel: 'What the hack changes, hard mode, fishing, battle rules, DVs', crl: 'What the hack changes, hard mode, level caps, Headbutt, swarms, DVs' }[GAME] ||
     'Seasons, versions, rustling grass, dust clouds, ripples';
 
   const ABOUT = '<p><b>RunDex</b> is an unofficial Pokédex, team and Nuzlocke tracker and battle planner for your runs.</p>' + ({
@@ -5208,7 +5224,7 @@ window.RPAPP = function (BOOT) {
       '<li>The battle rules from <a href="https://github.com/BluRosie/hg-engine">hg-engine</a>, the engine of the hack, whose authors also collected the sprites of the newer Pokémon. The calculator was tested against the code in the ROM.</li>' +
       '<li>Spelling of names, weights and some texts from <a href="https://github.com/smogon/pokemon-showdown">Pokémon Showdown</a>.</li></ul>' +
       ART_LINE + TM_LINE + ' or with Trinsic64.</p>'
-  }[GAME] || (WIKI_SRC[GAME] ? aboutWiki(WIKI_SRC[GAME]) : ABOUT_SRC[GAME] ? aboutNew(ABOUT_SRC[GAME]) : ''));
+  }[GAME] || (LEG ? aboutLegacy(LEGACY_SRC[GAME]) : WIKI_SRC[GAME] ? aboutWiki(WIKI_SRC[GAME]) : ABOUT_SRC[GAME] ? aboutNew(ABOUT_SRC[GAME]) : ''));
   function menuLink(h, icon, title, sub) {
     return `<a href="${h}">${ICON[icon]}<span class="t">${esc(title)}<small>${esc(sub)}</small></span>${ICON.chev}</a>`;
   }
@@ -5787,7 +5803,7 @@ window.RPAPP = function (BOOT) {
       const newer = Object.keys(ORIG.move).filter(k => ORIG.move[k].some(x => x[3] !== 'H' && x[3] > GI.gen));
       return '<div class="card"><h2>Hack changes</h2><div class="prose">' + (ORIG.all ?
         `<p>Every change counts as the hack’s own here, even where a later official game did the same. This page compares it with ${esc(BASE_SHORT)}.</p>` :
-        `<p>This page lists only what ${esc(GAME_NAME)} changed itself. Types, stats, abilities and moves it took from ${NEWGEN} are not in these lists. Later games do not count, because the hack is older. A Pokémon’s page shows both kinds, each with its own mark.</p>` + (RP || GAME === 'bb2r' ? '<p>In general: the hack also moved most level-up moves to other levels.</p>' : '') + (RP ? `<p>The lists are for the ${VER_NAME[settings.ver]} version.</p>` : '')) + '</div></div>' +
+        `<p>This page lists only what ${esc(GAME_NAME)} changed itself. Types, stats, abilities and moves it took from ${NEWGEN} are not in these lists. ${ORIG.last < 9 ? 'Later games do not count, because the hack is older. ' : ''}A Pokémon’s page shows both kinds, each with its own mark.</p>` + (RP || GAME === 'bb2r' ? '<p>In general: the hack also moved most level-up moves to other levels.</p>' : '') + (RP ? `<p>The lists are for the ${VER_NAME[settings.ver]} version.</p>` : '')) + '</div></div>' +
         card('Evolutions', evo.length, `<div class="hk-g">${evo.map(evoRow).join('')}</div>`) +
         card('Moves', mv.length, mv.map(moveRow).join('')) +
         (newer.length ? card('Moves with newer official values', newer.length, newer.map(moveRow).join(''), `These values come from ${NEWGEN}, not from the hack.`) : '') +
@@ -6121,10 +6137,26 @@ window.RPAPP = function (BOOT) {
         'The documents do not say what Headbutt brings. Those lists are still the ones of HeartGold and SoulSilver.', 'The app follows version 1.05, the complete one.'],
       fro: [cmp, 'All 386 Pokémon are in the game.', 'You start with Magby, Elekid or Smoochum. The other starters are gifts on the way.',
         'Kadabra evolves at Lv. 36, Graveler and Haunter at Lv. 38 and Machoke at Lv. 40. Eevee becomes Espeon with a Sun Stone and Umbreon with a Moon Stone.',
-        'New places hold the legendaries: three sanctuaries, the Ancient Labyrinth, the nine floors of the Chronum Tower and the Yggdrasill Forest. They have no picture on the map. What is in them is marked at the way in.']
-    }[GAME] || [cmp]).concat(from, whyNoSpot()));
+        'New places hold the legendaries: three sanctuaries, the Ancient Labyrinth, the nine floors of the Chronum Tower and the Yggdrasill Forest. They have no picture on the map. What is in them is marked at the way in.'],
+      crl: [cmp, 'All 251 Pokémon are in the game and nobody has to trade. Kadabra and Haunter evolve at Lv. 42, Machoke and Graveler at Lv. 38. Use a King’s Rock, Metal Coat, Dragon Scale or Up-Grade on a Pokémon like an evolution stone.',
+        'Tyrogue becomes Hitmontop with a Brick Piece.', 'The puzzles in the Ruins of Alph give you fossils. The research center next to them brings the fossils back to life.',
+        'The legendary Pokémon of Kanto and Celebi are in the game. Place pages list them under Special Pokémon.', 'The Move Deleter in Blackthorn City also brings back moves a Pokémon forgot, for free.',
+        'Ghost moves are special and Dark moves are physical.'],
+      yel: [cmp, 'All 151 Pokémon are in the game and nobody has to trade. Kadabra and Haunter evolve at Lv. 42, Machoke and Graveler at Lv. 38.',
+        'Mew waits in the basement of the Pokémon Mansion after you show Professor Oak a full Pokédex and beat him there.', 'The people in the fossil room of the Pokémon Lab on Cinnabar Island delete a move, or bring one back for $1000.',
+        'Ghost moves are special and super effective on Psychic Pokémon.']
+    }[GAME] || [cmp]).concat(LEG ? 'Everything in the app was read from a ROM built from the public source of the hack.' : from, whyNoSpot())) + (LEG ? modeNotes() : '');
   }
-  function renderNotes() { return (WIKI ? hackNotes() : '') + baseNotes(); }
+  // The difficulties of the two Legacy hacks
+  const modeNotes = () => CRL ? noteCard('Classic, Hard and Hardcore', ['You pick one at the start of the game.', '<b>Classic</b> has the rules of Crystal.',
+      '<b>Hard</b> has level caps and the battle style “Set”, and you cannot use items in Trainer battles.', '<b>Hardcore</b> adds that fainted Pokémon cannot be revived. If your whole team faints, the game goes back to your last save.', 'The teams are the same in all three.']) +
+    noteCard('Level caps in Hard and Hardcore', ['Your Pokémon get no more Exp. at the cap. It starts at 10 and goes up when you win.', 'Falkner 16, Bugsy 21, Whitney 25, Morty 31',
+      'The next three Gym Leaders of Johto, in any order: 36, 38, 45', 'Clair 50, after the Dragon Shrine', 'Will 52, Koga 54, Bruno 55, the Champion 60',
+      'Each Badge of Kanto: 62, 63, 64, 66, 66, 67, 69, 69', 'The Champion again 77, Red 100']) :
+    noteCard('Normal and hard mode', ['In the <b>hard mode</b> your Pokémon stop at a level cap, the battle style is “Set”, and you cannot use items in Trainer battles.',
+      'The level cap is 12 at the start. Each Badge raises it: 21, 24, 35, 43, 50, 53, 55 and 65. There is none after the Hall of Fame.',
+      'Only the hard mode keeps an old quirk: every move can miss 1 time in 256.', 'The teams are the same in both.']);
+  function renderNotes() { return (WIKI || LEG ? hackNotes() : '') + baseNotes(); }
   function baseNotes() {
     if (GEN5) return renderNotes5();
     if (DP || HG || RS || GB) return renderNotesNew();
@@ -6214,8 +6246,10 @@ window.RPAPP = function (BOOT) {
   const timeNote = () => { const now = zNow(); return noteCard('Time of day', TIMES.map(z => `${EMOJI[TIME[z]]} <b>${zName(z)}</b>: ${TIME_HOURS[z]}${z === now ? ' <span class="badge b-now">Now</span>' : ''}`)
     .concat(`Many places have different Pokémon at each time. The game uses ${GEN2 ? 'its own clock' : 'the clock of your DS or emulator'}, the “Now” label your phone’s clock.`)); };
   const ratesNote = odds => noteCard('Levels and rates', ['Encounter rates and levels come from the game’s own data.', 'A level range is the lowest and highest level you can meet.']
-    .concat(odds ? ['The shiny rate is 1/8192.'] : [], 'Trade evolutions need a trade. Each Pokémon’s evolution section says how it evolves.'));
-  const splitNote = () => noteCard('Physical and special', GEN1 ? 'The type decides if a move is physical or special. Normal, Fighting, Flying, Poison, Ground, Rock, Bug and Ghost moves are physical. All others use the Special stat.'
+    .concat(odds ? ['The shiny rate is 1/8192.'] : [], (LEG ? 'Nobody has to trade.' : 'Trade evolutions need a trade.') + ' Each Pokémon’s evolution section says how it evolves.'));
+  const splitNote = () => noteCard('Physical and special', YEL ? 'The type decides if a move is physical or special. Normal, Fighting, Flying, Poison, Ground, Rock and Bug moves are physical. All others use the Special stat, Ghost moves too. In Yellow they were physical.'
+    : CRL ? 'The type decides if a move is physical or special. Normal, Fighting, Flying, Poison, Ground, Rock, Bug, Steel and Dark moves are physical. All others are special. In Crystal it was the other way round for Dark and Ghost.'
+    : GEN1 ? 'The type decides if a move is physical or special. Normal, Fighting, Flying, Poison, Ground, Rock, Bug and Ghost moves are physical. All others use the Special stat.'
     : 'In these games the type decides if a move is physical or special. Normal, Fighting, Flying, Poison, Ground, Rock, Bug, Ghost and Steel moves are physical. All others are special.');
   const dvNote = () => noteCard('DVs and Stat Exp.', ['Pokémon have DVs from 0 to 15 in place of IVs. The HP DV follows from the other four, and there are no natures or abilities.',
     GEN1 ? 'There is one Special stat for attack and defense.' : 'Sp. Atk and Sp. Def share one DV.',
@@ -6290,10 +6324,15 @@ window.RPAPP = function (BOOT) {
     return versionNote(['The Game Corner in Celadon City has other prizes in each version.', 'Trainers, items and maps are the same in both.']) +
       (YE ? noteCard('Pikachu', ['Pikachu walks behind you and does not want to evolve. A Thunder Stone has no effect on it.', 'Bulbasaur, Charmander and Squirtle are gifts later in the story. Place pages list them.']) +
         noteCard('Your rival’s Eevee', ['It evolves by how your first two battles against him went.', 'Jolteon if you won both, Flareon if you won one of them or skipped the one on Route 22, Vaporeon if you lost both or lost the first and skipped the second.']) : '') +
-      noteCard('Fishing', [li('old', 'Old Rod: a house in Vermilion City. It only catches Magikarp at Lv. 5.'), li('good', 'Good Rod: a house in Fuchsia City. It catches Goldeen and Poliwag at Lv. 10.'), li('super', 'Super Rod: a house on Route 12. Its Pokémon depend on the place.')]) +
+      (YEL ? noteCard('Fishing', [li('old', 'Old Rod: the Poké Mart in Viridian City.'), li('good', 'Good Rod: a house in Vermilion City.'), li('super', 'Super Rod: a house on Route 12.')]) : '') +
+      (YEL ? '' : noteCard('Fishing', [li('old', 'Old Rod: a house in Vermilion City. It only catches Magikarp at Lv. 5.'), li('good', 'Good Rod: a house in Fuchsia City. It catches Goldeen and Poliwag at Lv. 10.'), li('super', 'Super Rod: a house on Route 12. Its Pokémon depend on the place.')])) +
       noteCard('Hidden items', 'An aide on the upper floor of the gate on Route 11 gives you the Itemfinder once you have caught 30 Pokémon.') +
-      noteCard('Old battle rules', ['Ghost moves have no effect on Psychic Pokémon. Bug and Poison are super effective against each other.', 'The faster a Pokémon’s species, the more often it lands critical hits. Slash, Razor Leaf, Karate Chop and Crabhammer almost always do with a fast Pokémon.',
-        'Moves with 100% accuracy can still miss, 1 time in 256.', 'There are no held items and no weather.']) +
+      (YEL ? noteCard('Battle rules', ['Ghost moves are super effective on Psychic Pokémon. Poison is super effective on Bug, but Bug no longer on Poison.',
+        'The faster a Pokémon’s species, the more often it lands critical hits. Slash, Razor Leaf, Karate Chop and Crabhammer are eight times as likely to.',
+        'Focus Energy and Dire Hit now work. They make critical hits four times as likely.', 'Razor Wind and Skull Bash hit at once, and the user rests in the next turn. Sky Attack hits at once.', 'Self-Destruct has power 200, Explosion 250.',
+        'The stat moves of your opponents no longer miss 1 time in 4.', 'There are no held items and no weather.']) : '') +
+      (YEL ? '' : noteCard('Old battle rules', ['Ghost moves have no effect on Psychic Pokémon. Bug and Poison are super effective against each other.', 'The faster a Pokémon’s species, the more often it lands critical hits. Slash, Razor Leaf, Karate Chop and Crabhammer almost always do with a fast Pokémon.',
+        'Moves with 100% accuracy can still miss, 1 time in 256.', 'There are no held items and no weather.'])) +
       dvNote() + splitNote() + ratesNote(false);
   }
 
@@ -6786,7 +6825,7 @@ window.RPAPP = function (BOOT) {
     if (g && g.complete && g.naturalWidth) {
       ctx.save(); ctx.beginPath(); ctx.arc(x, y, R, 0, 6.2832); ctx.clip();
       const n = g.naturalWidth, c = n > 70 ? 42 : n > 60 ? 36 : 32;    // pictures of 80, 64 and 56 pixels
-      const hd = (MAPD.heads || {})[src.replace(/^img\/trainer\d?\/|\.png$/g, '').replace(KIN + '/', '')] || [n / 2, n / 14];
+      const hd = (MAPD.heads || {})[src.replace(/^img\/trainer\d?\/|\.png$/g, '').replace((LEG ? GAME : KIN) + '/', '')] || [n / 2, n / 14];
       ctx.drawImage(g, hd[0] - c / 2, hd[1] - 4, c, c, x - R, y - R, 2 * R, 2 * R); // head and shoulders
       ctx.restore();
     }

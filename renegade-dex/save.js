@@ -151,6 +151,8 @@
     if (b[at] > max) return;
     for (let i = 0; i < b[at]; i++) { const id = b[at + 1 + (single ? i : 2 * i)], c = single ? 1 : b[at + 2 + 2 * i]; if (id && id !== 255) n[id] = (n[id] || 0) + c; }
   }
+  // A list ends with 255 right after its last item
+  const isList = (b, at, max, single) => b[at] <= max && b[at + 1 + (single ? 1 : 2) * b[at]] === 255;
   const bagOf = n => Object.keys(n).map(i => [+i, n[i]]);
   function one(b, o, nick, m, id, ot, dv) {
     const mv = [0, 1, 2, 3].map(i => b[o + m + i]).filter(Boolean);
@@ -163,15 +165,17 @@
       return id && b[o] === sp ? Object.assign(one(b, o, nick, 8, id, o + 12, o + 27), { lv: b[o + lv] }) : null;
     };
     const t = team1(b, 0x2F2C, 44, get(33)), n = {};
+    // Yellow Legacy has room for 39 more items in the bag, so what follows stands 78 bytes later
+    const yl = isList(b, 0x2834, 50) && (b[0x289A] & 127) < 12 ? 0x4E : 0;
     // Yellow keeps the happiness of Pikachu where Red and Blue have nothing
-    const out = gbOut(b, b[0x271C] ? 'ye' : 'rb', 0x2598, t);
-    list1(b, 0x25C9, 20, n); list1(b, 0x27E6, 50, n);
-    out.bag = bagOf(n); out.badges = bits(b[0x2602]);
+    const out = gbOut(b, yl ? 'yel' : b[0x271C] ? 'ye' : 'rb', 0x2598, t);
+    list1(b, 0x25C9, yl ? 59 : 20, n); list1(b, 0x27E6 + yl, 50, n);
+    out.bag = bagOf(n); out.badges = bits(b[0x2602 + yl]);
     // The open box has its own place. The others are only there once the player has changed the box
-    const now = b[0x284C] & 127;
+    const box = b[0x284C + yl], now = box & 127;
     for (let i = 0; i < 12; i++) {
       if (i === now) box1(out, b, 0x30C0, i, 33, get(3));
-      else if (b[0x284C] & 128) box1(out, b, (i < 6 ? 0x4000 : 0x6000) + i % 6 * 0x462, i, 33, get(3));
+      else if (box & 128) box1(out, b, (i < 6 ? 0x4000 : 0x6000) + i % 6 * 0x462, i, 33, get(3));
     }
     return out;
   }
@@ -184,10 +188,12 @@
       const id = b[o];
       return id >= 1 && id <= 251 ? Object.assign(one(b, o, nick, 2, id, o + 6, o + 21), { item: b[o + 1], lv: b[o + 31], egg: sp === 253 }) : null;
     };
-    const t = team1(b, cr ? 0x2865 : 0x288A, 48, get), out = gbOut(b, cr ? 'cr' : 'gs', 0x200B, t), n = {}, at = cr ? 0x23E7 : 0x23E6;
+    const t = team1(b, cr ? 0x2865 : 0x288A, 48, get), n = {}, at = cr ? 0x23E7 : 0x23E6;
+    // Crystal Legacy has room for 84 items, which moves the lists behind them. Its TM numbers have no gaps
+    const cl = cr && isList(b, at + 0xE3, 25, true) && isList(b, at + 0x168, 12), out = gbOut(b, cl ? 'crl' : cr ? 'cr' : 'gs', 0x200B, t);
     // 50 TMs and 7 HMs have a place each, with two gaps in their numbers
-    for (let i = 0; i < 57; i++) if (b[at + i]) n[0xBF + i + (i > 3 ? 1 : 0) + (i > 27 ? 1 : 0)] = b[at + i];
-    list1(b, at + 0x39, 20, n); list1(b, at + 0x63, 26, n, true); list1(b, at + 0x7E, 12, n); list1(b, at + 0x98, 50, n);
+    for (let i = 0; i < 57; i++) if (b[at + i]) n[cl ? 0xC1 + i : 0xBF + i + (i > 3 ? 1 : 0) + (i > 27 ? 1 : 0)] = b[at + i];
+    (cl ? [[0x39, 84], [0xE3, 25, true], [0x168, 12], [0x1B5, 50]] : [[0x39, 20], [0x63, 26, true], [0x7E, 12], [0x98, 50]]).forEach(l => list1(b, at + l[0], l[1], n, l[2]));
     out.bag = bagOf(n); out.badges = bits(b[at - 2]) + bits(b[at - 1]);
     for (let i = 0; i < 14; i++) box1(out, b, (i < 7 ? 0x4000 : 0x6000) + i % 7 * 0x450, i, 32, get);
     return out;
@@ -291,7 +297,7 @@
   }
 
   // Item, move and ability names of a Pokémon in the game (Platinum and Renegade Platinum write the same file)
-  const LIKE = { ye: 'rb', rp: 'pt', hgss: 'pt', dp: 'pt', b2w2: 'bw', rs: 'em', gs: 'cr', bbvw: 'bw', bb2: 'b2w2', bb2r: 'b2w2', sgss: 'hgss', fro: 'fr' };
+  const LIKE = { ye: 'rb', yel: 'rb', crl: 'cr', rp: 'pt', hgss: 'pt', dp: 'pt', b2w2: 'bw', rs: 'em', gs: 'cr', bbvw: 'bw', bb2: 'b2w2', bb2r: 'b2w2', sgss: 'hgss', fro: 'fr' };
   const itemName = (g, i) => (IDS.it[g] || {})[i] || (LIKE[g] ? itemName(LIKE[g], i) : '');
   const moveName = (g, i) => (g === 'rp' && IDS.mvrp[i]) || ((IDS.mvh || {})[g] || {})[i] || IDS.mv[i] || '';
 

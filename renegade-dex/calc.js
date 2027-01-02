@@ -79,6 +79,8 @@
     const info = (root.RPGAMES || {})[name] || {}, game = info.like || name;
     const gen = game === 'hfg' ? 9 : game === 'bw' || game === 'bbvw' || game === 'b2w2' ? 5 : game === 'em' || game === 'fr' || game === 'rs' ? 3 : game === 'rb' || game === 'ye' ? 1 : game === 'gs' || game === 'cr' ? 2 : 4;
     let list = parseTable(gen === 1 ? RB_TABLE : PT_TABLE);
+    // Yellow Legacy corrects two entries of the chart
+    if (name === 'yel') list = list.filter(e => !(e[0] === 'bug' && e[1] === 'poison')).map(e => (e[0] === 'ghost' && e[1] === 'psychic' ? [e[0], e[1], 2] : e));
     if (game === 'rp' || game === 'hfg' || info.fairy) {
       list = list.filter(e => !((e[0] === 'ghost' || e[0] === 'dark') && e[1] === 'steel'));
       list = list.concat(parseTable(RP_FAIRY));
@@ -93,7 +95,9 @@
       }));
       return m;
     };
-    return { list: list, ghost: ghost, mult: mult, game: game, gen: gen };
+    // phys: the types of physical moves before Generation 4. The two Legacy hacks made Ghost special, and Crystal Legacy made Dark physical
+    const legacy = name === 'yel' || name === 'crl', phys = legacy ? PHYS3.filter(t => t !== 'ghost').concat(name === 'crl' ? 'dark' : []) : PHYS3;
+    return { list: list, ghost: ghost, mult: mult, game: game, gen: gen, own: name, legacy: legacy, phys: phys };
   }
   const uniqTypes = t => t.filter((x, i) => x && t.indexOf(x) === i);
 
@@ -831,7 +835,7 @@
   const BADGE_TYPES2 = ['flying', 'bug', 'normal', 'ghost', 'fighting', 'steel', 'ice', 'dragon', 'rock', 'water', 'electric', 'grass', 'poison', 'psychic', 'fire', 'ground'];
   // A stat in battle (k as in stats): stage, Badges of the player, burn and paralysis. The Storm and the Mineral Badge
   // count as the 5th and 6th, in the order of the story.
-  function statGB(m, k) {
+  function statGB(m, k, fixed) {
     const b = m.badges || 0, st = m.boosts || [], stage = m.gen === 1 && k === 4 ? st[2] : st[k - 1];
     let v = stageGB(m.stats[k], stage);
     const at = m.gen === 1 ? { 1: 1, 2: 3, 5: 5, 3: 7, 4: 7 } : { 1: 1, 5: 3, 2: 6, 3: 7 };
@@ -839,7 +843,7 @@
     if (m.gen === 2 && k === 4 && b >= 7) {
       // The Glacier Badge looks at the wrong value: it raises Sp. Def only for some values of Sp. Atk
       const x = eighth(stageGB(m.stats[3], st[2]));
-      if (((x >> 8) - 3 - ((x & 255) < 231 ? 1 : 0)) & 1) v = eighth(v);
+      if (fixed || ((x >> 8) - 3 - ((x & 255) < 231 ? 1 : 0)) & 1) v = eighth(v);
     }
     if (k === 1 && m.status === 'brn') v = Math.max(1, floor(v / 2));
     if (k === 5 && m.status === 'par') v = Math.max(1, floor(v / 4));
@@ -850,7 +854,7 @@
     return { type: HP_TYPES[4 * (dv[1] & 3) + (dv[2] & 3)], bp: floor((5 * top + (dv[3] & 3)) / 2) + 31 };
   }
   const pct255 = p => floor(p * 255 / 100);
-  function accuracyGB(att, def, mv, fx, w) {
+  function accuracyGB(att, def, mv, fx, w, own) {
     const g1 = att.gen === 1, out = n => ({ pct: Math.round(Math.max(0, Math.min(255, n)) / 256 * 1000) / 10, sure: false });
     if (hasFx(fx, 'ohko')) {
       if (g1) return statGB(att, 5) < statGB(def, 5) ? { pct: 0, sure: false } : out(pct255(30));
@@ -863,13 +867,17 @@
     n = Math.max(1, Math.min(255, floor(n * T[6 + a] / 100)));
     n = Math.max(1, Math.min(255, floor(n * T[6 - e] / 100)));
     if (!g1 && normItem(def.item) === 'BrightPowder') n = Math.max(0, n - 20);
-    if (!g1 && n >= 255) return { pct: 100, sure: false };
+    if ((!g1 || own === 'yel') && n >= 255) return { pct: 100, sure: false };
     return out(n);
   }
-  function critGB(att, fx) {
+  function critGB(att, fx, own) {
     if (['fixed', 'level', 'half', 'ohko', 'psywave', 'counter', 'mcoat', 'bide', 'future'].some(k => hasFx(fx, k) || fxValue(fx, k) != null)) return 0;
     if (att.gen === 1) {
       let b = floor((att.base || att.stats)[5] / 2);
+      if (own === 'yel') {                           // Focus Energy works, and 255 is always a critical hit outside of its hard mode
+        b = Math.min(255, (hasFx(fx, 'crit') ? (att.base || att.stats)[5] * 4 : b) * (att.focusEnergy ? 4 : 1));
+        return b === 255 ? 1 : b / 256;
+      }
       b = att.focusEnergy ? floor(b / 2) : Math.min(255, b * 2);
       b = hasFx(fx, 'crit') ? Math.min(255, Math.min(255, b * 2) * 2) : floor(b / 2);
       return b / 256;
@@ -885,15 +893,15 @@
     const attMax = att.stats[0], attHP = Math.max(1, Math.min(att.hp == null ? attMax : att.hp, attMax));
     let type = mv[1], bp = mv[3] || 0;
     if (hasFx(fx, 'hp')) { const h = hiddenPower2(att.iv || [15, 15, 15, 15, 15, 15]); type = h.type; bp = h.bp; }
-    if (mv[2] !== 'status') res.cat = PHYS3.indexOf(type) >= 0 ? 'physical' : 'special';
-    res.acc = accuracyGB(att, def, mv, fx, w);
+    if (mv[2] !== 'status') res.cat = chart.phys.indexOf(type) >= 0 ? 'physical' : 'special';
+    res.acc = accuracyGB(att, def, mv, fx, w, chart.own);
     if (mv[2] === 'status') { res.status = true; return res; }
     res.type = type;
-    res.crit = critGB(att, fx);
+    res.crit = critGB(att, fx, chart.own);
     let fixed = fixedDamage(att, def, mv, fx, hp, attHP);
     if (hasFx(fx, 'psywave')) {
       const vals = [];
-      for (let r = 1; r < Math.max(2, att.lv + floor(att.lv / 2)); r++) vals.push(r);
+      for (let r = chart.legacy ? att.lv : 1; r < Math.max(chart.legacy ? att.lv + 1 : 2, att.lv + floor(att.lv / 2)); r++) vals.push(r);
       fixed = { dist: distFrom(vals) };
     }
     const eff = typeEffect(att, def, type, chart, fx);
@@ -921,11 +929,14 @@
     const phys = res.cat === 'physical', noRoll = hasFx(fx, 'flail'), typeless = hasFx(fx, 'future'), stab = !typeless && !hasFx(fx, 'struggle') && att.types.indexOf(type) >= 0;
     const one = (power, crit, times) => {
       const ka = phys ? 1 : 3, kd = phys ? 2 : 4, bo = m => (m.boosts || [])[(m.gen === 1 && !phys) || m === att ? (phys ? 0 : 2) : (phys ? 1 : 3)] || 0;
-      const plain = crit && (g1 || bo(att) <= bo(def));          // crits that ignore stages, Badges, burn and screens
-      let A = plain ? att.stats[ka] : statGB(att, ka), D = plain ? def.stats[kd] : statGB(def, kd) * ((phys ? field.reflect : field.lightScreen) ? 2 : 1);
+      // Crystal Legacy compares the stages of Attack and Defense for most special moves of the opponent too
+      const mix2 = chart.own === 'crl' && att.foe && !phys && type !== 'ghost', as = m => (m.boosts || [])[m === att ? 0 : 1] || 0;
+      const plain = crit && (g1 || (mix2 ? as(att) <= as(def) : chart.own === 'crl' && att.foe && type === 'dark' ? ((att.boosts || [])[2] || 0) <= ((def.boosts || [])[3] || 0) : bo(att) <= bo(def))); // crits that ignore stages, Badges, burn and screens
+      let A = plain ? att.stats[ka] : statGB(att, ka, chart.legacy), D = plain ? def.stats[kd] : statGB(def, kd, chart.legacy) * ((phys ? field.reflect : field.lightScreen) ? 2 : 1);
       if (!g1) {
         if (phys && att.item === 'Thick Club' && (att.id === 104 || att.id === 105)) A *= 2;
         if (!phys && att.item === 'Light Ball' && att.id === 25) A *= 2;
+        if (chart.legacy) A = Math.min(999, A);
       }
       if (g1) { if (A > 255 || D > 255) { A = Math.max(1, floor(A / 4) & 255); D = Math.max(1, floor(D / 4) & 255); } }
       else if (gs) { if (A > 255 || D > 255) { A = Math.max(1, floor(A / 4)) & 255; D = Math.max(1, Math.max(1, floor(D / 4)) & 255); } }
