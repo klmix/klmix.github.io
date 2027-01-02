@@ -158,4 +158,9 @@ const REASONS = {
     Steel: "Iron breaks fairy magic."
   }
 };
-if (typeof module !== "undefined") module.exports = { REASONS };
+// Only in the chart of generations 2 to 5.
+const OLD_REASONS = {
+  Ghost: { Steel: "You can't scare a robot." },
+  Dark: { Steel: "Dirty tricks don't work on a machine." }
+};
+if (typeof module !== "undefined") module.exports = { REASONS, OLD_REASONS };

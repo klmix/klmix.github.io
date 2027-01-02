@@ -15,6 +15,7 @@ const RULES = {
 };
 const MULTS = [[0, "0×", "No effect"], [0.25, "¼×", "Barely"], [0.5, "½×", "Not very"], [1, "1×", "Normal"], [2, "2×", "Super"], [4, "4×", "Double super"]];
 const TAP = window.matchMedia("(hover: hover)").matches ? "Click" : "Tap";
+const esc = text => text.replace(/[&<>"]/g, c => "&#" + c.charCodeAt(0) + ";"); // for text the player wrote
 const label = m => MULTS.find(x => x[0] === m)[1];
 
 /* ---------- Building blocks ---------- */
@@ -38,6 +39,7 @@ const chip = (type, extra) => "<span class='chip' style='" + paint(type) + "'" +
 const panel = types => '<div class="panel">' + types.map(t => '<div class="half" style="' + paint(t) + '">' + icon(t) + t + "</div>").join("") + "</div>";
 const bar = (cls, share) => '<div class="bar ' + cls + '"><i style="transform:scaleX(' + share + ')"></i></div>';
 const setBar = (el, share) => { el.firstElementChild.style.transform = "scaleX(" + Math.max(0, Math.min(1, share)) + ")"; };
+const PEN = line("M4.5 19.5l1-4.2L16.2 4.6a1.6 1.6 0 0 1 2.3 0l.9.9a1.6 1.6 0 0 1 0 2.3L8.7 18.5z");
 const plural = (n, word) => n + " " + word + (n === 1 ? "" : "s");
 
 /* Badges and the level shield are cut octagons, lit from the top left. */
@@ -119,8 +121,8 @@ function drawPlay() {
     MODES[id].art.map(t => t ? '<div class="half" style="' + paint(t) + '">' + icon(t) + "</div>" : '<div class="half unknown">?</div>').join("") +
     "</div><b>" + MODES[id].name + "</b><span>" + record(id) + "</span></button>";
 
-  const goal = next ? { look: paint(next), art: icon(next), name: next + " Gym is next", note: won + " of 18 badges", type: next }
-    : { look: "--c:#3a2d78;color:#ffd257", art: CROWN, name: "Champion battle", note: game.champion ? "Won. Play it again any time" : "You have all 18 badges", type: "Champion" };
+  const goal = next ? { look: paint(next), art: icon(next), name: next + " Gym is next", note: won + " of " + TYPES.length + " badges", type: next }
+    : { look: "--c:#3a2d78;color:#ffd257", art: CROWN, name: "Champion battle", note: game.champion ? "Won. Play it again any time" : "You have all " + TYPES.length + " badges", type: "Champion" };
 
   $("play").innerHTML =
     '<div class="me"><div class="shield" role="img" aria-label="Level ' + lv.level + '">' + shield(lv.level) + "</div>" +
@@ -128,9 +130,9 @@ function drawPlay() {
       '<button class="days" data-do="days" aria-label="Day streak ' + days + ", " + today + " of " + DAILY_GOAL + ' right answers today">' + dayRing(now) + "<span>" + (days === 1 ? "day" : "days") + "</span></button>" +
       '<button class="square" data-do="settings" aria-label="Settings">' + SLIDERS + "</button></div>" +
     '<button class="hero key" data-do="gym" data-type="' + goal.type + '"><div class="lead" style="' + goal.look + '">' + goal.art + '</div><div class="say"><b>' + goal.name + "</b>" +
-      bar("gold", won / 18) + "<span>" + goal.note + "</span></div>" + NEXT + "</button>" +
+      bar("gold", won / TYPES.length) + "<span>" + goal.note + "</span></div>" + NEXT + "</button>" +
     '<div class="seg">' + Object.keys(RULES).map(r => '<button data-do="rules" data-rules="' + r + '" aria-pressed="' + (r === game.rules) + '">' + RULES[r].name + "</button>").join("") + "</div>" +
-    '<p class="note">' + RULES[game.rules].note + "</p>" +
+    '<p class="note">' + RULES[game.rules].note + (game.old ? " Type chart of generations 2 to 5." : "") + "</p>" +
     ["rate", "pick"].map(kind => "<h2>" + ASK[kind] + '</h2><div class="tiles">' + Object.keys(MODES).filter(id => MODES[id].kind === kind).map(tile).join("") + "</div>").join("");
 
   requestAnimationFrame(() => requestAnimationFrame(() => { const b = $("play").querySelector(".bar.exp"); if (b) setBar(b, lv.share); }));
@@ -139,22 +141,25 @@ function drawPlay() {
 const STATE = ["not won yet", "won", "won, gold"];
 
 function drawGyms() {
-  const won = wonGyms(), gold = won.filter(t => game.gyms[t] === 2).length, next = nextGym(), open = won.length === 18;
+  const won = wonGyms(), gold = won.filter(t => game.gyms[t] === 2).length, next = nextGym(), open = won.length === TYPES.length;
   $("gyms").innerHTML = "<h1>Gyms</h1>" +
-    '<div class="count"><span><b>' + won.length + "</b> of 18 badges</span><span>" + (gold ? "<b>" + gold + "</b> gold" : "") + "</span></div>" + bar("gold", won.length / 18) +
+    '<div class="count"><span><b>' + won.length + "</b> of " + TYPES.length + " badges</span><span>" + (gold ? "<b>" + gold + "</b> gold" : "") + "</span></div>" + bar("gold", won.length / TYPES.length) +
     '<div class="case">' + TYPES.map(t => '<button data-do="gym" data-type="' + t + '" aria-label="' + t + " Gym, " + STATE[game.gyms[t] || 0] + '"' + (t === next ? ' class="next"' : t === fresh ? ' class="fresh"' : "") + ">" +
       badge(t, game.gyms[t]) + "<b>" + t + "</b>" + (t === next ? "<i>Next</i>" : "") + "</button>").join("") + "</div>" +
     '<button class="goal key" data-do="gym" data-type="Champion">' + crest(game.champion) + "<div><b>Champion battle</b><span>" +
-      (game.champion ? "Won" + (game.champion === 2 ? ", gold" : "") : open ? "Open now" : "Opens when you have all 18 badges") + "</span></div>" + NEXT + "</button>";
+      (game.champion ? "Won" + (game.champion === 2 ? ", gold" : "") : open ? "Open now" : "Opens when you have all " + TYPES.length + " badges") + "</span></div>" + NEXT + "</button>";
   fresh = null;
 }
 
-/* ---------- Look up: what hits one or two types hard ---------- */
+/* ---------- Look up: what hits one or two types hard, or what up to four attacks hit ---------- */
 
-let looked = []; // the types chosen here, oldest first
+let side = "def", looked = [], moves = [], allPairs = false; // the types chosen for each side, oldest first
+const chosen = () => side === "def" ? looked : moves;
+const choose = list => { if (side === "def") looked = list; else moves = list; allPairs = false; drawFound(); };
 
 function drawLookup() {
-  $("lookup").innerHTML = '<h1>Look up</h1><div class="lookgrid">' + TYPES.map(t =>
+  $("lookup").innerHTML = '<div class="lookhead"><h1>Look up</h1><div class="seg two">' + [["def", "Defending"], ["atk", "Attacking"]].map(x =>
+    '<button data-do="side" data-side="' + x[0] + '" aria-pressed="' + (x[0] === side) + '">' + x[1] + "</button>").join("") + '</div></div><div class="lookgrid">' + TYPES.map(t =>
     '<button data-do="look" data-type="' + t + '" style="' + paint(t) + '">' + icon(t) + "<b>" + t + "</b></button>").join("") + '</div><div id="found"></div>';
   // large system text: fewer, wider buttons
   const grid = $("lookup").querySelector(".lookgrid");
@@ -164,16 +169,27 @@ function drawLookup() {
 
 /* Only this part changes on a tap, so the type buttons never move. */
 function drawFound() {
-  document.querySelectorAll(".lookgrid button").forEach(b => b.setAttribute("aria-pressed", looked.indexOf(b.dataset.type) >= 0));
-  if (!looked.length) { $("found").innerHTML = '<p class="empty">Choose one or two types to see what they are weak to.</p>'; return; }
-  const row = m => {
-    const types = TYPES.filter(t => effect(t, looked) === m);
-    return !types.length ? "" : '<div class="vs"><b>' + label(m) + "</b><div>" + types.map(t => '<button data-do="because" data-type="' + t + '">' + chip(t) + "</button>").join("") + "</div></div>";
-  };
+  const picked = chosen(), hit = defs => side === "def" ? 0 : Math.max.apply(null, moves.map(a => effect(a, defs))); // by the best of the attacks
+  document.querySelectorAll(".lookgrid button").forEach(b => b.setAttribute("aria-pressed", picked.indexOf(b.dataset.type) >= 0));
+  if (!picked.length) {
+    $("found").innerHTML = '<p class="empty">' + (side === "def" ? "Choose one or two types to see what they are weak to." : "Choose up to four attacking types to see what they hit hard.") + "</p>";
+    return;
+  }
+  const line = (m, items) => !items.length ? "" : '<div class="vs"><b>' + label(m) + "</b><div>" + items.join("") + "</div></div>";
+  const row = m => line(m, TYPES.filter(t => (side === "def" ? effect(t, looked) : hit([t])) === m).map(t => '<button data-do="because" data-type="' + t + '">' + chip(t) + "</button>"));
   const group = (name, mults) => { const rows = mults.map(row).join(""); return rows && "<h2>" + name + "</h2>" + rows; };
-  $("found").innerHTML = '<div class="looked">' + panel(looked) + '<button class="square" data-do="unlook" aria-label="Clear">' + CROSS + "</button></div>" +
-    group("Weak to", [4, 2]) + group("Resists", [0.5, 0.25]) + group("Takes no damage from", [0]) +
-    '<p class="note">All other types do normal damage. ' + TAP + " a type to see why.</p>";
+  let html = '<div class="looked' + (picked.length > 2 ? " many" : "") + '">' + panel(picked) + '<button class="square" data-do="unlook" aria-label="Clear">' + CROSS + "</button></div>";
+  if (side === "def") {
+    html += (group("Weak to", [4, 2]) || '<h2>No weakness</h2><p class="note">Nothing does more than normal damage.</p>') + group("Resists", [0.5, 0.25]) + group("Takes no damage from", [0]) +
+      '<p class="note">All other types do normal damage. ' + TAP + " a type to see why.</p>";
+  } else {
+    const safe = PAIRS.filter(p => hit(p) < 1), it = moves.length === 1 ? "it" : "all of them";
+    html += group("Hits hard", [2]) + group("Resisted by", [0.5, 0]) + '<p class="note">All other types take normal damage. ' + TAP + " a type to see why.</p>" +
+      "<h2>" + (safe.length ? plural(safe.length, "dual type") + (safe.length === 1 ? " resists " : " resist ") + it : "No dual type resists " + it) + "</h2>" +
+      (safe.length > 12 && !allPairs ? '<button class="plain" data-do="pairs">Show all ' + safe.length + "</button>"
+        : [0.5, 0.25, 0].map(m => line(m, safe.filter(p => hit(p) === m).map(p => '<span class="both">' + p.map(t => chip(t)).join("") + "</span>"))).join(""));
+  }
+  $("found").innerHTML = html;
 }
 
 const percent = r => Math.round(100 * r[1] / r[0]) + "%";
@@ -194,7 +210,7 @@ function drawStats() {
     "<tr><td>" + (MODES[id].kind === "rate" ? "How effective" : "Best attack") + "<small class='under'>" + MODES[id].name + "</small></td><td>" +
     (stats.modes[id] ? percent(stats.modes[id]) : "<i>-</i>") + "</td>" + cell(best(id)) + cell(game.time[id]) + cell(game.lives[id]) + "</tr>").join("") + "</table>";
 
-  const missed = Object.keys(stats.questions).map(k => ({ k: k, r: stats.questions[k] })).filter(x => x.r[0] > x.r[1])
+  const missed = Object.keys(stats.questions).map(k => ({ k: k, r: stats.questions[k] })).filter(x => x.r[0] > x.r[1] && (!game.old || x.k.indexOf("Fairy") < 0))
     .sort((a, b) => (b.r[0] - b.r[1]) - (a.r[0] - a.r[1]) || a.r[1] / a.r[0] - b.r[1] / b.r[0]).slice(0, 8);
   if (missed.length) {
     html += "<h2>Missed most</h2><ul class='missed'>" + missed.map(x => {
@@ -215,19 +231,21 @@ function drawStats() {
 
 /* ---------- Sheets ---------- */
 
-let sheetTimer, sheetClosed = null;
+let sheetTimer, sheetClosed = null, sheetBack = null; // sheetBack: returns to the sheet below this one
 
 function openSheet(html, closed) {
   clearTimeout(sheetTimer);
   $("card").innerHTML = html;
   $("sheet").hidden = false;
   sheetClosed = closed || null;
+  sheetBack = null;
   $("card").scrollTop = 0;
   $("card").getBoundingClientRect(); // so the slide-in starts from the closed position
   $("sheet").classList.add("in");
   $("card").focus({ preventScroll: true });
 }
 function closeSheet() {
+  if (sheetBack) { const f = sheetBack; sheetBack = null; return f(); }
   const f = sheetClosed;
   sheetClosed = null;
   $("sheet").classList.remove("in");
@@ -239,9 +257,9 @@ const sheetOpen = () => $("sheet").classList.contains("in");
 
 function gymSheet(type) {
   if (type === "Champion") {
-    const left = 18 - wonGyms().length;
+    const left = TYPES.length - wonGyms().length;
     openSheet('<div class="intro">' + crest(game.champion) + "<div><h2>Champion battle</h2><p>" +
-      (left ? "Win all 18 gyms to open it. " + left + " to go." : "20 dual-type questions. Get them all right before your third mistake.") + "</p></div></div>" +
+      (left ? "Win all " + TYPES.length + " gyms to open it. " + left + " to go." : "20 dual-type questions. Get them all right before your third mistake.") + "</p></div></div>" +
       (left ? '<button class="main" data-do="close">OK</button>' : '<button class="main" data-do="battle" data-type="Champion">Start battle</button>'));
     return;
   }
@@ -260,10 +278,77 @@ function gymSheet(type) {
 }
 
 function settingsSheet() {
+  const more = (what, name, note) => '<button class="switch" data-do="' + what + '"><div><b>' + name + "</b><span>" + note + "</span></div>" + NEXT + "</button>";
   const row = (key, name, note) => '<button class="switch" role="switch" data-do="toggle" data-key="' + key + '" aria-checked="' + game[key] + '"><div><b>' + name + "</b><span>" + note + "</span></div><i></i></button>";
   openSheet("<h2>Settings</h2>" + (window.Native ? row("sound", "Sound", "Stays quiet while your phone is on silent") + row("buzz", "Vibration", "A short buzz when you answer")
     : row("sound", "Sound", "Plays when you answer")) +
+    row("old", "Older games", "Type chart of generations 2 to 5. No Fairy, and Steel resists Ghost and Dark.") +
+    more("hints", "Hints", "Read them all and write your own") + more("transfer", "Move progress", "Between the app and the website") +
     '<button class="main" data-do="close">Done</button>');
+}
+
+/* ---------- Your own hints ---------- */
+
+function hintsSheet() {
+  const row = (a, d) => '<button class="hintrow" data-do="edit" data-atk="' + a + '" data-def="' + d + '">' + chip(d) + "<b>" + label(single(a, d)) + '</b><span data-hint="' + a + ">" + d + '">' + esc(hint(a, d)) + "</span>" + PEN + "</button>";
+  openSheet("<h2>Hints</h2><p>" + TAP + ' one to write your own.</p><div class="hints" tabindex="-1">' + TYPES.map(a => "<h3>" + a + " attacks</h3>" +
+    [2, 0.5, 0].map(m => TYPES.filter(d => single(a, d) === m).map(d => row(a, d)).join("")).join("")).join("") + '</div><button class="main" data-do="close">Done</button>');
+}
+
+let editing; // [attack, defender] of the hint in the open editor
+
+/* Opens above the quiz, the result or another sheet, and goes back to it. */
+function editHint(atk, def) {
+  const below = sheetOpen() ? Array.from($("card").childNodes) : null;
+  const scrolls = below && below.concat($("card")).map(e => [e, e.scrollTop]), asked = run && !run.over ? q : null;
+  if (asked) hold();
+  editing = [atk, def];
+  const own = hints[atk + ">" + def] !== undefined;
+  openSheet('<h2>Change hint</h2><div class="matchup">' + chip(atk) + "<span>on</span>" + chip(def) + "<b>" + label(single(atk, def)) + "</b></div>" +
+    '<textarea id="text" rows="3" maxlength="' + HINT_LENGTH + '" aria-label="Hint" enterkeyhint="done">' + esc(hint(atk, def)) + "</textarea>" +
+    (own ? '<p class="was">Original: ' + original(atk, def) + "</p>" : "") +
+    '<button class="main" data-do="save">Save</button>' +
+    (own ? '<button class="plain" data-do="original">Use the original</button>' : '<button class="plain" data-do="close">Cancel</button>'),
+    asked && (() => { if (run && !run.over && q === asked) { fitFeedback(); linger(); } }));
+  if (below) sheetBack = () => {
+    $("card").textContent = "";
+    below.forEach(e => $("card").appendChild(e));
+    scrolls.forEach(x => { x[0].scrollTop = x[1]; });
+    showHint(atk, def);
+    $("card").focus({ preventScroll: true });
+  };
+  const t = $("text");
+  t.focus();
+  t.setSelectionRange(t.value.length, t.value.length);
+  t.addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); e.stopPropagation(); actions.save(); } });
+}
+function saveHint(text) {
+  const key = editing.join(">");
+  text = text.replace(/\s+/g, " ").trim().slice(0, HINT_LENGTH);
+  if (text && text !== original(editing[0], editing[1])) hints[key] = text; else delete hints[key];
+  saveHints();
+  showHint(editing[0], editing[1]);
+  closeSheet();
+}
+/* Puts the hint into every place on the page that shows it. */
+function showHint(atk, def) {
+  document.querySelectorAll("[data-hint]").forEach(e => { if (e.dataset.hint === atk + ">" + def) e.textContent = hint(atk, def); });
+}
+
+/* ---------- Progress from another device ---------- */
+
+function transferSheet() {
+  openSheet("<h2>Move progress</h2><p>Copy the code here, send it to your other device and paste it there. It holds your level, badges, stats and own hints.</p>" +
+    '<textarea id="code" rows="2" readonly aria-label="Your code">' + packProgress(progress()) + '</textarea><button class="main" data-do="copy">Copy code</button>' +
+    '<h3>Add a code from your other device</h3><textarea id="text" rows="2" placeholder="Paste it here" aria-label="Code from your other device" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea>' +
+    '<p id="error" role="status">Nothing here gets lost. The higher level, record or badge stays.</p><button class="main" data-do="add">Add progress</button><button class="plain" data-do="close">Close</button>');
+}
+function copyText(box) {
+  if (window.Native && Native.copy) { Native.copy(box.value); return true; }
+  box.focus();
+  box.select();
+  box.setSelectionRange(0, box.value.length);
+  try { return document.execCommand("copy"); } catch (e) { return false; }
 }
 
 /* ---------- Quiz ---------- */
@@ -379,7 +464,10 @@ function ask() {
 }
 
 /* One line per type pair: what it does and the memory hook for it. */
-const reason = (atk, def) => (REASONS[atk] || {})[def] || "No special link, so normal damage.";
+const original = (atk, def) => (game.old && (OLD_REASONS[atk] || {})[def]) || (REASONS[atk] || {})[def] || "";
+const hint = (atk, def) => typeof hints[atk + ">" + def] === "string" ? hints[atk + ">" + def] : original(atk, def);
+const reason = (atk, def) => single(atk, def) === 1 ? "No special link, so normal damage."
+  : '<span data-hint="' + atk + ">" + def + '">' + esc(hint(atk, def)) + '</span>&nbsp;<button class="pen" data-do="edit" data-atk="' + atk + '" data-def="' + def + '" aria-label="Change this hint">' + PEN + "</button>";
 const why = (atk, def) => '<p><span class="pair">' + atk + " on " + def + " " + label(single(atk, def)) + "</span> " + reason(atk, def) + "</p>";
 
 /* What the right answer was, and why. */
@@ -390,7 +478,8 @@ function explain(q, a) {
   const worst = q.defs.slice().sort((x, y) => single(a, x) - single(a, y))[0];
   return {
     head: "Best is " + b + (n ? " or " + plural(n, "other") : "") + ", " + label(top.max),
-    body: q.defs.filter(d => single(b, d) !== 1).map(d => why(b, d)).join("") + (single(a, worst) < 1 ? why(a, worst) : "")
+    body: q.defs.filter(d => single(b, d) !== 1).map(d => why(b, d)).join("") + (single(a, worst) < 1 ? why(a, worst) : "") +
+      (top.max === 1 ? "<p>These two types cover each other, so nothing does more than normal damage.</p>" : "")
   };
 }
 
@@ -481,12 +570,19 @@ function answer(button) {
   const x = explain(q, a);
   $("feedback").innerHTML = "<div><b>" + x.head + "</b><span>" + TAP + " to go on</span></div>" + (quick ? "" : x.body);
   fitFeedback();
-  const ms = quick ? AFTER_WRONG_CLOCK : readTime($("feedback").textContent);
-  const drain = $("wait").firstElementChild;
-  drain.style.animation = "none";
+  linger();
+}
+/* Leaves the explanation up long enough to read it, then moves on. */
+function linger() {
+  const ms = run.rules === "time" ? AFTER_WRONG_CLOCK : readTime($("feedback").textContent), drain = $("wait").firstElementChild;
+  hold();
   drain.getBoundingClientRect();
   drain.style.animation = "drain " + ms + "ms linear forwards";
   timer = setTimeout(move, ms);
+}
+function hold() {
+  clearTimeout(timer);
+  $("wait").firstElementChild.style.animation = "none";
 }
 
 /* A long explanation gets smaller print instead of running off the screen. */
@@ -591,25 +687,43 @@ const actions = {
     else banner(dayRing(now), "Daily goal reached", plural(daysInRow(game, now), "day") + " in a row. Come back tomorrow.");
   },
   settings: settingsSheet,
-  toggle: b => { const k = b.dataset.key; game[k] = !game[k]; saveGame(); b.setAttribute("aria-checked", game[k]); if (k === "sound") Sound.right(3); else buzz(1); },
+  hints: hintsSheet,
+  edit: b => editHint(b.dataset.atk, b.dataset.def),
+  save: () => saveHint($("text").value),
+  original: () => saveHint(""),
+  transfer: transferSheet,
+  copy: b => { b.textContent = copyText($("code")) ? "Copied" : "Hold the code to copy it"; },
+  add: () => {
+    const other = unpackProgress($("text").value);
+    if (!other) { $("error").textContent = $("text").value.trim() ? "That isn't a complete code. Copy it again and paste all of it." : "Paste a code first."; return; }
+    addProgress(other);
+    closeSheet();
+    draw[tab]();
+    const n = Object.keys(stats.modes).reduce((s, id) => s + stats.modes[id][0], 0);
+    banner(shield(levelOf(game.exp)), "Progress added", "Level " + levelOf(game.exp) + ", " + plural(wonGyms().length, "badge") + ", " + plural(n, "answer"));
+  },
+  toggle: b => { const k = b.dataset.key; game[k] = !game[k]; saveGame(); b.setAttribute("aria-checked", game[k]); if (k === "old") { useChart(); drawPlay(); } else if (k === "sound") Sound.right(3); else buzz(1); },
   gym: b => { const t = b.dataset.type; if (run) showTab("gyms"); gymSheet(t); },
   why: b => {
     document.querySelectorAll(".study .on").forEach(x => x.classList.remove("on"));
     b.classList.add("on");
     $("hook").outerHTML = why(b.dataset.atk, b.dataset.def).replace("<p>", '<p class="hook" id="hook">');
   },
+  side: b => { side = b.dataset.side; allPairs = false; drawLookup(); },
   look: b => {
-    const t = b.dataset.type, at = looked.indexOf(t);
-    if (at >= 0) looked.splice(at, 1); else looked = looked.concat(t).slice(-2); // a third type replaces the oldest
-    drawFound();
+    const t = b.dataset.type, list = chosen();
+    choose(list.indexOf(t) >= 0 ? list.filter(x => x !== t) : list.concat(t).slice(side === "def" ? -2 : -4)); // one too many replaces the oldest
   },
-  unlook: () => { looked = []; drawFound(); },
+  unlook: () => choose([]),
+  pairs: () => { allPairs = true; drawFound(); },
   because: b => {
-    const was = b.classList.contains("on"), old = $("found").querySelector(".because");
+    const was = b.classList.contains("on"), old = $("found").querySelector(".because"), t = b.dataset.type;
     if (old) { old.remove(); $("found").querySelector(".on").classList.remove("on"); }
     if (was) return;
     b.classList.add("on");
-    b.closest(".vs").insertAdjacentHTML("afterend", '<div class="because">' + looked.filter(d => single(b.dataset.type, d) !== 1).map(d => why(b.dataset.type, d)).join("") + "</div>");
+    const strong = moves.some(a => single(a, t) === 2); // then only the attacks that hit hard matter
+    const lines = side === "def" ? looked.filter(d => single(t, d) !== 1).map(d => why(t, d)) : moves.filter(a => strong ? single(a, t) === 2 : single(a, t) !== 1).map(a => why(a, t));
+    b.closest(".vs").insertAdjacentHTML("afterend", '<div class="because">' + lines.join("") + "</div>");
   },
   battle: b => { const t = b.dataset.type; closeSheet(); startRun({ rules: "gym", type: t }); },
   close: closeSheet,
@@ -625,7 +739,7 @@ const actions = {
 
 // Runs before everything else, so a tap that skips the wait never answers the next question.
 document.addEventListener("click", e => {
-  if (!run || run.over || !answered || sheetOpen() || e.target.closest("#quit")) return;
+  if (!run || run.over || !answered || sheetOpen() || e.target.closest("#quit, .pen")) return;
   e.stopPropagation();
   if (performance.now() - answeredAt >= SKIP_GUARD) move();
 }, true);
@@ -650,5 +764,14 @@ document.addEventListener("visibilitychange", () => {
   else if (!run && tab === "play") drawPlay(); // the day may have changed
 });
 
+/* Switches to the chart from the settings. */
+function useChart() {
+  setChart(game.old);
+  looked = looked.filter(t => TYPES.indexOf(t) >= 0);
+  moves = moves.filter(t => TYPES.indexOf(t) >= 0);
+  $("answers").className = $("answers").innerHTML = ""; // the buttons are kept between questions
+}
+
 $("quit").innerHTML = CROSS;
+useChart();
 showTab("play");

@@ -33,11 +33,28 @@ let game = Store.load("game", freshGame());
 if (firstTime) game.exp = Object.keys(stats.modes).reduce((n, id) => n + 10 * stats.modes[id][1], 0);
 const saveGame = () => Store.set("game", JSON.stringify(game));
 
+/* The player's own memory hooks, by "Attack>Defender". */
+let hints = Store.load("hints", {});
+const saveHints = () => Store.set("hints", JSON.stringify(hints));
+
+/* Everything that moves to another device. Settings stay where they are. */
+const progress = () => ({ game: game, stats: stats, hints: hints, best: MODE_IDS.reduce((b, id) => { b[id] = best(id); return b; }, {}) });
+function addProgress(other) {
+  const all = mergeProgress(progress(), other);
+  game = all.game;
+  stats = all.stats;
+  hints = all.hints;
+  Store.set("stats", JSON.stringify(stats));
+  saveGame();
+  saveHints();
+  MODE_IDS.forEach(id => { if (all.best[id]) saveBest(id, all.best[id]); });
+}
+
 function eraseAll() {
-  const keep = { sound: game.sound, buzz: game.buzz };
+  const keep = { sound: game.sound, buzz: game.buzz, old: game.old };
   stats = emptyStats();
   game = Object.assign(freshGame(), keep);
   Store.set("stats", JSON.stringify(stats));
   saveGame();
-  ["rateSingle", "rateDuo", "pickSingle", "pickDuo"].forEach(id => saveBest(id, 0));
+  MODE_IDS.forEach(id => saveBest(id, 0));
 }

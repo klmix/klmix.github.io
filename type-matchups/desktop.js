@@ -29,7 +29,7 @@
       return;
     }
     if (playing) {
-      if (go && answered && at !== $("quit")) {
+      if (go && answered && !at.closest("#quit, .pen")) {
         take();
         if (!e.repeat && performance.now() - answeredAt >= SKIP_GUARD) move();
       } else if (!answered && !e.repeat && q.kind === "rate" && /^[1-9]$/.test(e.key)) {

@@ -14,7 +14,8 @@ function freshGame() {
     time: {}, lives: {},                  // records per mode
     longest: 0,                           // most right answers in a row, gyms included
     gyms: {}, champion: 0,                // 1 = won, 2 = won without a mistake
-    rules: "practice", sound: true, buzz: true
+    rules: "practice", sound: true, buzz: true,
+    old: false                            // type chart of generations 2 to 5
   };
 }
 

@@ -21,7 +21,17 @@ const CHART = {
   Steel:    ["#6FAABF", "Ice Rock Fairy", "Fire Water Electric Steel", ""],
   Fairy:    ["#F08AEF", "Fighting Dragon Dark", "Fire Poison Steel", ""]
 };
-const TYPES = Object.keys(CHART);
+const TYPES = [], PAIRS = []; // the types of the chart in use, and every pair of them
+
+/* Generations 2 to 5 had no Fairy, and Steel also resisted Ghost and Dark. */
+function setChart(old) {
+  CHART.Ghost[2] = old ? "Dark Steel" : "Dark";
+  CHART.Dark[2] = old ? "Fighting Dark Steel" : "Fighting Dark Fairy";
+  TYPES.splice.apply(TYPES, [0, TYPES.length].concat(Object.keys(CHART).filter(t => !old || t !== "Fairy")));
+  PAIRS.length = 0;
+  TYPES.forEach((a, i) => TYPES.slice(i + 1).forEach(b => PAIRS.push([a, b])));
+}
+setChart(false);
 
 function single(atk, def) {
   const row = CHART[atk];
@@ -37,9 +47,6 @@ function bestAttackers(defs) {
   const max = Math.max.apply(null, TYPES.map(t => effect(t, defs)));
   return { max: max, types: TYPES.filter(t => effect(t, defs) === max) };
 }
-
-const PAIRS = [];
-TYPES.forEach((a, i) => TYPES.slice(i + 1).forEach(b => PAIRS.push([a, b])));
 
 // Most matchups are neutral, so a plain random draw would be mostly 1×.
 // Pick the answer first, by these weights, then a matchup that has it.
@@ -137,4 +144,4 @@ function championBattle() {
   return makeBattle(list);
 }
 
-if (typeof module !== "undefined") module.exports = { TYPES, PAIRS, CHART, single, effect, bestAttackers, makeDeck, pairsOf, gymBattle, championBattle };
+if (typeof module !== "undefined") module.exports = { setChart, TYPES, PAIRS, CHART, single, effect, bestAttackers, makeDeck, pairsOf, gymBattle, championBattle };
