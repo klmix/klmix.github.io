@@ -1679,9 +1679,11 @@ body.web .pl.start { max-width: 760px; }
 .pl-lines .chip small { margin-left: 7px; font-weight: 700; opacity: .75; font-variant-numeric: tabular-nums; }
 .pl-lines .chip svg { width: 18px; height: 18px; fill: currentColor; margin-right: 4px; }
 .pl-lines .icon-btn { color: var(--muted); }
-.pl-seg { margin: 0 12px 6px; }
+.pl-seg, .pl-solo { margin: 0 12px 6px; }
+.pl-solo button { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mini-note.pl-solon { margin-top: 0; }
 .pl-seg small { display: inline-block; min-width: 18px; margin-left: 6px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: #fff; font-size: 11px; line-height: 18px; opacity: 1; }
-body.web .pl-seg { max-width: 520px; }
+body.web .pl-seg, body.web .pl-solo { max-width: 520px; }
 .c-mine .cpick, .c-their .cpick { margin: 0; padding: 0 9px 6px; }
 .c-mine .cmini, .c-their .cmini { position: relative; width: 68px; background: var(--card); box-shadow: var(--shadow); }
 .c-mine .cmini.on, .c-their .cmini.on { background: linear-gradient(var(--hl), var(--hl)), var(--card); }

@@ -61,7 +61,7 @@ window.RPAPP = function (BOOT) {
   const VER_LABEL = {};
   VERSIONS.forEach(v => { VER_LABEL[v[0]] = v[1]; });
   const DATA_LINE = RP ? `Renegade Platinum v${D.version} data` : `${GAME_NAME} data`;
-  const APP_VERSION = '4.2';
+  const APP_VERSION = '4.2.1';
 
   // ---------------------------------------------------------------- helpers
   const $ = (s, r) => (r || document).querySelector(s);
@@ -1814,7 +1814,7 @@ window.RPAPP = function (BOOT) {
     if (t.bag && t.bag.length) notes.push(bagText(t.bag));
     if (ts.length > 1) {
       notes.push(esc(`${ts[0].n} and ${ts[1].n} fight you together in a double battle.`) +
-        (TR_MATE[ts[0].id].sight ? ' ' + esc('They stand facing each other, so both spot you at once when you walk between them.') : ''));
+        (TR_MATE[ts[0].id].sight ? ' ' + esc('They stand facing each other, so both spot you at once when you walk between them. If only one of them sees you, you fight that one alone, and the battle planner can do both.') : ''));
     }
     if (MODERN && megaNote(sets)) notes.push(megaNote(sets));
     if (t.b && BOSS[t.b]) notes.push(esc('This is a boss battle. The boss page has every version of it.'));
@@ -3758,12 +3758,13 @@ window.RPAPP = function (BOOT) {
     if (isObj(x)) {
       let sets = Array.isArray(x.sets) ? x.sets : [], k = clampInt(p.k, 0, 99, 0);
       // The list of trainer teams changes with the data: then the sets come from the trainer once more
-      if (sets.length && p.nSets !== BSETS.length) { const c = ctxOfLink(String(x.link || '')); sets = c ? c.sets : []; p = Object.assign({}, p, { om: {}, ost: {} }); k = 0; }
+      if (sets.length && p.nSets !== BSETS.length) { const c = soloCtx(ctxOfLink(String(x.link || '')), x.solo); if (c) p.opp = Object.assign(x, { off: c.off, solo: c.solo, split: c.split, who: c.who }); sets = c ? c.sets : []; p = Object.assign({}, p, { om: {}, ost: {} }); k = 0; }
       sets = sets.filter(i => typeof i === 'number' && BSETS[i]);
       o.om = each(p.om, cleanMon); o.ost = each(p.ost, cleanSt);
       if (!sets.length && !o.om[0]) return null;
       o.k = sets.length ? Math.min(k, sets.length - 1) : 0;
-      o.opp = { label: String(x.label || '').slice(0, 120), link: String(x.link || '').slice(0, 120), sets: sets, split: x.split | 0, who: Array.isArray(x.who) && x.who.length === 2 ? x.who.map(String) : null };
+      o.opp = { label: String(x.label || '').slice(0, 120), link: String(x.link || '').slice(0, 120), sets: sets, split: x.split | 0, who: Array.isArray(x.who) && x.who.length === 2 ? x.who.map(String) : null,
+        solo: clampInt(x.solo, 0, 2, 0), off: clampInt(x.off, 0, 12, 0) };
     }
     const lines = (Array.isArray(p.lines) ? p.lines : []).filter(isObj).slice(0, 12).map(l => ({
       name: String(l.name || '').slice(0, 24), auto: !!l.auto, k: clampInt(l.k, 0, 5, 0), done: isObj(l.done) ? l.done : {},
@@ -3786,6 +3787,13 @@ window.RPAPP = function (BOOT) {
     if (ts.length > 1) t = ts[0];
     return { label: pairName(ts) + ' · ' + trPlace(t) + (t.r ? ' · ' + t.r : ''), link: '#/trainer/' + encodeURIComponent(t.id), sets: [].concat.apply([], ts.map(x => x.s)),
       split: ts.length > 1 ? ts[0].s.length : 0, who: ts.length > 1 ? ownerNames(ts.map(x => x.n)) : null };
+  }
+  // Two trainers who only fight together if both spot you: which = 0 both, 1 or 2 only one of them. off: how many of the pair's Pokémon come before
+  const soloPair = link => { const m = /^#\/trainer\/(.+)$/.exec(link || ''), t = m && TR[decodeURIComponent(m[1])]; return t && TR_MATE[t.id] && TR_MATE[t.id].sight ? pairOf(t) : null; };
+  function soloCtx(ctx, which) {
+    const ts = ctx && soloPair(ctx.link), t = ts && ts[which - 1];
+    if (!t) return ctx;
+    return { label: t.n + ' · ' + trPlace(t) + (t.r ? ' · ' + t.r : ''), link: ctx.link, sets: t.s.slice(), split: 0, who: null, solo: which, off: which === 2 ? ts[0].s.length : 0 };
   }
   function ctxOfLink(link) {
     const b = /^#\/boss\/(.+)$/.exec(link), t = /^#\/trainer\/(.+)$/.exec(link);
@@ -3827,9 +3835,10 @@ window.RPAPP = function (BOOT) {
     return l.mons;
   }
   const SETMON = {};
-  const planMon = (p, k) => p.om[k] || SETMON[p.opp.sets[k]] || (SETMON[p.opp.sets[k]] = setToMon(bset(p.opp.sets[k])));
+  const planAt = (p, k) => k + (p.opp && p.opp.off || 0); // what was changed about them is kept when the plan goes from both trainers to one
+  const planMon = (p, k) => p.om[planAt(p, k)] || SETMON[p.opp.sets[k]] || (SETMON[p.opp.sets[k]] = setToMon(bset(p.opp.sets[k])));
   const planSize = p => (p.opp ? p.opp.sets.length || 1 : 0);
-  const planSt = (p, k) => p.ost[k] || (p.ost[k] = freshSt());
+  const planSt = (p, k) => p.ost[planAt(p, k)] || (p.ost[planAt(p, k)] = freshSt());
   function syncPlan() {
     if (!RUN.plans.length) RUN.plans.push(freshPlan());
     const p = curPlan(), l = p.lines[p.cur] || p.lines[p.cur = 0], n = lineMons(l).length;
@@ -3863,8 +3872,8 @@ window.RPAPP = function (BOOT) {
       } };
     }
     if (!p.opp) return null;
-    const m = p.om[p.k] || copyMon(planMon(p, p.k));
-    return { mon: m, title: monName(m), sub: 'Opponent in this plan', kind: 'opp', save: () => { p.om[p.k] = m; savePlans(); } };
+    const m = p.om[planAt(p, p.k)] || copyMon(planMon(p, p.k));
+    return { mon: m, title: monName(m), sub: 'Opponent in this plan', kind: 'opp', save: () => { p.om[planAt(p, p.k)] = m; savePlans(); } };
   }
   // ---- what it can become and learn (plan.js). envLk: the look of the Pokémon at hand, for Burmy's cloak
   let envLk = '';
@@ -4139,6 +4148,7 @@ window.RPAPP = function (BOOT) {
   const lineName = (p, i) => p.lines[i].name || 'Line ' + (i + 1);
   function oppFace(o) {
     const b = /^#\/boss\/(.+)$/.exec(o.link), t = /^#\/trainer\/(.+)$/.exec(o.link);
+    if (o.solo) { const ts = soloPair(o.link); if (ts) return trSprite(ts[o.solo - 1]); }
     return b && BOSS[b[1]] ? bossImg(BOSS[b[1]]) : t && TR[decodeURIComponent(t[1])] ? trSprite(TR[decodeURIComponent(t[1])]) : '';
   }
   // The fights that come next: after the Gym of the last Badge, or those at the level of the team
@@ -4315,7 +4325,7 @@ window.RPAPP = function (BOOT) {
     const left = P.keys.filter(k => !l.done[k]).length;
     v.innerHTML = '<div class="pl">' + saveHint() +
       `<div class="card pl-opp">${face ? `<img class="px" src="${face}" alt="">` : `<img class="px" src="${monImg(planMon(p, 0))}" alt="">`}<div><b>${esc(s[0])}</b><small>${esc(s.slice(1).concat(planSize(p) > 1 ? planSize(p) + ' Pokémon' : [], `up to Lv. ${topLv(p)}`, capOf(p) ? `level cap ${capOf(p)}` : []).join(' · '))}</small></div>` +
-      (p.opp.link && parse(p.opp.link).page ? `<a class="icon-btn" href="${esc(p.opp.link)}" aria-label="Trainer page" title="Trainer page">${ICON.info}</a>` : '') + `<button type="button" class="btn small" data-pl="opps">Change</button></div>` +
+      (p.opp.link && parse(p.opp.link).page ? `<a class="icon-btn" href="${esc(p.opp.link)}" aria-label="Trainer page" title="Trainer page">${ICON.info}</a>` : '') + `<button type="button" class="btn small" data-pl="opps">Change</button></div>` + soloHtml(p) +
       `<div class="pl-lines">${p.lines.map((x, i) => `<button type="button" class="chip${i === p.cur ? ' on' : ''}" data-plline="${i}">${esc(lineName(p, i))}<small>${covered(i === p.cur ? g : grid(p, x))}/${g.length}</small></button>`).join('')}` +
       `<button type="button" class="chip" data-pl="newline">${ICON.add}<span>New line</span></button><button type="button" class="icon-btn" data-pl="linemenu" aria-label="Options for this line">${ICON.more}</button></div>` +
       `<div class="seg pl-seg">${[['battle', 'Battle'], ['over', 'Overview'], ['path', 'Path']].map(x => `<button type="button" data-plview="${x[0]}" class="${view === x[0] ? 'on' : ''}">${x[1]}${x[0] === 'path' && left ? `<small>${left}</small>` : ''}</button>`).join('')}</div>` +
@@ -4600,12 +4610,15 @@ window.RPAPP = function (BOOT) {
 
   // ---- opponents
   function loadOpp(ctx, k) {
-    const i = RUN.plans.findIndex(p => p.opp && (ctx.link ? p.opp.link === ctx.link : !p.opp.link && p.opp.label === ctx.label)), opp = { label: ctx.label, link: ctx.link, sets: ctx.sets.slice(), split: ctx.split | 0, who: ctx.who || null };
+    const i = RUN.plans.findIndex(p => p.opp && (ctx.link ? p.opp.link === ctx.link : !p.opp.link && p.opp.label === ctx.label));
+    let opp = { label: ctx.label, link: ctx.link, sets: ctx.sets.slice(), split: ctx.split | 0, who: ctx.who || null, solo: ctx.solo | 0, off: ctx.off | 0 };
     const same = i === 0;
     let p;
     if (i >= 0) {
       p = RUN.plans.splice(i, 1)[0];
-      if (p.opp.sets.join() !== opp.sets.join()) { p.om = {}; p.ost = {}; }
+      // Planned against one of two trainers before: it stays that way
+      if (p.opp.solo && !ctx.solo) { const c = soloCtx(opp, p.opp.solo); if (c.solo) opp = c; }
+      if (p.opp.solo === opp.solo && p.opp.sets.join() !== opp.sets.join()) { p.om = {}; p.ost = {}; }
       p.opp = opp;
     } else {
       p = freshPlan(opp);
@@ -4627,6 +4640,23 @@ window.RPAPP = function (BOOT) {
     if (!p) return;
     loadOpp(Object.assign({}, p.opp), p.k);
     rerenderCalc(); views.calc.scrollTop = 0;
+  }
+  // One plan for both trainers and for each of them alone: the lines stay, only who you face changes
+  function soloHtml(p) {
+    const ts = soloPair(p.opp.link);
+    if (!ts) return '';
+    return `<div class="seg pl-solo" role="group" aria-label="Who you face">${['Both'].concat(ownerNames(ts.map(x => x.n))).map((n, i) => `<button type="button" data-plsolo="${i}" class="${(p.opp.solo | 0) === i ? 'on' : ''}">${esc(n)}</button>`).join('')}</div>` +
+      `<div class="mini-note pl-solon">${p.opp.solo ? 'A single battle: only this trainer spots you.' : 'A double battle if both spot you at once. Pick one of them to plan the battle against that trainer alone.'}</div>`;
+  }
+  function setSolo(which) {
+    const p = curPlan(), full = ctxOfLink(p.opp.link);
+    if (!full || (p.opp.solo | 0) === which) return;
+    const at = planAt(p, p.k), c = Object.assign({ solo: 0, off: 0 }, soloCtx(full, which));
+    p.opp = c;
+    p.k = at >= c.off && at < c.off + c.sets.length ? at - c.off : 0;
+    p.field.double = !which;
+    syncPlan();
+    rerenderCalc();
   }
   function trainerPicker() {
     const items = [];
@@ -4710,6 +4740,7 @@ window.RPAPP = function (BOOT) {
     if (on('data-savefile')) { pickSaveFile(); return; }
     if ((b = on('data-pl'))) { planAct(val(b, 'data-pl')); return; }
     if ((b = on('data-plboss') || on('data-plopen'))) { oppClick(b); return; }
+    if ((b = on('data-plsolo'))) { setSolo(+val(b, 'data-plsolo')); return; }
     if ((b = on('data-plview'))) { calc.ui.view = val(b, 'data-plview'); rerenderCalc(); return; }
     if ((b = on('data-plline'))) { curPlan().cur = +val(b, 'data-plline'); rerenderCalc(); return; }
     if ((b = on('data-plme'))) { curLine().k = +val(b, 'data-plme'); syncPlan(); autoWeather(false); rerenderCalc(); return; }
