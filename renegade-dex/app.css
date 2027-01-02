@@ -1791,19 +1791,19 @@ body.web .pl-pick .btn { flex: 0 1 auto; }
 .pl-go { padding: 4px 12px 8px; } .pl-go .btn { width: 100%; } body.web .pl-go { padding: 4px 0 8px; } body.web .pl-go .btn { width: auto; min-width: 220px; }
 body.web .pt-grid { gap: 0 16px; } body.web .pl-opp, body.web .pl-lines { margin-bottom: 4px; } body.web .pl-seg { margin-bottom: 12px; }
 body.web .ov-g { grid-template-columns: 72px repeat(var(--n), minmax(84px, 200px)); }
-/* one-hit KOs: yours green, theirs red */
-.cres { --ko: #1f8a3b; --kobg: rgba(46, 157, 70, .15); } .them .cres { --ko: #c9302a; --kobg: rgba(224, 69, 60, .15); }
+/* one-hit KOs: red on both sides */
+.cres { --ko: #c9302a; --kobg: rgba(224, 69, 60, .15); }
 .cr.ko, .pl-mv.ko { background: var(--kobg); box-shadow: inset 4px 0 0 var(--ko); } .pl-mv.ko .cr { background: none; box-shadow: none; }
 .cr.kom { box-shadow: inset 4px 0 0 #f2a60c; }
 .cr.ko .cr-pct { color: var(--ko); } .cr.ko .hpbar { background: var(--ko); }
 .ko1, .kob { display: inline-block; border-radius: 7px; font-weight: 800; white-space: nowrap; }
 .cr-sub b.ko1 { background: var(--ko); color: #fff; padding: 2px 9px; font-size: 13px; font-weight: 800; }
 .cr.kom .cr-sub b.ko1 { background: #f2a60c; color: #241800; }
-.pl-d small.ko1 { background: #1f8a3b; color: #fff; padding: 1px 5px; margin-top: 2px; font-size: 10.5px; display: inline-block; } .pl-d small.ko1.may { background: #f2a60c; color: #241800; }
-.pk-row.pl-mr.ko { background: rgba(46, 157, 70, .12); }
-.kob { background: #1f8a3b; color: #fff; font-size: 9.5px !important; line-height: 14px; padding: 0 4px; letter-spacing: .3px !important; }
+.pl-d small.ko1 { background: #c9302a; color: #fff; padding: 1px 5px; margin-top: 2px; font-size: 10.5px; display: inline-block; } .pl-d small.ko1.may { background: #f2a60c; color: #241800; }
+.pk-row.pl-mr.ko { background: rgba(224, 69, 60, .12); }
+.kob { background: #c9302a; color: #fff; font-size: 9.5px !important; line-height: 14px; padding: 0 4px; letter-spacing: .3px !important; }
 .cmini .kob { position: absolute; top: 4px; left: 4px; } .ov-c .kob { margin: 1px 0; } .ov-key .kob { margin-right: 6px; }
-html.dark .cres { --ko: #2f9e4d; } html.dark .them .cres { --ko: #d9453d; } html.dark .cr.ko .cr-pct { color: var(--ok); } html.dark .them .cr.ko .cr-pct { color: #ff8a85; }
+html.dark .cres { --ko: #d9453d; } html.dark .cr.ko .cr-pct { color: #ff8a85; }
 /* descriptions of moves */
 .cr-desc { color: var(--text); font-size: 14px; line-height: 1.4; margin-bottom: 4px; }
 .cres details.cr > summary .cr-name::after { content: "▾"; color: var(--muted); font-size: 12px; margin-left: 5px; } .cres details.cr[open] > summary .cr-name::after { content: "▴"; }

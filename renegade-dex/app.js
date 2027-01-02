@@ -66,7 +66,7 @@ window.RPAPP = function (BOOT) {
   const VER_LABEL = {};
   VERSIONS.forEach(v => { VER_LABEL[v[0]] = v[1]; });
   const DATA_LINE = RP ? `Renegade Platinum v${D.version} data` : `${GAME_NAME} data`;
-  const APP_VERSION = '4.4';
+  const APP_VERSION = '4.4.1';
 
   // ---------------------------------------------------------------- helpers
   const $ = (s, r) => (r || document).querySelector(s);
@@ -4312,16 +4312,16 @@ window.RPAPP = function (BOOT) {
   }
   // Pictures in a row: yours and theirs, with the color of the exchange against the one picked on the other side
   function stripHtml(p, l, g) {
-    const ko = c => (c && c.ko ? '<b class="kob" title="One-hit KO">KO</b>' : '');
+    const ko = (c, t) => (c && c.ko ? `<b class="kob" title="${esc(t)}">KO</b>` : '');
     const mine = l.mons.map((e, i) => { const m = entMon(e), c = p.opp ? g[p.k][i] : null;
-      return `<button type="button" class="cmini${i === l.k ? ' on' : ''}" data-plme="${i}"><img class="px" src="${monImg(m)}" alt="">${c ? `<i class="vd ${VERDICT[c.v]}"></i>` : ''}${ko(c)}<span>${esc(monName(m))}</span><small>Lv. ${m.lv}</small></button>`; }).join('') ||
+      return `<button type="button" class="cmini${i === l.k ? ' on' : ''}" data-plme="${i}"><img class="px" src="${monImg(m)}" alt="">${c ? `<i class="vd ${VERDICT[c.v]}"></i>` : ''}${ko(c, 'Can knock out the Pokémon you picked on the other side in one hit')}<span>${esc(monName(m))}</span><small>Lv. ${m.lv}</small></button>`; }).join('') ||
       '<div class="tray-none">Nobody yet. Tap your Pokémon below to add them.</div>';
     let theirs = '';
     const two = p.opp.who && p.opp.split > 0 && p.opp.split < p.opp.sets.length;
     for (let k = 0; k < planSize(p); k++) {
       const m = planMon(p, k), c = l.mons.length ? g[k][l.k] : null;
       theirs += (two && (k === 0 || k === p.opp.split) ? `<span class="cp-sep cp-own o${k ? 1 : 0}"><span>${esc(p.opp.who[k ? 1 : 0])}</span></span>` : '') +
-        `<button type="button" class="cmini${p.k === k ? ' on' : ''}" data-copp="${k}"><img class="px" src="${monImg(m)}" alt="">${c ? `<i class="vd ${VERDICT[c.v]}"></i>` : ''}${ko(c)}<span>${esc(monName(m))}</span><small>Lv. ${m.lv}</small></button>`;
+        `<button type="button" class="cmini${p.k === k ? ' on' : ''}" data-copp="${k}"><img class="px" src="${monImg(m)}" alt="">${c ? `<i class="vd ${VERDICT[c.v]}"></i>` : ''}${ko(c, 'The Pokémon you picked can knock this one out in one hit')}<span>${esc(monName(m))}</span><small>Lv. ${m.lv}</small></button>`;
     }
     return [`<div class="cpick">${mine}</div>`, `<div class="cpick">${theirs}</div>`];
   }
