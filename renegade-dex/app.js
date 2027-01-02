@@ -61,7 +61,7 @@ window.RPAPP = function (BOOT) {
   const VER_LABEL = {};
   VERSIONS.forEach(v => { VER_LABEL[v[0]] = v[1]; });
   const DATA_LINE = RP ? `Renegade Platinum v${D.version} data` : `${GAME_NAME} data`;
-  const APP_VERSION = '3.9';
+  const APP_VERSION = '4.0';
 
   // ---------------------------------------------------------------- helpers
   const $ = (s, r) => (r || document).querySelector(s);
@@ -604,9 +604,16 @@ window.RPAPP = function (BOOT) {
     if (h === '#/team/runs') return { root: 'team' };
     if ((m = /^#\/calc\/(me|opp)$/.exec(h)) && calcTarget(m[1])) return { page: 'edit', target: m[1] };
     if ((m = /^#\/more\/(items|tms|notes|events|backup|hack)$/.exec(h))) return { page: m[1] };
-    if ((m = /^#\/map(?:\/([\w-]+))?(?:\/([\w@,-]+))?$/.exec(h)) && OW && (!m[1] || MAP_BY_ID[m[1]])) return { page: 'map', id: m[1] || OW.id, f: m[2] || '' };
+    if ((m = /^#\/map(?:\/([\w-]+))?(?:\/([\w@,-]+))?$/.exec(h)) && OW && (!m[1] || MAP_BY_ID[m[1]])) return mapRoute(m[1] || OW.id, m[2] || '');
     if (/^#\/map/.test(h)) return OW ? { page: 'map', id: OW.id, f: '' } : { page: 'nomap' };
     return { root: 'dex' };
+  }
+
+  // The last part of a map address: an item (12), a trainer (t12), a tile (@10,20) or a place, and for a place
+  // which marks to show (route-201,tr)
+  function mapRoute(id, f) {
+    const k = /,(item|tr)$/.exec(f), t = /^t\d+$/.test(f);
+    return { page: 'map', id: id, f: k ? f.slice(0, k.index) : f, mode: k ? k[1] : t ? 'tr' : /^\d+$/.test(f) ? 'item' : '' };
   }
 
   function saveScroll() { if (shownView) cur().y = shownView.scrollTop; }
@@ -865,8 +872,8 @@ window.RPAPP = function (BOOT) {
       t = g ? g.title : 'Edit'; sub = g ? g.sub : '';
     }
     else if (r.page === 'map') {
-      const m = MAP_BY_ID[r.id], n = mapMarks(m).length;
-      t = m === OW ? REGION : m.name; sub = `${n} item${n === 1 ? '' : 's'} · ${GAME_NAME}`;
+      const m = MAP_BY_ID[r.id], tr = trMode(mapModeOf(m, r));
+      t = m === OW ? REGION : m.name; sub = `${viewCount(markCount(m, tr), tr)} · ${GAME_NAME}`;
     }
     else if (r.page === 'nomap') { t = 'Map'; sub = GAME_NAME; }
     else if (r.page === 'items') t = 'Item locations';
@@ -902,7 +909,7 @@ window.RPAPP = function (BOOT) {
       if (r.page === 'edit') return c.game === GAME && c.run && c.run === RUN.id ? o : null;
       if (r.page === 'map') {
         if (!near) return null;
-        if (c.mapv === MAPD.v) { o.mv = e.mv; if (/\/\d+$/.test(o.h)) o.h = o.h.replace(/\/\d+$/, ''); }
+        if (c.mapv === MAPD.v) { o.mv = e.mv; if (/\/t?\d+$/.test(o.h)) o.h = o.h.replace(/\/t?\d+$/, ''); }
         return o;
       }
       if (c.names[e.h] != null && !(near && barInfo(r)[0] === c.names[e.h])) return null;
@@ -1800,7 +1807,7 @@ window.RPAPP = function (BOOT) {
         `<div class="bh-mid"><div class="bh-name">${esc(pairName(ts))}</div><div class="bh-full">${esc(trLv(t))} · ${all.length} Pokémon</div>` +
         `<div class="bh-tags">${t.r ? `<span class="tag tag-ver">${esc(t.r)}</span>` : ''}${battleKind(t) ? `<span class="tag tag-dbl">${esc(battleKind(t))}</span>` : ''}${t.v ? verTag(t.v) : ''}</div></div></div>`;
     }
-    h += `<div class="bh-where">${ICON.pin}<span>${l ? `<a href="#/loc/${l.id}">${esc(l.name)}</a>` : esc(t.loc)}${t.a ? ' · ' + esc(t.a) : ''}</span></div>`;
+    h += `<div class="bh-where">${ICON.pin}<span>${l ? `<a href="#/loc/${l.id}">${esc(l.name)}</a>` : esc(t.loc)}${t.a ? ' · ' + esc(t.a) : ''}</span>${spotLink(trSpot(t.id))}</div>`;
     const notes = [];
     if (t.note) notes.push(esc(t.note));
     if (t.bag && t.bag.length) notes.push(bagText(t.bag));
@@ -1833,8 +1840,9 @@ window.RPAPP = function (BOOT) {
   function locTrainers(l) {
     const gs = TR_BY_LOC[l.id];
     if (!gs || !gs.length) return '';
+    const pm = TRV && (gs.reduce((a, g) => a || trSpot(g.boss ? '' : g.list[0].id, g.boss && g.boss.id), null) || {}).m;
     return `<div class="area" id="area-tr"><div class="area-h">Trainers <span class="lv">${gs.length}</span></div><div class="list">` +
-      gs.map(g => trRow(g, null, false)).join('') + '</div></div>';
+      gs.map(g => trRow(g, null, false)).join('') + '</div>' + (pm ? `<a class="btn small it-map" href="#/map/${pm.id}/${l.id},tr">${ICON.map}Show on the map</a>` : '') + '</div>';
   }
 
   // ---- boss page
@@ -1974,7 +1982,7 @@ window.RPAPP = function (BOOT) {
       : '<div class="bh-top">' + `<img class="tr px" src="${bossImg(b)}" alt="">` +
       `<div class="bh-mid"><div class="bh-name">${esc(bossName(b))}</div><div class="bh-full">${esc(bossFull(b))}</div>` +
       `<div class="bh-tags">${bossTag(b)}${BOSS_MATE[b.id] ? '<span class="tag tag-dbl">Double battle</span>' : bossKind(b) ? `<span class="tag tag-dbl">${esc(bossKind(b))}</span>` : ''}${b.sec === 'post' ? '<span class="tag tag-post">Postgame</span>' : ''}</div></div></div>`) +
-      `<div class="bh-where">${ICON.pin}<span>${where}</span></div>` +
+      `<div class="bh-where">${ICON.pin}<span>${where}</span>${spotLink(trSpot('', b.id))}</div>` +
       (b.note.length ? `<ul class="bh-notes">${b.note.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : '') + '</div>';
     if (sel.hasS || sel.hasW || sel.hasV) {
       const need = sel.needS || sel.needW || sel.needV;
@@ -5407,13 +5415,15 @@ window.RPAPP = function (BOOT) {
   const REGION = (MAPD && MAPD.region) || 'Sinnoh';
   const MAPS = MAPD ? MAPD.maps : [];
   const MAP_BY_ID = {};
-  MAPS.forEach((m, i) => { m.i = i; MAP_BY_ID[m.id] = m; });
+  // Renegade Platinum's map also shows the trainers. Maps with trainers only (tro) belong to that view alone
+  const TRV = RP && MAPS.some(m => m.tr);
+  MAPS.forEach((m, i) => { m.i = i; if (!m.tro || TRV) MAP_BY_ID[m.id] = m; });
   const OW = (MAPD && MAP_BY_ID[MAPD.main || 'sinnoh']) || null;
   // Gold, Silver and Crystal have a second region with a map of its own
   const isOW = m => m === OW || (GEN2 && m.id === 'kanto');
   const OW_LONG = GEN2 ? 'Johto (cities, routes)' : TABLES ? REGION + ' (cities, routes, sea)' : REGION + ' (towns, routes, lakes)';
   // Black City and the White Forest: only one of them is in the player's version
-  const mapsNow = () => MAPS.filter(m => sideOk(m.v));
+  const mapsNow = () => MAPS.filter(m => sideOk(m.v) && !m.tro);
   const doorTo = d => { const a = [].concat(d[2]), b = a.filter(i => sideOk(MAPS[i].v)); return b.length ? b : a; };
   const money = n => '$' + String(n).replace(/\B(?=(\d{3})+$)/g, ',');
   const itemPrice = (e, x) => x[2] == null ? '' : e.ex.g === 'bp' ? x[2] + ' BP' : e.ex.g === 'coin' ? x[2] + ' Coins' : e.ex.g === 'powder' ? x[2] + ' Berry Powder' : e.ex.g === 'buena' ? x[2] + ` point${x[2] === 1 ? '' : 's'}` : money(x[2]) + (x[3] ? ` with ${x[3]} Badge${x[3] === 1 ? '' : 's'}` : '');
@@ -5438,9 +5448,10 @@ window.RPAPP = function (BOOT) {
   const markKeys = e => e.items.map(x => itemKey(x[0]));
   const markLabel = e => tmName(e.name) + (e.items.length > 1 ? ` + ${e.items.length - 1} more` : '');
   const markWhere = e => isOW(e.m) ? (LOC[e.p] ? LOC[e.p].name : e.m === OW ? REGION : e.m.name) : e.m.name;
-  const markHref = e => `#/map/${e.m.id}/${e.i}`;
+  const markHref = e => `#/map/${e.m.id}/${e.who ? 't' : ''}${e.i}`;
   // Does the mark match the search (a key from norm())?
   function markHit(e, q) {
+    if (e.who) return e.who.some(w => norm(whoName(w)).indexOf(q) >= 0 || norm(w.t.n).indexOf(q) >= 0 || (q.length > 1 && whoMons(w).some(s => norm(mon(s.p).name).indexOf(q) >= 0)));
     return e.items.some(x => norm(tmName(x[0])).indexOf(q) >= 0);
   }
   // The map that shows a place best: the overworld when the place has its name there
@@ -5451,7 +5462,54 @@ window.RPAPP = function (BOOT) {
   }
   const placeMarks = pid => allMarks().filter(e => e.p === pid);
 
-  const MV = { m: null, el: null, cv: null, ctx: null, entry: null, w: 0, h: 0, dpr: 1, s: 1, x: 0, y: 0, raf: 0,
+  // ---- the trainer view
+  // m.tr: [x, z, [trainer ids], place, 1 for a scene of the story, and at a door: the room, number in its row, its length]
+  const TR_GROUP = {};
+  if (TRV) {
+    TR_GROUPS.forEach(g => g.list.forEach(t => { TR_GROUP[t.id] = g; }));
+    Object.keys(TR_MATE).forEach(id => { if (!TR_GROUP[id]) TR_GROUP[id] = TR_GROUP[TR_MATE[id].t.id]; });
+  }
+  const trMarkCache = new Map();
+  function trMarks(m) {
+    if (!trMarkCache.has(m)) {
+      trMarkCache.set(m, (m.tr || []).map((a, i) => {
+        const who = [], seen = {};
+        a[2].forEach(id => {
+          const t = TR[id], g = TR_GROUP[id], b = t && t.b && BOSS[t.b], k = b ? b.id : g && g.list[0].id;
+          if (!g || seen[k]) return;
+          seen[k] = 1;
+          who.push({ t: t, b: b, g: g });
+        });
+        return who.length ? { m: m, i: i, x: a[0], z: a[1], who: who, p: a[3], h: !!a[4], boss: who.some(w => w.b), row: !!a[5], room: a[5] || '', k: a[6], n: a[7] } : null;
+      }).filter(Boolean));
+    }
+    return trMarkCache.get(m);
+  }
+  const whoName = w => (w.b ? bossName(w.b) : w.t.n);
+  const whoImg = w => (w.b ? bossImg(w.b) : trSprite(w.t));
+  const whoHref = w => (w.b ? '#/boss/' + w.b.id : '#/trainer/' + encodeURIComponent(w.g.list[0].id));
+  const whoMons = w => (w.b ? bossMons(w.b) : trMons(w.t));
+  // Where a trainer or a boss stands on the map (null: not on it)
+  function trSpot(id, bid) {
+    if (!TRV) return null;
+    for (const m of MAPS) {
+      const e = trMarks(m).find(x => x.who.some(w => (bid ? w.b && w.b.id === bid : w.t.id === id || (!w.b && w.g.list[0].id === id))));
+      if (e) return e;
+    }
+    return null;
+  }
+  const spotLink = e => (e ? `<a class="bh-map" href="${markHref(e)}">${ICON.map}Show on the map</a>` : '');
+  const trMode = k => TRV && (k || MV.mode) === 'tr';
+  const mapModeOf = (m, r) => (m.tro ? 'tr' : r.mode || MV.mode);
+  // What the map shows now: items or trainers
+  const viewMarks = m => (trMode() ? trMarks(m) : mapMarks(m));
+  const viewMaps = () => (trMode() ? MAPS.filter(m => m === OW || trMarks(m).length) : mapsNow());
+  const viewAll = () => (trMode() ? MAPS.reduce((a, m) => a.concat(trMarks(m)), []) : allMarks());
+  const viewDoors = m => (trMode() && m.td) || m.doors;
+  const viewCount = (n, tr) => `${n} ${(tr == null ? trMode() : tr) ? 'trainer' : 'item'}${n === 1 ? '' : 's'}`;
+  const markCount = (m, tr) => ((tr == null ? trMode() : tr) ? trMarks(m).reduce((n, e) => n + e.who.length, 0) : mapMarks(m).length);
+
+  const MV = { mode: (TRV && store.get(gk('mapmode'), '')) || 'item', m: null, el: null, cv: null, ctx: null, entry: null, w: 0, h: 0, dpr: 1, s: 1, x: 0, y: 0, raf: 0,
     frame: 0, tiles: new Map(), ptr: new Map(), down: null, moved: false, pinch: null, sel: null, q: '', qk: '',
     lboxes: [], lastTap: null, ro: null };
   const MAP_BG = '#0f151c';
@@ -5496,21 +5554,24 @@ window.RPAPP = function (BOOT) {
   function mapDirty() { if (!MV.raf && MV.cv) MV.raf = requestAnimationFrame(mapDraw); }
   // the open map's view, for the tests: level-0 pixels at the top left, zoom
   window.rpMapView = () => MV.m && !MV.pending ? { id: MV.m.id, x: MV.x, y: MV.y, s: MV.s, w: MV.w, h: MV.h } : null;
-  window.rpMapMarks = () => MV.m && !MV.pending ? mapMarks(MV.m).map(e => markXY(e)) : null; // (for tests)
+  window.rpMapMarks = () => MV.m && !MV.pending ? viewMarks(MV.m).map(e => markXY(e)) : null; // (for tests)
 
   function renderMap(r) {
     const m = MAP_BY_ID[r.id];
-    const n = mapMarks(m).length;
-    return '<div class="mapv" id="mapv">' +
-      `<canvas class="map-cv" tabindex="0" aria-label="${esc(m.name)}: map with ${n} item${n === 1 ? '' : 's'}. Drag to move, pinch or scroll to zoom."></canvas>` +
+    const k = mapModeOf(m, r);
+    if (k !== MV.mode) { MV.mode = k; MV.q = ''; }
+    const tr = trMode();
+    return `<div class="mapv${TRV ? ' two' : ''}" id="mapv">` +
+      `<canvas class="map-cv" tabindex="0" aria-label="${esc(m.name)}: map with ${viewCount(markCount(m))}. Drag to move, pinch or scroll to zoom."></canvas>` +
       '<div class="map-top">' +
       `<button type="button" class="map-pick" data-mpick aria-label="Choose a map">${ICON.map}<span>${esc(m === OW ? REGION : m.name)}</span>${ICON.down}</button>` +
-      `<div class="map-q">${searchBox('map-q', 'Find an item', MV.q)}</div></div>` +
+      `<div class="map-q">${searchBox('map-q', tr ? 'Find a trainer or Pokémon' : 'Find an item', MV.q)}</div>` +
+      (TRV ? `<i class="map-brk"></i><div class="seg map-mode">${[['item', 'Items'], ['tr', 'Trainers']].map(x => `<button type="button" data-mmode="${x[0]}" aria-pressed="${MV.mode === x[0]}" class="${MV.mode === x[0] ? 'on' : ''}">${x[1]}</button>`).join('')}</div>` : '') + '</div>' +
       '<button type="button" class="map-hits" id="map-hits" hidden></button>' +
       '<div class="map-zoom"><button type="button" data-mz="in" aria-label="Zoom in">' + ICON.add + '</button>' +
       '<button type="button" data-mz="out" aria-label="Zoom out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 13H5v-2h14v2z"/></svg></button>' +
       '<button type="button" data-mz="fit" aria-label="Show the whole map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15H3v4a2 2 0 0 0 2 2h4v-2H5v-4zM5 5h4V3H5a2 2 0 0 0-2 2v4h2V5zm14-2h-4v2h4v4h2V5a2 2 0 0 0-2-2zm0 16h-4v2h4a2 2 0 0 0 2-2v-4h-2v4z"/></svg></button></div>' +
-      `<button type="button" class="map-legend" data-mlegend>${[['ball', 'Item ball'], ['hid', 'Hidden']].concat(PT ? [] : [['gift', 'Gift'], ['event', 'Event']], !PT && TABLES ? [['sell', 'Sale']] : [], !PT && TREES ? [['berry', HG || GEN2 ? 'Tree' : 'Berry']] : [])
+      `<button type="button" class="map-legend" data-mlegend>${(tr ? [['tr', 'Trainer'], ['boss', 'Boss'], ['scene', 'Story battle'], ['door', 'Entrance']] : [['ball', 'Item ball'], ['hid', 'Hidden']].concat(PT ? [] : [['gift', 'Gift'], ['event', 'Event']], !PT && TABLES ? [['sell', 'Sale']] : [], !PT && TREES ? [['berry', HG || GEN2 ? 'Tree' : 'Berry']] : []))
         .map(x => `<span><i class="lg-${x[0]}"></i>${x[1]}</span>`).join('')}</button>` +
       '</div>';
   }
@@ -5555,9 +5616,9 @@ window.RPAPP = function (BOOT) {
     mapDirty();
   }
   function mapInitView(r, e) {
-    const m = MV.m, marks = mapMarks(m), f = r.f || '', mv = e.mv; // (mapCenter and mapFit write e.mv)
+    const m = MV.m, marks = viewMarks(m), f = r.f || '', mv = e.mv; // (mapCenter and mapFit write e.mv)
     let mm;
-    const at = /^\d+$/.test(f) && marks.find(e => e.i === +f);
+    const spot = /^t?(\d+)$/.exec(f), at = spot && marks.find(e => e.i === +spot[1]);
     if (at) {
       MV.sel = at;
       mapCenter((MV.sel.x + 0.5) * MAPD.px, (MV.sel.z + 0.5) * MAPD.px, Math.max(1, mv && mv.id === m.id ? mv.s : 0));
@@ -5567,7 +5628,7 @@ window.RPAPP = function (BOOT) {
       const pts = marks.filter(x => x.p === f).map(x => [x.x, x.z]).concat(m.labels.filter(lb => lb[3] === f).map(lb => [lb[0], lb[1]]));
       mapFit(pts.length ? ptsBox(pts, 7) : null);
     } else mapFit(null);
-    if (mv && mv.id === m.id && !/^\d+$/.test(f)) { MV.s = clampS(mv.s); MV.x = mv.x; MV.y = mv.y; mapClamp(); }
+    if (mv && mv.id === m.id && !spot) { MV.s = clampS(mv.s); MV.x = mv.x; MV.y = mv.y; mapClamp(); }
   }
   function mapUnmount() {
     if (MV.raf) cancelAnimationFrame(MV.raf);
@@ -5595,9 +5656,9 @@ window.RPAPP = function (BOOT) {
   function mapFit(box) {
     const m = MV.m;
     if (!box) {
-      if (m === OW) box = m.box;
+      if (m === OW || m.tro) box = m.box;
       else {
-        const pts = mapMarks(m).map(x => [x.x, x.z]).concat(m.doors.map(d => [d[0], d[1]]));
+        const pts = viewMarks(m).map(x => [x.x, x.z]).concat(viewDoors(m).map(d => [d[0], d[1]]));
         box = pts.length ? ptsBox(pts, 6) : m.box;
       }
     }
@@ -5665,7 +5726,7 @@ window.RPAPP = function (BOOT) {
     const big = s >= S_BIG;
     if (s >= 0.3) {
       const taken = MV.lboxes.slice(); // labels don't cover the place names or each other
-      m.doors.forEach(d => {
+      viewDoors(m).forEach(d => {
         const x = sx(d[0]), y = sy(d[1]);
         if (x < -40 || y < -40 || x > w + 40 || y > h + 40) return;
         ctx.fillStyle = 'rgba(16,24,34,.9)'; ctx.strokeStyle = '#4fc3f7'; ctx.lineWidth = 2;
@@ -5682,14 +5743,15 @@ window.RPAPP = function (BOOT) {
         }
       });
     }
-    const atl = atlas(), q = MV.qk;
-    const marks = mapMarks(m);
+    const tr = trMode(), atl = tr ? null : atlas(), q = MV.qk;
+    const marks = viewMarks(m);
     const order = q ? marks.filter(e => !markHit(e, q)).concat(marks.filter(e => markHit(e, q))) : marks;
     order.forEach(e => {
       const [x, y] = markXY(e);
       if (x < -30 || y < -30 || x > w + 30 || y > h + 30) return;
-      drawMark(ctx, e, x, y, big, !q || markHit(e, q), atl);
+      (tr ? drawTrainer : drawMark)(ctx, e, x, y, big, !q || markHit(e, q), atl);
     });
+    if (tr && s >= 0.8) trainerNames(ctx, order, q, w, h);
     if (MV.sel && MV.sel.m === m) {
       const [x, y] = markXY(MV.sel);
       ctx.beginPath(); ctx.arc(x, y, big ? 19 : 9, 0, 6.2832);
@@ -5742,6 +5804,59 @@ window.RPAPP = function (BOOT) {
       ctx.fillStyle = '#fff'; ctx.fillText(t, x + 6 + tw / 2, y + 11.5);
     }
     ctx.globalAlpha = 1;
+  }
+  // A trainer: the picture of the game in a ring (gold: a boss, dashed: a battle in a scene of the story)
+  const TR_PICS = {};
+  function trPic(src) {
+    if (!TR_PICS[src]) { const g = TR_PICS[src] = new Image(); g.onload = mapDirty; g.src = src; }
+    return TR_PICS[src];
+  }
+  const TR_COL = ['#1e88e5', '#ffb300'];
+  function drawTrainer(ctx, e, x, y, big, hit) {
+    ctx.globalAlpha = hit ? 1 : 0.25;
+    const col = TR_COL[e.boss ? 1 : 0];
+    if (!big) {
+      ctx.beginPath(); ctx.arc(x, y, e.boss ? 5 : 4, 0, 6.2832);
+      ctx.fillStyle = col; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = '#fff'; ctx.stroke();
+      ctx.globalAlpha = 1;
+      return;
+    }
+    const src = whoImg(e.who[0]), g = src && trPic(src), R = 15;
+    ctx.beginPath(); ctx.arc(x, y, R, 0, 6.2832); ctx.fillStyle = '#eef3f8'; ctx.fill();
+    if (g && g.complete && g.naturalWidth) {
+      ctx.save(); ctx.beginPath(); ctx.arc(x, y, R, 0, 6.2832); ctx.clip();
+      const hd = (MAPD.heads || {})[src.replace(/^img\/trainer\/|\.png$/g, '')] || [40, 6];
+      ctx.drawImage(g, hd[0] - 21, hd[1] - 4, 42, 42, x - R, y - R, 2 * R, 2 * R); // head and shoulders
+      ctx.restore();
+    }
+    ctx.lineWidth = 3; ctx.strokeStyle = col;
+    if (e.h) ctx.setLineDash([4.4, 3]);
+    ctx.beginPath(); ctx.arc(x, y, R, 0, 6.2832); ctx.stroke();
+    ctx.setLineDash([]);
+    if (e.who.length > 1) {
+      const t = '+' + (e.who.length - 1);
+      ctx.font = '700 10px Roboto, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const tw = ctx.measureText(t).width + 7;
+      ctx.fillStyle = '#263238'; rrect(ctx, x + 6, y + 5, tw, 13, 6.5); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.fillText(t, x + 6 + tw / 2, y + 11.5);
+    }
+    ctx.globalAlpha = 1;
+  }
+  // Their names, where there is room for them
+  function trainerNames(ctx, marks, q, w, h) {
+    const taken = MV.lboxes.slice();
+    marks.forEach(e => { const [x, y] = markXY(e); taken.push([x - 16, y - 16, x + 16, y + 16]); });
+    ctx.font = '600 11px Roboto, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.lineJoin = 'round';
+    marks.slice().reverse().forEach(e => {
+      if (q && !markHit(e, q)) return;
+      const p = markXY(e), x = p[0], y = p[1] + (e === MV.sel ? 7 : 0), t = whoName(e.who[0]) + (e.who.length > 1 ? ` + ${e.who.length - 1} more` : '');
+      if (x < -60 || y < -30 || x > w + 60 || y > h + 10) return;
+      const tw = ctx.measureText(t).width / 2 + 3, bx = [x - tw, y + 17, x + tw, y + 31];
+      if (taken.some(o => bx[0] < o[2] && bx[2] > o[0] && bx[1] < o[3] && bx[3] > o[1])) return;
+      taken.push(bx);
+      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(10,14,20,.85)'; ctx.strokeText(t, x, y + 18);
+      ctx.fillStyle = e.boss ? '#ffe082' : '#fff'; ctx.fillText(t, x, y + 18);
+    });
   }
   // place names (the overworld): towns first, none on top of another
   function mapLabels(ctx, m, sx, sy) {
@@ -5831,16 +5946,17 @@ window.RPAPP = function (BOOT) {
   }
   function mapHit(x, y) {
     const m = MV.m, s = MV.s, px = MAPD.px, R = s >= S_BIG ? 17 : 11, q = MV.qk;
-    let best = null, bd = R * R;
-    mapMarks(m).forEach(e => {
+    let best = null, bd = R * R, near = 0;
+    viewMarks(m).forEach(e => {
       if (q && !markHit(e, q)) return;
       const p = markXY(e), dx = p[0] - x, dy = p[1] - y, d2 = dx * dx + dy * dy;
+      if (d2 < R * R) near++;
       if (d2 < bd) { bd = d2; best = { mark: e }; }
     });
-    if (best) return best;
+    if (best) { best.near = near; return best; }
     if (s >= 0.3) {
       bd = 14 * 14;
-      m.doors.forEach(d => {
+      viewDoors(m).forEach(d => {
         const dx = ((d[0] + 0.5) * px - MV.x) * s - x, dy = ((d[1] + 0.5) * px - MV.y) * s - y, d2 = dx * dx + dy * dy;
         if (d2 < bd) { bd = d2; best = { door: d }; }
       });
@@ -5851,6 +5967,12 @@ window.RPAPP = function (BOOT) {
   }
   function mapTap(x, y) {
     const hit = mapHit(x, y);
+    if (hit && hit.mark && hit.mark.who) {
+      // small dots close together: closer first, so you can tell them apart
+      if (MV.s < S_BIG && hit.near > 1) { mapZoomAt(x, y, 0.6 / MV.s); return; }
+      if (hit.mark.who.length > 1) { MV.sel = hit.mark; mapDirty(); whoSheet(hit.mark); } else go(whoHref(hit.mark.who[0]));
+      return;
+    }
     if (hit && hit.mark) { MV.sel = hit.mark; mapDirty(); spotSheet(hit.mark); return; }
     if (hit && hit.door) {
       const d = hit.door;
@@ -5885,8 +6007,8 @@ window.RPAPP = function (BOOT) {
   }
   function doorSheet(d) {
     const rows = doorTo(d).map(i => {
-      const t = MAPS[i], n = mapMarks(t).length;
-      return `<button type="button" class="map-row" data-door="${i}"><span>${esc(t === OW ? OW_LONG : t.name)}</span><small>${n} item${n === 1 ? '' : 's'}</small></button>`;
+      const t = MAPS[i], n = markCount(t);
+      return `<button type="button" class="map-row" data-door="${i}"><span>${esc(t === OW ? OW_LONG : t.name)}</span><small>${viewCount(n)}</small></button>`;
     }).join('');
     const name = doorName(d), versions = !TABLES && d[2].some(i => MAPS[i].name === name);
     const why = doorTo(d).some(i => MAPS[i].v) ? (!GEN5 ? 'This place is different in each version. Pick the one to open.' : B2 ? 'This place is different in Black 2 and in White 2. Pick the one to open.' : 'Black City is in Black, the White Forest is in White.') : versions ? 'This place changes during the game. Pick the one to open.' : 'This entrance leads to more than one map. Pick the one to open.';
@@ -5907,9 +6029,29 @@ window.RPAPP = function (BOOT) {
       else mapZoomAt(MV.w / 2, MV.h / 2, a === 'in' ? 2 : 0.5);
       return;
     }
+    const mode = ev.target.closest('[data-mmode]');
+    if (mode) { setMapMode(mode.getAttribute('data-mmode')); return; }
     if (ev.target.closest('[data-mpick]')) { mapPicker(); return; }
     if (ev.target.closest('[data-mlegend]')) { mapLegend(); return; }
     if (ev.target.closest('#map-hits')) { mapResults(); return; }
+  }
+
+  // Items or trainers: the same map at the same spot
+  function setMapMode(k) {
+    if (k === MV.mode) return;
+    const m = MV.m, e = cur();
+    MV.mode = k; MV.q = '';
+    store.set(gk('mapmode'), k);
+    if (m.tro && k === 'item') { go('#/map/' + OW.id); return; }
+    if (parse(e.h).f) e.h = '#/map/' + m.id;
+    show();
+  }
+  // Several trainers in one spot
+  function whoSheet(e) {
+    const rows = uniq(e.who.map(w => w.g)).map(g => trRow(g, null, false)).join('');
+    openSheet(() => `<h3>${esc(e.room || markWhere(e))} <small>${e.who.length} trainers</small></h3><div class="sheet-info"><div class="list map-who">${rows}</div></div>` +
+      '<div class="actions"><button type="button" class="btn primary" data-act="close">Close</button></div>',
+    ev => { if (ev.target.closest('[data-act], a')) closeSheet(); });
   }
 
   // ---- search
@@ -5919,10 +6061,10 @@ window.RPAPP = function (BOOT) {
     if (b) {
       if (!MV.qk) b.hidden = true;
       else {
-        const here = mapMarks(MV.m).filter(e => markHit(e, MV.qk)).length;
-        const all = allMarks().filter(e => markHit(e, MV.qk)).length;
+        const here = viewMarks(MV.m).filter(e => markHit(e, MV.qk)).length;
+        const all = viewAll().filter(e => markHit(e, MV.qk)).length;
         b.hidden = false;
-        b.innerHTML = all ? `<b>${here}</b> here · ${all} on all maps <span>Show</span>` : 'No item ball or hidden item matches';
+        b.innerHTML = all ? `<b>${here}</b> here · ${all} on all maps <span>Show</span>` : trMode() ? 'No trainer matches' : 'No item ball or hidden item matches';
       }
     }
     mapDirty();
@@ -5930,12 +6072,14 @@ window.RPAPP = function (BOOT) {
   function mapResults() {
     const q = MV.qk;
     if (!q) return;
-    const hits = allMarks().filter(e => markHit(e, q));
+    const hits = viewAll().filter(e => markHit(e, q));
     const by = new Map();
     hits.forEach(e => { if (!by.has(e.m)) by.set(e.m, []); by.get(e.m).push(e); });
     const hitItem = e => e.items.map(x => x[0]).find(n => norm(tmName(n)).indexOf(q) >= 0);
     const rows = [...by.entries()].map(([m, list]) =>
-      `<div class="si-h">${esc(m === OW ? REGION : m.name)}</div><ul class="si-list map-res">` + list.map(e =>
+      `<div class="si-h">${esc(m === OW ? REGION : m.name)}</div><ul class="si-list map-res">` + list.map(e => e.who ?
+        `<li><button type="button" class="linkbtn" data-go="${markHref(e)}"><img class="px tr-mini" src="${whoImg(e.who[0]) || ''}" alt=""><span>${esc(e.who.map(whoName).filter((n, i) => i < 3).join(', ') + (e.who.length > 3 ? ` + ${e.who.length - 3} more` : ''))}</span></button> ` +
+        `<small class="muted">${esc([e.m === OW ? markWhere(e) : '', e.room].filter(Boolean).join(' · '))}</small></li>` :
         `<li><button type="button" class="linkbtn" data-go="${markHref(e)}">${itIcon(hitItem(e), 24)}<span>${esc(tmName(hitItem(e)))}</span></button> ` +
         `<small class="muted">${esc([e.m === OW ? markWhere(e) : '', e.room, e.kind ? MK_NAME[e.kind] : ''].filter(Boolean).join(' · '))}</small></li>`).join('') + '</ul>').join('');
     openSheet(() => `<h3>“${esc(MV.q)}” on the map</h3><div class="sheet-info">${rows}</div>` +
@@ -5948,13 +6092,13 @@ window.RPAPP = function (BOOT) {
     const order = {};
     LOCS.forEach((l, i) => { order[l.id] = i; });
     const rank = m => m === OW ? -2 : isOW(m) ? -1 : Math.min(...m.places.map(p => order[p] != null ? order[p] : 999).concat([999]));
-    const list = mapsNow().sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+    const list = viewMaps().sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
     let lastP = null, h = '';
     list.forEach(m => {
       const p = isOW(m) ? null : m.places[0] || '';
       if (p !== lastP || !h) { h += (h ? '</div>' : '') + `<div class="si-h">${esc(isOW(m) ? 'Overworld' : LOC[p] ? LOC[p].name : 'Other')}</div><div class="map-list">`; lastP = p; }
-      const n = mapMarks(m).length;
-      h += `<button type="button" class="map-row${m === MV.m ? ' on' : ''}" data-go="#/map/${m.id}"><span>${esc(m === OW ? OW_LONG : isOW(m) ? m.name + ' (cities, routes)' : m.name)}</span><small>${n} item${n === 1 ? '' : 's'}</small></button>`;
+      const n = markCount(m);
+      h += `<button type="button" class="map-row${m === MV.m ? ' on' : ''}" data-go="#/map/${m.id}"><span>${esc(m === OW ? OW_LONG : isOW(m) ? m.name + ' (cities, routes)' : m.name)}</span><small>${viewCount(n)}</small></button>`;
     });
     h += '</div>';
     openSheet(() => `<h3>Maps</h3><div class="sheet-info">${h}</div>` +
@@ -5963,10 +6107,19 @@ window.RPAPP = function (BOOT) {
     const on = $('.map-row.on', sheet);
     if (on && on.scrollIntoView) on.scrollIntoView({ block: 'center' });
   }
+  function trLegend() {
+    return `<h3>About the map</h3><div class="sheet-info"><p>${viewAll().reduce((n, e) => n + e.who.length, 0)} trainers of Renegade Platinum, where they stand in the game. ` +
+      'Drag to move, pinch, scroll or double-tap to zoom. Tap a trainer to open their page.</p>' +
+      '<ul class="si-list map-leg"><li><i class="lg-tr"></i>Trainer: spots you, or battles you when you talk to them</li>' +
+      '<li><i class="lg-boss"></i>Boss: Gym Leaders, rivals, Team Galactic and others with a boss page</li>' +
+      '<li><i class="lg-scene"></i>Story battle: starts in a scene when you walk here</li>' +
+      '<li><i class="lg-door"></i>Entrance: tap it to open the map inside</li></ul>' +
+      '<p>All spots come from the files of Renegade Platinum itself. Trainers in a house without its own map are marked at its door, and so are those of the Canalave Gym, whose floors lie above each other. Some trainers only appear later in the story. Rematches are on the trainer’s page.</p>';
+  }
   function mapLegend() {
     const n = allMarks().length, BW = GAME === 'bw' || B2;
     const own = { dp: 'Diamond itself', hgss: 'SoulSilver itself', hfg: 'Heartfelt Gold itself', rs: 'Ruby and Sapphire themselves', gs: 'Gold and Silver themselves', cr: 'Crystal itself', rb: 'Red and Blue themselves', ye: 'Yellow itself' }[GAME] || (B2 ? 'Black 2 and White 2 themselves' : BW ? 'Black and White themselves' : EM ? 'Emerald itself' : FR ? 'FireRed itself' : 'Renegade Platinum itself');
-    let h = `<h3>About the map</h3><div class="sheet-info"><p>${n} spots: every item ball and hidden item of ${PT ? 'Pokémon Platinum' : (TABLES ? GAME_NAME.replace(' / ', ' and ') : 'Renegade Platinum') + ', and the items people give you or sell you' + (TREES ? `, and every ${TREE.replace('Fruit', 'fruit')}` : '')}, on the maps of the game seen from above. ` +
+    let h = trMode() ? trLegend() : `<h3>About the map</h3><div class="sheet-info"><p>${n} spots: every item ball and hidden item of ${PT ? 'Pokémon Platinum' : (TABLES ? GAME_NAME.replace(' / ', ' and ') : 'Renegade Platinum') + ', and the items people give you or sell you' + (TREES ? `, and every ${TREE.replace('Fruit', 'fruit')}` : '')}, on the maps of the game seen from above. ` +
       'Drag to move, pinch, scroll or double-tap to zoom. Tap an item to see what it is.</p>' +
       '<ul class="si-list map-leg"><li><i class="lg-ball"></i>Item ball: a Poké Ball on the ground</li>' +
       `<li><i class="lg-hid"></i>Hidden item: find it with the ${BW || HG ? 'Dowsing Machine' : GEN3 || GB ? 'Itemfinder' : 'Dowsing MCHN'}, or press A on the spot</li>` +
@@ -5979,9 +6132,9 @@ window.RPAPP = function (BOOT) {
       (PT ? '' : `<p>All spots come from the files of ${own}. Items inside a house are marked at its door. Some people and events only appear later in the story.${BW ? ' The harbor of Castelia City and Skyarrow Bridge have no picture, because the game only shows them from the side.' : FR ? ' LeafGreen has the same maps and items.' : DP ? ' Pearl has the same maps and items.' : HFG ? ' The hack redrew its world, so many places look different from HeartGold.' : HG ? ' HeartGold has the same maps and items.' : ''}</p>`);
     if (CAN_SAVE_MAP) {
       h += `<p>The website keeps the map pictures you have looked at for offline use. To keep all of them:</p>` +
-        `<button type="button" class="btn small" data-msave>${ICON.download}Save all map pictures (${(MAPD.bytes / 1048576).toFixed(1)} MB)</button>`;
+        `<button type="button" class="btn small" data-msave>${ICON.download}Save all map pictures (${((MAPD.bytes - (TRV ? 0 : MAPD.tbytes || 0)) / 1048576).toFixed(1)} MB)</button>`;
     }
-    h += (BW || DP || HG ? '<p class="muted">Map pictures: drawn from the 3D maps in the game files.</p></div>'
+    h += (trMode() ? '<p class="muted">Map pictures: drawn from the pret/pokeplatinum decompilation.</p></div>' : BW || DP || HG ? '<p class="muted">Map pictures: drawn from the 3D maps in the game files.</p></div>'
       : TABLES ? '<p class="muted">Map pictures: drawn from the maps in the game files.</p></div>'
       : `<p class="muted">Map pictures${PT ? ' and spots' : ''}: drawn from the pret/pokeplatinum decompilation.</p></div>`);
     openSheet(() => h + '<div class="actions"><button type="button" class="btn primary" data-act="close">Close</button></div>',
@@ -5995,7 +6148,7 @@ window.RPAPP = function (BOOT) {
   const CAN_SAVE_MAP = !ANDROID && /^https?:$/.test(location.protocol) && 'caches' in window && !!MAPD;
   async function mapSaveAll(btn) {
     const urls = [];
-    MAPS.forEach(m => tileSet(m).forEach(k => { const a = k.split('/'), xy = a[1].split('_'); urls.push(tileSrc(m, +a[0], +xy[0], +xy[1])); }));
+    MAPS.filter(m => MAP_BY_ID[m.id]).forEach(m => tileSet(m).forEach(k => { const a = k.split('/'), xy = a[1].split('_'); urls.push(tileSrc(m, +a[0], +xy[0], +xy[1])); }));
     btn.disabled = true;
     urls.splice(0, urls.length, ...uniq(urls)); // rooms that look the same share pictures
     let i = 0, done = 0, failed = 0;
@@ -6066,7 +6219,7 @@ window.RPAPP = function (BOOT) {
       h += `<div class="it-h">${TREE}s</div><div class="hl-items">${Object.keys(seen).map(n => `<a class="hl-item" href="${markHref(seen[n][0])}">${itIcon(n, 24)}<span>${esc(n)}</span>${seen[n].length > 1 ? `<b>×${seen[n].length}</b>` : ''}</a>`).join('')}</div>`;
     }
     if (!marks.length) h += '<div class="it-h">No item balls or hidden items here.</div>';
-    if (pm) h += `<a class="btn small it-map" href="#/map/${pm.id}/${l.id}">${ICON.map}Show on the map</a>`;
+    if (pm) h += `<a class="btn small it-map" href="#/map/${pm.id}/${l.id}${TRV ? ',item' : ''}">${ICON.map}Show on the map</a>`;
     h += '</div></div>';
     return h;
   }
