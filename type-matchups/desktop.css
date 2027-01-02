@@ -115,6 +115,9 @@ button { cursor: pointer; }
   #board > span { font-size: 17px; }
   #board .panel { height: 100%; min-height: 0; max-height: none; font-size: 34px; }
   #board .icon { width: clamp(44px, 11vh, 104px); height: clamp(44px, 11vh, 104px); margin-bottom: 6px; }
+  .factor { top: 12px; right: 12px; padding: 6px 13px 8px 11px; border-radius: 11px; font-size: 34px; }
+  .half:first-child .factor { left: 12px; }
+  #board .factor .icon { width: 27px; height: 27px; margin: 0 7px 0 0; }
   #answers { grid-gap: 12px; }
   .four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .six { grid-template-columns: repeat(6, minmax(0, 1fr)); }
@@ -184,12 +187,15 @@ button { cursor: pointer; }
   .lookgrid b, .lookgrid.wide b { margin-left: 6px; font-size: 17px; }
   .looked .panel { font-size: 22px; }
   .looked .icon { width: 32px; height: 32px; }
+  .factor { top: 6px; right: 6px; padding: 4px 8px 5px 6px; border-radius: 9px; font-size: 24px; }
+  .half:first-child .factor { left: 6px; }
+  #board .factor .icon { width: 19px; height: 19px; margin-right: 5px; }
 }
 
 /* Low windows: symbol and name side by side when there is only the defender to show */
 @media (min-width: 900px) and (max-height: 820px) {
   #board > .panel:nth-child(2):last-child .half { flex-direction: row; }
-  #board > .panel:nth-child(2):last-child .icon { width: 56px; height: 56px; margin: 0 14px 0 0; }
+  #board > .panel:nth-child(2):last-child .half > .icon { width: 56px; height: 56px; margin: 0 14px 0 0; }
 }
 
 /* Keyboard help, only where there is a keyboard and room for it */

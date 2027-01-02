@@ -456,6 +456,13 @@ function answer(button) {
 
   const panels = $("board").querySelectorAll(".panel");
   strike(rate ? panels[0].querySelector(".icon") : button.querySelector(".icon"), panels[panels.length - 1], rate ? q.atk : a, power, quick);
+  if (duo) { // on each of the two types: what it adds to the result, unless that is 1x
+    const by = rate ? q.atk : ok ? a : top.types[0]; // the attack the explanation is about
+    panels[panels.length - 1].querySelectorAll(".half").forEach((half, i) => {
+      const m = single(by, q.defs[i]);
+      if (m !== 1) half.insertAdjacentHTML("beforeend", '<i class="factor"' + (rate ? ">" : ' style="' + paint(by) + '">' + icon(by)) + label(m) + "</i>");
+    });
+  }
 
   const mark = (b, good) => { b.classList.add(good ? "right" : "chosen"); b.insertAdjacentHTML("beforeend", '<i class="mark">' + (good ? CHECK : CROSS) + "</i>"); };
   $("quiz").classList.add(ok ? "good" : "wrong");

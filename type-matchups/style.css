@@ -214,6 +214,12 @@ header { display: flex; align-items: center; flex: none; height: 56px; }
 .type small { display: block; font-size: 14px; text-align: center; }
 @media (min-width: 400px) { .type { font-size: 18px; } .type .icon { width: 25px; height: 25px; margin-right: 6px; } .type small { font-size: 15px; } }
 
+.factor { position: absolute; top: 3px; right: 3px; display: flex; align-items: center; padding: 2px 6px 3px 5px; border-radius: 8px; background: var(--c); box-shadow: 0 0 0 2px #0d1017; font: italic 700 19px/1 var(--head); animation: factor .16s ease-out; }
+.half:first-child .factor { right: auto; left: 3px; }
+#board .factor:not([style]) { background: #0d1017; color: #fff; }
+#board .factor .icon { width: 15px; height: 15px; margin: 0 4px 0 0; }
+@media (max-width: 399px) { .factor { padding: 2px 5px 3px 4px; font-size: 18px; } #board .factor .icon { display: none; } } /* the colour still tells which attack it is */
+@keyframes factor { from { transform: scale(.4); } }
 .mark { position: absolute; top: 6px; right: 6px; width: 20px; height: 20px; padding: 3px; border-radius: 50%; background: rgba(0, 0, 0, .18); }
 .mark svg { width: 14px; height: 14px; }
 .type .mark { top: -8px; right: -6px; width: 22px; height: 22px; padding: 4px; color: var(--ink); background: var(--good); }
@@ -318,7 +324,7 @@ footer { flex: 1 1 76px; min-height: 130px; position: relative; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before { transition: none !important; }
-  #tabs section, #board .panel, #hurt.on, .practice #tally b, #result *, .fresh .badge { animation: none !important; }
+  #tabs section, #board .panel, #hurt.on, .factor, .practice #tally b, #result *, .fresh .badge { animation: none !important; }
 }
 
 @media (max-height: 640px) { .intro .badge { width: 64px; height: 64px; } #card { padding-top: 14px; } #card .intro p { font-size: 15px; line-height: 1.25; } .study h3 { margin-top: 8px; } #card .main { margin-top: 10px; } }
