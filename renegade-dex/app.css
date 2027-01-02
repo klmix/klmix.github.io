@@ -1836,3 +1836,17 @@ body.web .c-tray { grid-area: tray; } body.web .c-tray .tray { margin-left: 0; m
 .gr.sub { position: relative; padding-left: 42px; } .gr.sub .gicon { width: 38px; height: 38px; }
 .gr.sub::before { content: ""; position: absolute; left: 26px; top: -6px; height: calc(50% + 6px); width: 10px; border: solid var(--line); border-width: 0 0 2px 2px; border-bottom-left-radius: 8px; }
 body.web .gregs { columns: 2; column-gap: 12px; } body.web .greg { break-inside: avoid; } body.web .gr:hover { background: var(--card2); } body.web .glast .gpick button { flex-basis: 104px; width: 104px; }
+/* who moves first */
+.turn { display: inline-flex; align-items: center; border-radius: 9px; padding: 0 9px; line-height: 20px; font-size: 12px; font-weight: 700; white-space: nowrap; background: var(--chip); color: var(--muted); }
+.turn.first { background: #ffcf33; color: #2b2100; } .turn svg { width: 14px; height: 14px; fill: currentColor; margin: 0 3px 0 -3px; }
+.types .turn { margin-left: 4px; }
+.sp-vs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.sp-s { display: flex; align-items: center; min-width: 0; padding: 6px 12px 6px 4px; border: 2px solid transparent; border-radius: 12px; background: var(--card2); }
+.sp-s.first { border-color: #ffcf33; background: rgba(255, 207, 51, .14); } .sp-s.second { opacity: .72; }
+.sp-s img { width: 48px; height: 48px; flex: 0 0 48px; } .sp-s > div { flex: 1; min-width: 0; margin: 0 8px 0 4px; } .sp-s > div b { display: block; font-size: 14px; margin-bottom: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-n { font-size: 22px; font-weight: 800; line-height: 1.05; text-align: right; font-variant-numeric: tabular-nums; } .sp-n small { display: block; font-size: 10.5px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .3px; }
+.fst { display: inline-flex; width: 16px; height: 16px; border-radius: 50%; background: #ffcf33; align-items: center; justify-content: center; } .fst svg { width: 12px; height: 12px; fill: #2b2100; }
+.cmini .fst { position: absolute; top: 25px; left: 4px; } .cmini .fst svg { width: 12px; height: 12px; }
+.pick-key { display: flex; flex-wrap: wrap; gap: 2px 14px; padding: 2px 4px 10px; color: var(--muted); font-size: 12px; } .pick-key span { display: inline-flex; align-items: center; } .pick-key .kob, .pick-key .fst { margin-right: 6px; flex: 0 0 auto; }
+body:not(.web) .pick-key { padding-left: 14px; padding-right: 14px; }
+@media (max-width: 480px) { .sp-s { flex-wrap: wrap; padding: 6px 10px 8px 4px; } .sp-s > div { order: 3; flex: 0 0 100%; margin: 2px 0 0 6px; } .sp-n { margin-left: auto; } }

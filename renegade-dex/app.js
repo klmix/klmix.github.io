@@ -66,7 +66,7 @@ window.RPAPP = function (BOOT) {
   const VER_LABEL = {};
   VERSIONS.forEach(v => { VER_LABEL[v[0]] = v[1]; });
   const DATA_LINE = RP ? `Renegade Platinum v${D.version} data` : `${GAME_NAME} data`;
-  const APP_VERSION = '4.4.1';
+  const APP_VERSION = '4.4.2';
 
   // ---------------------------------------------------------------- helpers
   const $ = (s, r) => (r || document).querySelector(s);
@@ -4113,17 +4113,15 @@ window.RPAPP = function (BOOT) {
       (GEN3 || GB ? `<div class="cs-lbl">Your Badges</div><div class="cf-tg">${BADGE_STEPS.map(x => `<button type="button" class="chip${f.badges === x[0] ? ' on' : ''}" data-cbadge="${x[0]}">${x[1]}</button>`).join('')}</div>` +
         `<div class="mini-note cf-note">${BADGE_TEXT}</div>` : '') + '</div>';
   }
+  // Who moves first, next to a name: o above 0 first, below 0 second, 0 a tie
+  const turnPill = o => (o > 0 ? `<span class="turn first">${ICON.bolt}Moves first</span>` : o < 0 ? '<span class="turn">Moves second</span>' : '<span class="turn">Speed tie, 50:50</span>');
   function speedHtml(A, B, me, opp, res) {
     const f = calc.field;
     const sA = CALC.speedOf(A, f, B), sB = CALC.speedOf(B, f, A);
-    let line;
     const ord = CALC.order(A, B, null, null, f);
-    if (!ord) line = `Speed tie (${sA}): who moves first is random.`;
-    else {
-      const meFirst = ord > 0;
-      line = `${esc(meFirst ? monName(me) : monName(opp))} moves first${f.trickRoom ? ' (Trick Room)' : ''}.`;
-    }
     const notes = [];
+    if (!ord) notes.push('Both are equally fast. The game picks at random who moves first, every turn.');
+    if (f.trickRoom) notes.push('Trick Room is on: the slower one moves first.');
     const prioOf = (m, mi) => (MODERN ? res[m === me ? 0 : 1][m.mv.indexOf(mi)].prio : 0) || (MODERN ? 0 : MOVES[mi][7] || 0) + (GEN5 && m.ab === 'Prankster' && MOVES[mi][2] === 'status' ? 1 : 0);
     const prio = (m, who) => m.mv.filter(mi => MOVES[mi] && prioOf(m, mi)).map(mi => `${who}: ${MOVES[mi][0]} (${prioOf(m, mi) > 0 ? '+' : ''}${prioOf(m, mi)})`);
     const pl = prio(me, monName(me)).concat(prio(opp, monName(opp)));
@@ -4135,7 +4133,8 @@ window.RPAPP = function (BOOT) {
     if (me.ab === 'Intimidate') notes.push(`${monName(me)}’s Intimidate lowers their Attack by one stage when it comes in.`);
     if (opp.ab === 'Unburden' && opp.item) notes.push(`${monName(opp)}’s Speed doubles once its item is used up (Unburden).`);
     if (GEN5 || MODERN) [me, opp].forEach(m => { if (m.ab === 'Prankster') notes.push(`${monName(m)}’s status moves get +1 priority from Prankster.`); });
-    return `<div class="card cspeed"><div class="sp-line">${ICON.bolt}<span><b>${line}</b><small>Speed ${sA} (you) vs ${sB} (them)</small></span></div>` +
+    const side = (m, sp, o) => `<div class="sp-s${o > 0 ? ' first' : o < 0 ? ' second' : ''}"><img class="px" src="${monImg(m)}" alt=""><div><b>${esc(monName(m))}</b>${turnPill(o)}</div><span class="sp-n">${sp}<small>Speed</small></span></div>`;
+    return `<div class="card cspeed"><div class="sp-vs">${side(me, sA, ord)}${side(opp, sB, -ord)}</div>` +
       (notes.length ? `<div class="mini-note">${notes.map(esc).join('<br>')}</div>` : '') + '</div>';
   }
   // What both Pokémon can do to each other
@@ -4261,7 +4260,7 @@ window.RPAPP = function (BOOT) {
     const cap = p.opp ? goalLv(p) : 0, evos = evoOptions(own).filter(o => PL.kindOf({ e: o, methods: o.methods }).k !== 'never'), chg = changeText(e), real = entReal(e);
     const af = battleForms(own).length ? formNow(own, e.st, true) : m.fi;
     let h = `<div class="cs-top"><a href="${monHref(m)}"><img class="px" src="${monImg(m)}" alt=""></a><div class="cs-mid"><div class="cs-name">${esc(monName(m))}</div>` +
-      `<div class="types">${lk.types.map(t => typePill(t, true)).join('')}</div>` + (GEN1 ? '' : `<div class="cs-sub">${subLinks(m.ab, '', natOf(m))}</div>`) +
+      `<div class="types">${lk.types.map(t => typePill(t, true)).join('')}${x ? turnPill(x.ord) : ''}</div>` + (GEN1 ? '' : `<div class="cs-sub">${subLinks(m.ab, '', natOf(m))}</div>`) +
       (af !== m.fi ? `<div class="cs-flags">attacks in ${esc(mon(m.id).forms[af].name)}</div>` : '') + '</div>' +
       `<button type="button" class="icon-btn edit" data-pl="menu" aria-label="Options for ${esc(monName(m))}">${ICON.more}</button></div>`;
     h += `<div class="pl-row"><span class="pl-k">Level</span><span class="pl-step"><button type="button" data-pllv="-1" aria-label="One level less">−</button><input type="number" inputmode="numeric" min="1" max="100" value="${own.lv}" data-pllvin="1" aria-label="Level"><button type="button" data-pllv="1" aria-label="One level more">+</button></span>` +
@@ -4298,7 +4297,7 @@ window.RPAPP = function (BOOT) {
     if (af !== m.fi) flags.push('attacks in ' + mon(m.id).forms[af].name);
     return `<div class="cs-top"><a href="${monHref(m)}"><img class="px" src="${monImg(m)}" alt=""></a><div class="cs-mid">` +
       `<div class="cs-name">${esc(monName(m))} <span class="lvl">Lv. ${m.lv}</span>${calc.opp.who && calc.opp.split > 0 ? (n => `<span class="owner o${n}">${esc(calc.opp.who[n])}</span>`)(p.k >= calc.opp.split ? 1 : 0) : ''}</div>` +
-      `<div class="types">${lk.types.map(t => typePill(t, true)).join('')}</div>` +
+      `<div class="types">${lk.types.map(t => typePill(t, true)).join('')}${x ? turnPill(-x.ord) : ''}</div>` +
       `<div class="cs-sub">${GEN1 ? '' : subLinks(m.ab, m.item, GB ? (m.item ? '' : 'No item') : (m.item ? '' : 'No item · ') + m.nat + (m.natUnknown ? '?' : ''))}</div>` +
       (flags.length ? `<div class="cs-flags">${esc(flags.join(' · '))}</div>` : '') + '</div>' +
       `<a class="icon-btn edit" href="#/calc/opp" aria-label="Edit">${ICON.edit}</a></div>` + formChips('opp', own, m.fi) + statLine(stats, st) +
@@ -4313,17 +4312,20 @@ window.RPAPP = function (BOOT) {
   // Pictures in a row: yours and theirs, with the color of the exchange against the one picked on the other side
   function stripHtml(p, l, g) {
     const ko = (c, t) => (c && c.ko ? `<b class="kob" title="${esc(t)}">KO</b>` : '');
+    const fast = (on, t) => (on ? `<i class="fst" title="${esc(t)}">${ICON.bolt}</i>` : '');
     const mine = l.mons.map((e, i) => { const m = entMon(e), c = p.opp ? g[p.k][i] : null;
-      return `<button type="button" class="cmini${i === l.k ? ' on' : ''}" data-plme="${i}"><img class="px" src="${monImg(m)}" alt="">${c ? `<i class="vd ${VERDICT[c.v]}"></i>` : ''}${ko(c, 'Can knock out the Pokémon you picked on the other side in one hit')}<span>${esc(monName(m))}</span><small>Lv. ${m.lv}</small></button>`; }).join('') ||
+      return `<button type="button" class="cmini${i === l.k ? ' on' : ''}" data-plme="${i}"><img class="px" src="${monImg(m)}" alt="">${c ? `<i class="vd ${VERDICT[c.v]}"></i>` : ''}${ko(c, 'Can knock out the Pokémon you picked on the other side in one hit')}${fast(c && c.first > 0, 'Moves before the Pokémon you picked on the other side')}<span>${esc(monName(m))}</span><small>Lv. ${m.lv}</small></button>`; }).join('') ||
       '<div class="tray-none">Nobody yet. Tap your Pokémon below to add them.</div>';
     let theirs = '';
     const two = p.opp.who && p.opp.split > 0 && p.opp.split < p.opp.sets.length;
     for (let k = 0; k < planSize(p); k++) {
       const m = planMon(p, k), c = l.mons.length ? g[k][l.k] : null;
       theirs += (two && (k === 0 || k === p.opp.split) ? `<span class="cp-sep cp-own o${k ? 1 : 0}"><span>${esc(p.opp.who[k ? 1 : 0])}</span></span>` : '') +
-        `<button type="button" class="cmini${p.k === k ? ' on' : ''}" data-copp="${k}"><img class="px" src="${monImg(m)}" alt="">${c ? `<i class="vd ${VERDICT[c.v]}"></i>` : ''}${ko(c, 'The Pokémon you picked can knock this one out in one hit')}<span>${esc(monName(m))}</span><small>Lv. ${m.lv}</small></button>`;
+        `<button type="button" class="cmini${p.k === k ? ' on' : ''}" data-copp="${k}"><img class="px" src="${monImg(m)}" alt="">${c ? `<i class="vd ${VERDICT[c.v]}"></i>` : ''}${ko(c, 'The Pokémon you picked can knock this one out in one hit')}${fast(c && c.first < 0, 'Moves before the Pokémon you picked')}<span>${esc(monName(m))}</span><small>Lv. ${m.lv}</small></button>`;
     }
-    return [`<div class="cpick">${mine}</div>`, `<div class="cpick">${theirs}</div>`];
+    const me = l.mons.length ? esc(monName(entMon(l.mons[l.k]))) : '';
+    return [`<div class="cpick">${mine}</div>`, `<div class="cpick">${theirs}</div>` +
+      (me ? `<div class="pick-key"><span><b class="kob">KO</b>${me} knocks it out in one hit</span><span><i class="fst">${ICON.bolt}</i>Moves before ${me}</span></div>` : '')];
   }
   // ---- all your Pokémon, party and boxes alike, to build the line from. Tapping puts one in or takes it out again
   const TRAY = { q: '', out: {} };                       // out: what was planned for the ones taken out, until the app is closed
