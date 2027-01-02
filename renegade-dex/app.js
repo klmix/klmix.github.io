@@ -66,7 +66,7 @@ window.RPAPP = function (BOOT) {
   const VER_LABEL = {};
   VERSIONS.forEach(v => { VER_LABEL[v[0]] = v[1]; });
   const DATA_LINE = RP ? `Renegade Platinum v${D.version} data` : `${GAME_NAME} data`;
-  const APP_VERSION = '4.3';
+  const APP_VERSION = '4.4';
 
   // ---------------------------------------------------------------- helpers
   const $ = (s, r) => (r || document).querySelector(s);
@@ -951,6 +951,7 @@ window.RPAPP = function (BOOT) {
       const all = store.get('settings', {}) || {};
       all.game = g;
       store.set('settings', all);
+      store.set('recent', [g, GAME].concat(store.get('recent', []) || []).filter((x, i, l) => l.indexOf(x) === i).slice(0, 8));
       const boot = Object.assign({ carry: carryState() }, o || {});
       unmount();
       if (g !== GAME) window[GI.global] = null; // its memory; the files run again when it comes back
@@ -2780,16 +2781,60 @@ window.RPAPP = function (BOOT) {
     return `<span class="gcover${S && !v ? ' two' : ''}">${!S ? im('') : v ? im(v) : S.map(im).join('')}</span>`;
   };
   const gameName = g => GAMES[g].name.replace(/^Pokémon /, '');
-  // Where a game is picked: by generation, a ROM hack after its original
-  const GAME_SORT = GAMES.order.slice().sort((a, b) => GAMES[a].gen - GAMES[b].gen || (GAMES[a].base ? 1 : 0) - (GAMES[b].base ? 1 : 0));
+  // Where a game is picked: the last used ones, then every region with its games by generation, each followed by its ROM hacks
+  const REGIONS = [['kanto', 'Kanto'], ['johto', 'Johto'], ['hoenn', 'Hoenn'], ['sinnoh', 'Sinnoh'], ['unova', 'Unova']];
+  function lastGames() {
+    const l = (store.get('recent', []) || []).concat(runs.slice().sort((a, b) => (b.used || 0) - (a.used || 0)).map(r => r.game));
+    return uniq([GAME].concat(l)).filter(g => GAMES[g] && GAMES[g].file).slice(0, 6);
+  }
   function gameSheet(pick) {
-    openSheet(() => '<h3>Choose your game</h3><div class="gpick">' + GAME_SORT.map(g => `<button type="button" data-pick="${g}" class="${g === GAME ? 'on' : ''}"${g === GAME ? ' aria-current="true"' : ''}>` +
-      `${gameCover(g)}<span class="gp-n">${esc(gameName(g))}</span><small>${esc(GAMES[g].sub)}</small></button>`).join('') + '</div>', ev => {
-      const b = ev.target.closest('[data-pick]');
+    let q = '', only = '';
+    const cur = g => (g === GAME ? ' aria-current="true"' : ''), on = g => (g === GAME ? ' on' : '');
+    const row = (g, sub) => {
+      const G = GAMES[g];
+      return `<button type="button" class="gr${on(g)}${sub ? ' sub' : ''}" data-pick="${g}"${cur(g)}>${gameIcon(g)}<span class="gr-t"><b>${esc(gameName(g))}</b>` +
+        `<small>${sub ? 'ROM hack by ' + esc(G.by) : G.base ? `Hack of ${esc(gameName(G.base))} · ${esc(G.by)}` : 'Generation ' + G.gen}</small></span>${g === GAME ? ICON.check : ''}</button>`;
+    };
+    const hit = g => {
+      const G = GAMES[g], t = norm([G.name, G.short, G.sub, G.by, G.tag, 'gen ' + G.gen, G.base ? 'rom hack' : 'original'].join(' '));
+      return (!only || !!G.base === (only === 'hack')) && q.split(/\s+/).every(w => t.indexOf(norm(w)) >= 0);
+    };
+    const list = () => {
+      const last = lastGames(), all = GAMES.order.slice().sort((a, b) => GAMES[a].gen - GAMES[b].gen);
+      const h = REGIONS.map(r => {
+        const mine = all.filter(g => GAMES[g].region === r[0]);
+        const rows = [].concat.apply([], mine.filter(g => !GAMES[g].base).map(g => [g].concat(mine.filter(x => GAMES[x].base === g)))).filter(hit);
+        return rows.length ? `<section class="greg"><h4>${r[1]}</h4>${rows.map(g => row(g, rows.indexOf(GAMES[g].base) >= 0)).join('')}</section>` : '';
+      }).join('');
+      const top = !q && !only && last.length > 1 ? '<div class="glast"><h4>Last used</h4><div class="gpick">' + last.map(g => `<button type="button" data-pick="${g}" class="${on(g)}"${cur(g)}>` +
+        `${gameCover(g)}<span class="gp-n">${esc(GAMES[g].short)}</span></button>`).join('') + '</div></div>' : '';
+      return top + (h ? `<div class="gregs">${h}</div>` : '<div class="pk-note">No game matches.</div>');
+    };
+    const chips = () => [['', 'All'], ['orig', 'Original games'], ['hack', 'ROM hacks']].map(c => `<button type="button" class="chip${only === c[0] ? ' on' : ''}" data-gonly="${c[0]}" aria-pressed="${only === c[0]}">${c[1]}</button>`).join('');
+    openSheet(() => `<h3>Choose your game</h3><div class="pk-search">${searchBox('g-q', 'Game, region or maker', q)}<div class="gonly">${chips()}</div></div><div class="glist">${list()}</div>`, ev => {
+      const b = ev.target.closest('[data-pick]'), f = ev.target.closest('[data-gonly]');
+      if (f) {
+        only = f.getAttribute('data-gonly');
+        $('.gonly', sheet).innerHTML = chips();
+        $('.glist', sheet).innerHTML = list();
+        return;
+      }
       if (!b) return;
       const g = b.getAttribute('data-pick');
       closeSheet();
       if (pick) pick(g); else if (g !== GAME) switchTo(g);
+    });
+    const inp = $('#g-q', sheet);
+    inp.addEventListener('input', () => {
+      q = inp.value.trim();
+      $('.glist', sheet).innerHTML = list();
+      $('[data-clear="g-q"]', sheet).hidden = !q;
+    });
+    // Enter takes the only game that is left
+    inp.addEventListener('keydown', ev => {
+      if (ev.key !== 'Enter') return;
+      const l = $$('.glist [data-pick]', sheet);
+      if (q && l.length === 1) l[0].click(); else inp.blur();
     });
   }
   // The six places of a run's team

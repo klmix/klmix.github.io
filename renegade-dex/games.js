@@ -8,8 +8,8 @@
    map: the file with the item map, for games whose ROM the map was drawn from. A hack may use the pictures of its base.
    like: the game whose rules, pictures and texts a hack uses wherever it has none of its own. by: who made the hack. */
 window.RPGAMES = {
-  // Newest generation first; a ROM hack stands before the game it changes
-  order: ['bbvw', 'bw', 'bb2r', 'bb2', 'b2w2', 'rp', 'pt', 'dp', 'sgss', 'hfg', 'hgss', 'rs', 'em', 'fro', 'fr', 'gs', 'cr', 'rb', 'ye'],
+  // Games of one generation in the order they came out, and the hacks of one game too
+  order: ['bbvw', 'bw', 'bb2', 'bb2r', 'b2w2', 'rp', 'dp', 'pt', 'sgss', 'hfg', 'hgss', 'rs', 'em', 'fro', 'fr', 'gs', 'cr', 'rb', 'ye'],
   rp: { name: 'Renegade Platinum', short: 'Renegade', sub: 'Sinnoh · ROM hack of Platinum', file: 'data.js', global: 'RPDEX', gen: 4, region: 'sinnoh', map: 'map_data.js', base: 'pt', tag: 'RP', by: 'Drayano', origin: 'origin_rp.js', originVar: 'ORIGIN_RP' },
   pt: { name: 'Pokémon Platinum', short: 'Platinum', sub: 'Sinnoh', file: 'data_pt.js', global: 'PTDEX', gen: 4, region: 'sinnoh', map: 'map_data.js' },
   bbvw: { name: 'Blaze Black / Volt White', short: 'Blaze Black', sub: 'Unova · ROM hacks of Black and White', file: 'data_bbvw.js', global: 'BBVWDEX', gen: 5, region: 'unova', sides: ['b', 'w'], map: 'map_bbvw.js', base: 'bw', like: 'bw', tag: 'BBVW', by: 'Drayano', origin: 'origin_bbvw.js', originVar: 'ORIGIN_BBVW' },

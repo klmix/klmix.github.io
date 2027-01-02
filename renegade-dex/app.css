@@ -1824,3 +1824,15 @@ html.dark .cres { --ko: #2f9e4d; } html.dark .them .cres { --ko: #d9453d; } html
 .tray-none { padding: 14px 6px 16px; color: var(--muted); font-size: 14px; }
 body.web .c-tray { grid-area: tray; } body.web .c-tray .tray { margin-left: 0; margin-right: 0; } body.web .tray-top { display: flex; align-items: center; gap: 14px; } body.web .tray-top > label { flex: 0 1 340px; } body.web .tray-top .tray-by { padding: 0; }
 .pl-worn { display: inline-block; margin-top: 3px; padding: 0 8px; border-radius: 8px; background: var(--chip); color: var(--text); font-size: 12px; font-weight: 600; line-height: 19px; }
+/* choosing a game */
+.gonly { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 0 2px; } .gonly .chip { margin: 0; }
+.glist h4 { margin: 0; padding: 14px 16px 6px; font-size: 12.5px; letter-spacing: .5px; text-transform: uppercase; color: var(--muted); }
+.glast .gpick { display: flex; overflow-x: auto; scrollbar-width: none; gap: 2px; } .glast .gpick::-webkit-scrollbar { display: none; }
+.glast .gpick button { flex: 0 0 92px; width: 92px; padding: 7px 7px 5px; } .glast .gp-n { font-size: 12px; margin-top: 6px; }
+.gregs { padding: 0 8px 12px; } .greg h4 { padding-left: 8px; }
+.gr { display: flex; align-items: center; width: 100%; min-height: 58px; padding: 6px 10px; border: 0; border-radius: 12px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.gr:active { background: var(--card2); } .gr.on { background: var(--hl); } .gr > svg { width: 22px; height: 22px; fill: var(--accent); flex: 0 0 auto; }
+.gr-t { flex: 1; min-width: 0; margin-left: 12px; } .gr-t b { display: block; font-size: 15px; line-height: 1.25; } .gr-t small { display: block; color: var(--muted); font-size: 12.5px; line-height: 1.3; margin-top: 1px; }
+.gr.sub { position: relative; padding-left: 42px; } .gr.sub .gicon { width: 38px; height: 38px; }
+.gr.sub::before { content: ""; position: absolute; left: 26px; top: -6px; height: calc(50% + 6px); width: 10px; border: solid var(--line); border-width: 0 0 2px 2px; border-bottom-left-radius: 8px; }
+body.web .gregs { columns: 2; column-gap: 12px; } body.web .greg { break-inside: avoid; } body.web .gr:hover { background: var(--card2); } body.web .glast .gpick button { flex-basis: 104px; width: 104px; }
