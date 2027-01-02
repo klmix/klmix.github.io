@@ -370,6 +370,7 @@ function ask() {
   answered = false;
   askedAt = performance.now();
   $("quiz").classList.remove("good", "wrong");
+  $("board").className = q.defs.length > 1 ? "duo" : "";
   $("board").innerHTML = (q.kind === "rate" ? "<span>Attack</span>" + panel([q.atk]) : "") + "<span>Defender</span>" + panel(q.defs);
   drawAnswers(q.kind, q.defs.length > 1);
   $("feedback").innerHTML = run.rules === "time" && !run.begun ? "The clock starts with your first answer."
