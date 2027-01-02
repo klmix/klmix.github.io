@@ -5,20 +5,25 @@
    base: the game a ROM hack changes (its Pokémon pages can compare with it), tag: the hack's short name.
    sub: the line under the name where a game is picked. sides: the keys of its two versions (as in its data file).
    gen: 1 to 5 (sprites, starters, damage rules). region: games of one region share place names and maps.
-   map: the file with the item map, for games whose ROM the map was drawn from. */
+   map: the file with the item map, for games whose ROM the map was drawn from. A hack may use the pictures of its base.
+   like: the game whose rules, pictures and texts a hack uses wherever it has none of its own. by: who made the hack. */
 window.RPGAMES = {
   // Newest generation first; a ROM hack stands before the game it changes
-  order: ['bbvw', 'bw', 'b2w2', 'rp', 'pt', 'dp', 'hfg', 'hgss', 'rs', 'em', 'fr', 'gs', 'cr', 'rb', 'ye'],
-  rp: { name: 'Renegade Platinum', short: 'Renegade', sub: 'Sinnoh · ROM hack of Platinum', file: 'data.js', global: 'RPDEX', gen: 4, region: 'sinnoh', map: 'map_data.js', base: 'pt', tag: 'RP', origin: 'origin_rp.js', originVar: 'ORIGIN_RP' },
+  order: ['bbvw', 'bw', 'bb2r', 'bb2', 'b2w2', 'rp', 'pt', 'dp', 'sgss', 'hfg', 'hgss', 'rs', 'em', 'fro', 'fr', 'gs', 'cr', 'rb', 'ye'],
+  rp: { name: 'Renegade Platinum', short: 'Renegade', sub: 'Sinnoh · ROM hack of Platinum', file: 'data.js', global: 'RPDEX', gen: 4, region: 'sinnoh', map: 'map_data.js', base: 'pt', tag: 'RP', by: 'Drayano', origin: 'origin_rp.js', originVar: 'ORIGIN_RP' },
   pt: { name: 'Pokémon Platinum', short: 'Platinum', sub: 'Sinnoh', file: 'data_pt.js', global: 'PTDEX', gen: 4, region: 'sinnoh', map: 'map_data.js' },
-  bbvw: { name: 'Blaze Black / Volt White', short: 'Blaze Black', sub: 'Unova · ROM hacks of Black and White', file: 'data_bbvw.js', global: 'BBVWDEX', gen: 5, region: 'unova', sides: ['b', 'w'], base: 'bw', tag: 'BBVW', origin: 'origin_bbvw.js', originVar: 'ORIGIN_BBVW' },
+  bbvw: { name: 'Blaze Black / Volt White', short: 'Blaze Black', sub: 'Unova · ROM hacks of Black and White', file: 'data_bbvw.js', global: 'BBVWDEX', gen: 5, region: 'unova', sides: ['b', 'w'], map: 'map_bbvw.js', base: 'bw', like: 'bw', tag: 'BBVW', by: 'Drayano', origin: 'origin_bbvw.js', originVar: 'ORIGIN_BBVW' },
   bw: { name: 'Pokémon Black / White', short: 'Black / White', sub: 'Unova', file: 'data_bw.js', global: 'BWDEX', gen: 5, region: 'unova', sides: ['b', 'w'], map: 'map_bw.js' },
   b2w2: { name: 'Pokémon Black 2 / White 2', short: 'Black 2 / White 2', sub: 'Unova, two years later', file: 'data_b2w2.js', global: 'B2W2DEX', gen: 5, region: 'unova', sides: ['b', 'w'], map: 'map_b2w2.js' },
+  bb2: { name: 'Blaze Black 2 / Volt White 2', short: 'Blaze Black 2', sub: 'Unova, two years later · ROM hacks of Black 2 and White 2', file: 'data_bb2.js', global: 'BB2DEX', gen: 5, region: 'unova', sides: ['b', 'w'], map: 'map_bb2.js', base: 'b2w2', like: 'b2w2', tag: 'BB2', by: 'Drayano', origin: 'origin_bb2.js', originVar: 'ORIGIN_BB2' },
+  bb2r: { name: 'Blaze Black 2 / Volt White 2 Redux', short: 'BB2 Redux', sub: 'Unova, two years later · the remake of Blaze Black 2', file: 'data_bb2r.js', global: 'BB2RDEX', gen: 5, region: 'unova', sides: ['b', 'w'], map: 'map_bb2r.js', base: 'b2w2', like: 'b2w2', tag: 'Redux', by: 'AphexCubed and Drayano', fairy: 1, origin: 'origin_bb2r.js', originVar: 'ORIGIN_BB2R' },
+  sgss: { name: 'Sacred Gold / Storm Silver', short: 'Sacred Gold', sub: 'Johto and Kanto · ROM hacks of HeartGold and SoulSilver', file: 'data_sgss.js', global: 'SGDEX', gen: 4, region: 'johto', sides: ['h', 's'], map: 'map_sgss.js', base: 'hgss', like: 'hgss', tag: 'SGSS', by: 'Drayano', origin: 'origin_sgss.js', originVar: 'ORIGIN_SGSS' },
+  fro: { name: 'Fire Red Omega', short: 'Omega', sub: 'Kanto · ROM hack of FireRed', file: 'data_fro.js', global: 'FRODEX', gen: 3, region: 'kanto', map: 'map_fro.js', base: 'fr', like: 'fr', tag: 'FRO', by: 'Drayano', origin: 'origin_fro.js', originVar: 'ORIGIN_FRO' },
   em: { name: 'Pokémon Emerald', short: 'Emerald', sub: 'Hoenn', file: 'data_em.js', global: 'EMDEX', gen: 3, region: 'hoenn', map: 'map_em.js' },
   fr: { name: 'Pokémon FireRed / LeafGreen', short: 'FireRed / LeafGreen', sub: 'Kanto', file: 'data_fr.js', global: 'FRDEX', gen: 3, region: 'kanto', sides: ['f', 'l'], map: 'map_fr.js' },
   dp: { name: 'Pokémon Diamond / Pearl', short: 'Diamond / Pearl', sub: 'Sinnoh', file: 'data_dp.js', global: 'DPDEX', gen: 4, region: 'sinnoh', sides: ['d', 'p'], map: 'map_dp.js' },
   hgss: { name: 'Pokémon HeartGold / SoulSilver', short: 'HeartGold / SoulSilver', sub: 'Johto and Kanto', file: 'data_hgss.js', global: 'HGDEX', gen: 4, region: 'johto', sides: ['h', 's'], map: 'map_hgss.js' },
-  hfg: { name: 'Heartfelt Gold', short: 'Heartfelt', sub: 'Johto and Kanto · ROM hack of HeartGold', file: 'data_hfg.js', global: 'HFGDEX', gen: 4, region: 'johto', map: 'map_hfg.js', base: 'hgss', tag: 'HFG', items: 'items_hfg.js', origin: 'origin_hfg.js', originVar: 'ORIGIN_HFG' },
+  hfg: { name: 'Heartfelt Gold', short: 'Heartfelt', sub: 'Johto and Kanto · ROM hack of HeartGold', file: 'data_hfg.js', global: 'HFGDEX', gen: 4, region: 'johto', map: 'map_hfg.js', base: 'hgss', tag: 'HFG', by: 'Trinsic64', items: 'items_hfg.js', origin: 'origin_hfg.js', originVar: 'ORIGIN_HFG' },
   rs: { name: 'Pokémon Ruby / Sapphire', short: 'Ruby / Sapphire', sub: 'Hoenn', file: 'data_rs.js', global: 'RSDEX', gen: 3, region: 'hoenn', sides: ['r', 's'], map: 'map_rs.js' },
   gs: { name: 'Pokémon Gold / Silver', short: 'Gold / Silver', sub: 'Johto and Kanto', file: 'data_gs.js', global: 'GSDEX', gen: 2, region: 'johto', sides: ['g', 's'], map: 'map_gs.js' },
   cr: { name: 'Pokémon Crystal', short: 'Crystal', sub: 'Johto and Kanto', file: 'data_cr.js', global: 'CRDEX', gen: 2, region: 'johto', map: 'map_cr.js' },

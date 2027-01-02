@@ -17,7 +17,9 @@ window.RPAPP = function (BOOT) {
   const GI = GAMES[GAME];
   // Heartfelt Gold is built on HeartGold, so what holds for that game holds for it as well (HG)
   const HFG = GAME === 'hfg';
-  const PT = GAME === 'pt', DP = GAME === 'dp', HG = GAME === 'hgss' || HFG;
+  // The other hacks follow the game they change (games.js: like). KIN: that game, or this one
+  const KIN = GI.like || GAME, kinOf = g => (GAMES[g] || {}).like || g;
+  const PT = GAME === 'pt', DP = GAME === 'dp', HG = KIN === 'hgss' || HFG;
   const RP = GAME === 'rp';
   const D = window[GI.global];
   const CALC = window.RPCalc;
@@ -47,12 +49,15 @@ window.RPAPP = function (BOOT) {
   const TABLES = GEN5 || GEN3 || GB || DP || HG;
   // Tables that hold for a time of day
   const TIMED = GEN2 || DP || HG;
-  const EM = GAME === 'em', FR = GAME === 'fr', B2 = GAME === 'b2w2', RS = GAME === 'rs', YE = GAME === 'ye', CR = GAME === 'cr', GS = GAME === 'gs';
+  const EM = GAME === 'em', FR = KIN === 'fr', B2 = KIN === 'b2w2', RS = GAME === 'rs', YE = GAME === 'ye', CR = GAME === 'cr', GS = GAME === 'gs';
   // A ROM hack and the game it changes (Renegade Platinum: Platinum). The original games have no base.
   const BASE = GI.base && GAMES[GI.base] ? GAMES[GI.base] : null;
   const BASE_NAME = BASE ? BASE.name : '';
   const BASE_SHORT = BASE ? BASE.short : '';
   const HACK_TAG = GI.tag || '';
+  const HACK = !!BASE, BY = GI.by || '';
+  // Hacks whose data comes from the datasets of rom-wiki (tools/romwiki.py). Their map pictures are those of the base game
+  const WIKI = ['bb2', 'bb2r', 'sgss', 'fro'].indexOf(GAME) >= 0;
   const ORIG = (GI.origin && window[GI.originVar]) || null; // where its changes come from
   const SPLIT = !!ORIG && !ORIG.all;                         // some of them come from newer official games
   const OFFIC = ORIG && ORIG.all ? 'In ' + BASE_SHORT : 'Officially';
@@ -61,7 +66,7 @@ window.RPAPP = function (BOOT) {
   const VER_LABEL = {};
   VERSIONS.forEach(v => { VER_LABEL[v[0]] = v[1]; });
   const DATA_LINE = RP ? `Renegade Platinum v${D.version} data` : `${GAME_NAME} data`;
-  const APP_VERSION = '4.2.1';
+  const APP_VERSION = '4.3';
 
   // ---------------------------------------------------------------- helpers
   const $ = (s, r) => (r || document).querySelector(s);
@@ -345,7 +350,7 @@ window.RPAPP = function (BOOT) {
     dungeon: { label: 'Caves & dungeons', one: 'Cave / dungeon', icon: 'cave' },
     area: { label: 'Lakes & other areas', one: 'Area', icon: 'park' }
   };
-  const CAT = { physical: 'Phys', special: 'Spec', status: 'Status' };
+  const CAT = { physical: 'Phys', special: 'Spec', status: 'Status' }, CAT_NAME = { physical: 'Physical', special: 'Special', status: 'Status' };
   const CAT_LONG = { physical: 'Physical', special: 'Special', status: 'Status' };
   const STAT_NAMES = ['HP', 'Attack', 'Defense', GEN1 ? 'Special' : 'Sp. Atk', 'Sp. Def', 'Speed'];
   const STAT_ABBR = ['HP', 'Atk', 'Def', GEN1 ? 'Spc' : 'SpA', 'SpD', 'Spe'];
@@ -505,11 +510,11 @@ window.RPAPP = function (BOOT) {
   // FireRed and LeafGreen drew some Pokémon in another way (items3.js: SPR3F): those are in pokemon3/f
   // Ruby / Sapphire (SPR3R) have theirs in pokemon3/r, Diamond / Pearl and HeartGold / SoulSilver (items4.js: SPR4) in pokemon4
   const SPR_OF = { 1: 'img/pokemon1/rb/', 2: 'img/pokemon2/cr/', 3: 'img/pokemon3/', 4: 'img/pokemon/', 5: 'img/pokemon5/', ye: 'img/pokemon1/ye/', gs: 'img/pokemon2/g/' };
-  const sprDirOf = g => SPR_OF[g] || SPR_OF[(GAMES[g] || {}).gen] || SPR_OF[4];
+  const sprDirOf = g => SPR_OF[kinOf(g)] || SPR_OF[(GAMES[g] || {}).gen] || SPR_OF[4];
   const SPR_DIR = GS && settings.side === 's' ? 'img/pokemon2/s/' : sprDirOf(GAME);
-  const TRAINER_DIR = B2 ? 'img/trainer5/b2w2/' : GEN5 ? 'img/trainer5/' : PT || RP ? 'img/trainer/' : `img/trainer${D.gen}/${GAME}/`;
-  const SPR_OWN = {}, SPR_OWN_DIR = FR ? 'img/pokemon3/f/' : RS ? 'img/pokemon3/r/' : `img/pokemon4/${GAME}/`;
-  (FR ? window.SPR3F : RS ? window.SPR3R : HFG ? [] : DP || HG ? (window.SPR4 || {})[GAME] : []).forEach(n => { SPR_OWN[n] = 1; });
+  const TRAINER_DIR = B2 ? 'img/trainer5/b2w2/' : GEN5 ? 'img/trainer5/' : PT || RP ? 'img/trainer/' : `img/trainer${D.gen}/${KIN}/`;
+  const SPR_OWN = {}, SPR_OWN_DIR = FR ? 'img/pokemon3/f/' : RS ? 'img/pokemon3/r/' : `img/pokemon4/${KIN}/`;
+  (FR ? window.SPR3F : RS ? window.SPR3R : HFG ? [] : DP || HG ? (window.SPR4 || {})[KIN] : []).forEach(n => { SPR_OWN[n] = 1; });
   // Heartfelt Gold (items_hfg.js: SPR_HFG) is the other way round: most are its own, in pokemon4/hfg, and the listed ones are Platinum's
   const SPR_SAME = {};
   if (HFG) (window.SPR_HFG || []).forEach(n => { SPR_SAME[n] = 1; });
@@ -1283,7 +1288,7 @@ window.RPAPP = function (BOOT) {
     if (locs) sub.push(locs.map(locLink).join(' / ') + (s.spot ? ` (${esc(s.spot)})` : ''));
     else if (s.spot) sub.push(esc(s.spot));
     const trade = s.kind === 'trade'
-      ? `<div class="sp-trade">Give ${monLink(s.give)}, get ${monLink(s.mons[0])}${s.nick ? ` nicknamed “${esc(s.nick)}”` : ''}${s.german ? ' (a German Pokémon)' : ''}</div>` : '';
+      ? `<div class="sp-trade">${s.give ? 'Give ' + monLink(s.give) + ', get ' : 'Get '}${monLink(s.mons[0])}${s.nick ? ` nicknamed “${esc(s.nick)}”` : ''}${s.german ? ' (a German Pokémon)' : ''}</div>` : '';
     const notes = s.notes || [];
     return `<div class="special"><div class="sp-mons${s.mons.length > 6 ? ' many' : ''}">` +
       s.mons.map(id => (tileCtx && s.kind !== 'trade' && s.kind !== 'breed')
@@ -1328,7 +1333,7 @@ window.RPAPP = function (BOOT) {
   // Gen 5 and FireRed / LeafGreen: no such battle, but the version matters.
   const HEROES = EM || RS ? [['brendan', 'Brendan'], ['may', 'May']] : TABLES ? [] : [['lucas', 'Lucas'], ['dawn', 'Dawn']];
   // The legendary on the box of each version
-  const VER_MASCOT = { rs: { r: 383, s: 382 }, rb: { r: 6, b: 9 }, gs: { g: 250, s: 249 }, dp: { d: 483, p: 484 }, hgss: { h: 250, s: 249 } }[GAME] || { b: 643, w: 644, f: 6, l: 3 };
+  const VER_MASCOT = { rs: { r: 383, s: 382 }, rb: { r: 6, b: 9 }, gs: { g: 250, s: 249 }, dp: { d: 483, p: 484 }, hgss: { h: 250, s: 249 } }[KIN] || { b: 643, w: 644, f: 6, l: 3 };
   // Yellow has one starter, so its rival's teams do not depend on it
   const PICK_STARTER = STARTERS.length > 1;
   const BOSS_CATS = [['all', 'All'], ['gym', 'Gym Leaders'], ['rival', 'Rivals'], ['galactic', 'Team Galactic'], ['plasma', 'Team Plasma'],
@@ -2093,7 +2098,7 @@ window.RPAPP = function (BOOT) {
       ids.map(x => `<div class="hl-row"><a class="hl-mon" href="${dexHref(x[0], x[1])}"><img class="px" loading="lazy" src="${spr(x[0], x[1])}" alt=""><span>${esc(formTitle(mon(x[0]), formIdx(mon(x[0]), x[1])))}</span></a>` +
         `<div class="hl-items">${heldChips(x[0], x[1])}</div></div>`).join('') +
       `</div><div class="mini-note">Wild Pokémon sometimes hold an item: catch them, or take it with Thief${GEN2 ? '' : ' or Covet'}. Tap an item to see what it does.` +
-      (GAME === 'bbvw' ? ' Blaze Black and Volt White change some of the items wild Pokémon hold (Drayano’s Pokémon Changes).' : '') + '</div></div>';
+      (HACK && !RP && !HFG ? ` ${esc(GAME_NAME.replace(' / ', ' and '))} change${VERSIONS.length ? '' : 's'} some of the items wild Pokémon hold.` : '') + '</div></div>';
   }
   // "Ability · Item · Nature" with the ability and the item tappable
   // Nature shown in lists; Gen 1 and 2 have none
@@ -2518,8 +2523,7 @@ window.RPAPP = function (BOOT) {
     return h;
   }
   // ---------------------------------------------------------------- save files (save.js reads them)
-  // Only for the games whose ROM was at hand to check the numbers with: not for Blaze Black / Volt White
-  const SAVE_BTN = window.RPSAVE && GAME !== 'bbvw' ? `<button type="button" class="btn block" data-savefile="1">${ICON.upload}<span>Load from a save file</span></button>` : '';
+  const SAVE_BTN = window.RPSAVE ? `<button type="button" class="btn block" data-savefile="1">${ICON.upload}<span>Load from a save file</span></button>` : '';
   function pickSaveFile() {
     let f = $('#save-file');
     if (!f) {
@@ -2565,9 +2569,9 @@ window.RPAPP = function (BOOT) {
   }
   function saveSheet(r) {
     const of = g => runs.filter(x => x.game === g).sort(byUsed);
-    // Platinum and Renegade Platinum write the same file: take the game that is played here
-    const last = of('pt').concat(of('rp')).sort(byUsed)[0];
-    const st = { game: r.game !== 'pt' ? r.game : GAME === 'pt' || GAME === 'rp' ? GAME : last ? last.game : 'rp', run: '', all: r.box && r.box.length || r.bag ? 'all' : 'team' };
+    // A hack writes the same file as its base game: take the game that is played here, or was last
+    const kin = [r.game].concat(GAMES.order.filter(g => GAMES[g].base === r.game && g !== 'hfg')), last = [].concat.apply([], kin.map(of)).sort(byUsed)[0];
+    const st = { game: kin.indexOf(GAME) >= 0 ? GAME : last ? last.game : r.game === 'pt' ? 'rp' : r.game, run: '', all: r.box && r.box.length || r.bag ? 'all' : 'team' };
     const first = () => { const l = of(st.game); st.run = st.game === GAME && hasRun() ? RUN.id : l.length ? l[0].id : 'new'; };
     first();
     const who = r.trainer ? ` · Trainer ${r.trainer}` : '';
@@ -2579,7 +2583,7 @@ window.RPAPP = function (BOOT) {
       return `<h3>Your save file<small>${esc((r.game === 'pt' ? 'Platinum save' : r.ver ? 'Pokémon ' + SAVE_VER[r.game][r.ver] : GAMES[r.game].name) + who)}</small></h3><div class="ns">` +
         `<div class="sv-list">${r.mons.map(m => `<div class="sv-mon"><img class="px" src="${saveImg(st.game, m)}" alt=""><span>${esc(name(m))}</span><small>Lv. ${m.lv}</small></div>`).join('')}</div>` +
         (r.eggs || r.bad ? `<div class="mini-note">${r.eggs ? `${r.eggs === 1 ? 'An Egg was' : r.eggs + ' Eggs were'} left out. ` : ''}${r.bad ? `${r.bad} Pokémon could not be read.` : ''}</div>` : '') +
-        (r.game === 'pt' ? '<div class="fld"><span class="fl">Which game is it?</span>' + seg2('game', st.game, [['rp', GAMES.rp.name], ['pt', GAMES.pt.name]]) + '<span class="fn">Both games write the same kind of file.</span></div>' : '') +
+        (kin.length > 1 ? '<div class="fld"><span class="fl">Which game is it?</span>' + seg2('game', st.game, kin.slice(1).concat(kin[0]).map(g => [g, kin.length > 2 ? GAMES[g].short : gameName(g)])).replace('class="seg"', `class="seg${kin.length > 2 ? ' wrap' : ''}"`) + '<span class="fn">A ROM hack writes the same kind of file as its original.</span></div>' : '') +
         (r.box && r.box.length || r.bag ? '<div class="fld"><span class="fl">What to load</span>' + seg2('all', st.all, [['all', 'Team, boxes and bag'], ['team', 'Only the team']]) +
           `<span class="fn">${esc(found(r))} The battle planner uses them to show what you can really do.</span></div>` : '') +
         '<div class="fld"><span class="fl">Add to</span>' + seg2('run', st.run, l.map(x => [x.id, x.name]).concat([['new', 'New run']])).replace('class="seg"', `class="seg${l.length > 1 ? ' wrap' : ''}"`) +
@@ -2732,7 +2736,6 @@ window.RPAPP = function (BOOT) {
     const l = curLine();
     let k = l.mons.findIndex(e => e.src === m.uid);
     if (k < 0) {
-      l.auto = false;
       if (l.mons.length < 6) k = l.mons.push(freshEntry(m.uid)) - 1;
       else { k = l.k; toast(`${monName(m)} takes the place of ${monName(entMon(l.mons[k]))} in this line`); l.mons[k] = freshEntry(m.uid); }
     }
@@ -3382,6 +3385,7 @@ window.RPAPP = function (BOOT) {
     let q = '';
     openSheet(() => `<h3>${esc(o.title)}</h3><div class="pk-search">${searchBox('pk-q', o.placeholder, q)}</div><div class="pk-list" id="pk-list">${o.rows(q)}</div>`,
       ev => {
+        if (infoClick(ev)) return;
         const b = ev.target.closest('[data-pick]');
         if (!b) return;
         closeSheet();
@@ -3413,8 +3417,8 @@ window.RPAPP = function (BOOT) {
   }
   const pkMove = mi => {
     const m = MOVES[mi];
-    return `<button type="button" class="pk-row" data-pick="${mi}"><span class="pk-name">${esc(m[0])}</span>${typePill(m[1], true)}` +
-      `<span class="cat cat-${m[2]}">${CAT[m[2]] || ''}</span><span class="pk-num">${m[3] == null ? '—' : m[3]}</span></button>`;
+    return withInfo(mi, `<button type="button" class="pk-row" data-pick="${mi}"><span class="pk-name">${esc(m[0])}</span>${typePill(m[1], true)}` +
+      `<span class="cat cat-${m[2]}">${CAT[m[2]] || ''}</span><span class="pk-num">${m[3] == null ? '—' : m[3]}</span></button>`);
   };
   function movePicker(m, done) {
     const p = mon(m.id), lk = look(p, m.fi);
@@ -3739,10 +3743,10 @@ window.RPAPP = function (BOOT) {
   // ---- plans: one per opponent, each with "lines", teams of planned copies. The Pokémon of the run stay as they are.
   // RUN.plans, the last used first: { opp: { label, link, sets, split, who }, nSets, k: the opposing Pokémon picked,
   //   om: { k: changed opposing Pokémon }, ost: { k: its HP, status and stages }, field: weather, screens, Badges …, lines: [line], cur }
-  // line: { name, auto: it follows the team until something is changed, mons: [entry], k: the one picked, done: { step: 1 } }
+  // line: { name, mons: [entry], k: the one picked, done: { step: 1 } }. A new line is empty
   // entry: { src: uid in the run or '', m: the planned copy or null while nothing is changed, from: where it starts without src, st, free }
   const freshEntry = (src, m, from) => ({ src: src || '', m: m || null, from: from || null, st: freshSt(), free: false });
-  const freshLine = name => ({ name: name || '', auto: true, mons: [], k: 0, done: {} });
+  const freshLine = name => ({ name: name || '', mons: [], k: 0, done: {} });
   const freshPlan = opp => ({ opp: opp || null, nSets: BSETS.length, k: 0, om: {}, ost: {}, field: planField(opp), lines: [freshLine()], cur: 0 });
   // A new battle: the Badges of the run, or else the ones picked last. Two trainers side by side are a double battle
   function planField(opp) {
@@ -3767,8 +3771,9 @@ window.RPAPP = function (BOOT) {
         solo: clampInt(x.solo, 0, 2, 0), off: clampInt(x.off, 0, 12, 0) };
     }
     const lines = (Array.isArray(p.lines) ? p.lines : []).filter(isObj).slice(0, 12).map(l => ({
-      name: String(l.name || '').slice(0, 24), auto: !!l.auto, k: clampInt(l.k, 0, 5, 0), done: isObj(l.done) ? l.done : {},
-      mons: (Array.isArray(l.mons) ? l.mons : []).filter(isObj).slice(0, 6).map(e => ({ src: typeof e.src === 'string' ? e.src.slice(0, 24) : '', m: cleanMon(e.m), from: cleanMon(e.from), st: cleanSt(e.st), free: !!e.free }))
+      name: String(l.name || '').slice(0, 24), k: clampInt(l.k, 0, 5, 0), done: isObj(l.done) ? l.done : {},
+      // auto: up to version 4.2 a line was the party until something was changed
+      mons: (Array.isArray(l.mons) && !l.auto ? l.mons : []).filter(isObj).slice(0, 6).map(e => ({ src: typeof e.src === 'string' ? e.src.slice(0, 24) : '', m: cleanMon(e.m), from: cleanMon(e.from), st: cleanSt(e.st), free: !!e.free }))
     }));
     if (lines.length) o.lines = lines;
     if (isObj(p.field)) o.field = cleanField(p.field);
@@ -3830,8 +3835,7 @@ window.RPAPP = function (BOOT) {
   const curLine = () => { const p = curPlan(); return p.lines[p.cur]; };
   const curEnt = () => { const l = curLine(); return l.mons[l.k] || null; };
   function lineMons(l) {
-    if (l.auto) l.mons = team.map(m => l.mons.filter(e => e.src === m.uid && !e.m)[0] || freshEntry(m.uid));
-    else if (l.mons.some(e => !entMon(e))) l.mons = l.mons.filter(entMon);
+    if (l.mons.some(e => !entMon(e))) l.mons = l.mons.filter(entMon);
     return l.mons;
   }
   const SETMON = {};
@@ -3851,7 +3855,6 @@ window.RPAPP = function (BOOT) {
   const myMon = () => { const e = curEnt(); return e ? entMon(e) : null; };
   // The entry gets its own copy, which may be changed
   function touchEnt(e) {
-    curLine().auto = false;
     if (!e.m) e.m = copyMon(entReal(e));
     return e.m;
   }
@@ -3864,7 +3867,7 @@ window.RPAPP = function (BOOT) {
       if (!e) return null;
       const real = entReal(e), m = e.m || copyMon(real);
       return { mon: m, title: monName(m), sub: 'Your Pokémon in this plan', kind: 'me', save: () => {
-        curLine().auto = false; e.m = m; e.free = true;
+        e.m = m; e.free = true;
         const f = entFrom(e);
         // Another species was picked: that is no longer the Pokémon of the run
         if (!f || (f.id !== m.id && !chainOf(f, m))) { e.src = ''; e.from = copyMon(m); }
@@ -3890,7 +3893,7 @@ window.RPAPP = function (BOOT) {
   });
   const REUSE_TM = GEN5 || HFG;
   const RELEARN_AT = { rp: 'Pastoria City, free in this game', pt: 'Pastoria City, for a Heart Scale', dp: 'Pastoria City, for a Heart Scale', hgss: 'Blackthorn City, for a Heart Scale', em: 'Fallarbor Town, for a Heart Scale',
-    rs: 'Fallarbor Town, for a Heart Scale', fr: 'Two Island, for 2 TinyMushrooms or a Big Mushroom', bw: 'Mistralton City, for a Heart Scale', b2w2: 'Pokémon World Tournament, for a Heart Scale' }[GAME] || '';
+    rs: 'Fallarbor Town, for a Heart Scale', fr: 'Two Island, for 2 TinyMushrooms or a Big Mushroom', bw: 'Mistralton City, for a Heart Scale', b2w2: 'Pokémon World Tournament, for a Heart Scale' }[GAME === 'bb2r' ? '' : KIN] || '';
   const four = m => ({ id: m.id, fi: m.fi || 0, lv: m.lv, mv: m.mv });
   // from and to for plan.js. Another form of the same species is not an evolution
   const ends = (from, m) => { envLk = from.lk || ''; const a = four(from), b = four(m); if (a.id === b.id) a.fi = b.fi; return [a, b]; };
@@ -3991,9 +3994,10 @@ window.RPAPP = function (BOOT) {
   function koText(r) {
     if (!r.ko) return '';
     if (r.ko.far) return r.ko.n ? `About ${r.ko.n} hits to KO` : 'Does almost no damage';
-    const name = r.ko.n === 1 ? 'OHKO' : r.ko.n + 'HKO';
-    return (r.ko.p >= 0.9995 ? `Guaranteed ${name}` : `${fmtChance(r.ko.p)} chance to ${name}`) + (r.ko.sash ? ` (${r.ko.why || 'Focus Sash'})` : '');
+    return (r.ko.n === 1 ? (r.ko.p >= 0.9995 ? 'One-hit KO' : `One-hit KO in ${fmtChance(r.ko.p)} of the cases`) : r.ko.p >= 0.9995 ? `KO in ${r.ko.n} hits for sure` : `KO in ${r.ko.n} hits: ${fmtChance(r.ko.p)}`) + (r.ko.sash ? ` (${r.ko.why || 'Focus Sash'})` : '');
   }
+  // The chance that one hit is enough, if it hits: 0 to 1
+  const oneHit = r => (r.ko && !r.ko.far && r.ko.n === 1 ? (r.ko.p >= 0.9995 ? 1 : r.ko.p) : 0);
   function accText(r) {
     if (!r.acc) return '';
     if (r.acc.sure) return r.acc.why ? `Always hits (${r.acc.why})` : 'Never misses';
@@ -4007,18 +4011,20 @@ window.RPAPP = function (BOOT) {
     return `<div class="hpbar"><i class="left ${col}" style="width:${w(left)}"></i><i class="maybe" style="width:${w(maybe)}"></i><i class="sure" style="width:${w(sure)}"></i></div>`;
   }
   // extra: a line under the numbers
+  // What a move does, for the part that opens: everything the result above does not say
+  const moveDesc = m => `<div class="cr-desc">${esc(m[6] || 'No description.')}</div><div>Power ${m[3] == null ? '—' : m[3]} · Accuracy ${m[4] == null ? '—' : m[4]} · ${m[5] == null ? '—' : m[5]} PP · ${CAT_NAME[m[2]] || ''}</div>`;
   function moveResult(mi, r, sash, extra) {
     extra = extra || '';
-    const m = MOVES[mi];
+    const m = MOVES[mi], open = body => `<details class="cr${body[0]}"><summary>${body[1]}</summary><div class="cr-more">${moveDesc(m)}${body[2] || ''}</div></details>`;
     const type = r.type || m[1];
     const head = `<span class="cr-name">${esc(m[0])}</span>${typePill(type, true)}`;
     const pr = r.prio != null ? r.prio : m[7];
     const prio = pr ? `<span class="tag tag-prio">${pr > 0 ? '+' : ''}${pr} priority</span>` : '';
     if (r.status) {
-      return `<div class="cr st"><div class="cr-top">${head}<span class="cr-pct muted">Status</span></div><div class="cr-sub muted">${esc([accText(r)].concat(MODERN ? r.notes : []).join(' · '))}${prio ? ' · ' : ''}${prio}</div>${extra}</div>`;
+      return open([' st', `<div class="cr-top">${head}<span class="cr-pct muted">Status</span></div><div class="cr-sub muted">${esc([accText(r)].concat(MODERN ? r.notes : []).join(' · '))}${prio ? ' · ' : ''}${prio}</div>${extra}`]);
     }
-    if (r.unknown) return `<div class="cr"><div class="cr-top">${head}<span class="cr-pct muted">?</span></div><div class="cr-sub muted">${esc(r.notes.join(' ') || 'Damage not calculated.')}</div>${extra}</div>`;
-    if (r.immune) return `<div class="cr"><div class="cr-top">${head}<span class="cr-pct muted">0%</span></div><div class="cr-sub muted">${esc(r.immune)}</div>${extra}</div>`;
+    if (r.unknown) return open(['', `<div class="cr-top">${head}<span class="cr-pct muted">?</span></div><div class="cr-sub muted">${esc(r.notes.join(' ') || 'Damage not calculated.')}</div>${extra}`]);
+    if (r.immune) return open(['', `<div class="cr-top">${head}<span class="cr-pct muted">0%</span></div><div class="cr-sub muted">${esc(r.immune)}</div>${extra}`]);
     const pMin = r.min / r.maxHP * 100, pMax = r.max / r.maxHP * 100;
     const range = (a, b, unit) => (fmt1(a) === fmt1(b) ? fmt1(a) : fmt1(a) + '–' + fmt1(b)) + unit;
     const eff = r.eff > 1 ? `<span class="eff se">×${r.eff}</span>` : r.eff < 1 ? `<span class="eff nve">×${r.eff === 0.25 ? '¼' : r.eff === 0.125 ? '⅛' : '½'}</span>` : '';
@@ -4030,16 +4036,15 @@ window.RPAPP = function (BOOT) {
       critKo = `<div class="cr-sub">A critical hit can KO in one hit (${fmtChance(r.crit * pc)})</div>`;
     }
     const rolls = r.dist.length <= 16 && (!r.hits || r.hits.length === 1) ? r.dist.map(e => e[0]).join(', ') : '';
-    return `<details class="cr"><summary><div class="cr-top">${head}${eff}<span class="cr-pct">${range(pMin, pMax, '%')}</span></div>` +
+    const ko1 = oneHit(r);
+    return open([ko1 === 1 ? ' ko' : ko1 ? ' kom' : '', `<div class="cr-top">${head}${eff}<span class="cr-pct">${range(pMin, pMax, '%')}</span></div>` +
       hpBar(r) +
-      `<div class="cr-sub"><b>${esc(koText(r))}</b>${koAcc}</div>` +
-      `<div class="cr-sub muted">${range(r.min, r.max, ' HP')}${r.hitText ? ' · ' + esc(r.hitText) : ''} · ${esc(accText(r))}${prio ? ' · ' : ''}${prio}</div>` + critKo + extra +
-      '</summary><div class="cr-more">' +
+      `<div class="cr-sub"><b${ko1 ? ' class="ko1"' : ''}>${esc(koText(r))}</b>${koAcc}</div>` +
+      `<div class="cr-sub muted">${range(r.min, r.max, ' HP')}${r.hitText ? ' · ' + esc(r.hitText) : ''} · ${esc(accText(r))}${prio ? ' · ' : ''}${prio}</div>` + critKo + extra,
       (r.crit > 0 ? `<div>Critical hit (${fmtChance(r.crit)}): ${range(r.critMin, r.critMax, ' HP')} (${range(r.critMin / r.maxHP * 100, r.critMax / r.maxHP * 100, '%')})</div>` : '<div>Cannot be a critical hit.</div>') +
       (r.bp ? `<div>Power used: ${r.bp}${r.bp !== m[3] && m[3] ? ` (base ${m[3]})` : ''}</div>` : '') +
       (rolls ? `<div>Damage rolls: ${rolls}</div>` : '') +
-      (r.notes.length ? `<div>${r.notes.map(esc).join('<br>')}</div>` : '') +
-      '</div></details>';
+      (r.notes.length ? `<div>${r.notes.map(esc).join('<br>')}</div>` : '')]);
   }
   function fieldHtml() {
     const f = calc.field;
@@ -4116,7 +4121,7 @@ window.RPAPP = function (BOOT) {
     return b;
   }
   const CELLS = new Map();
-  // { me, opp: the best hit of each side, first: 1 you, -1 they, 0 a tie, v: 2 you win the exchange whatever the rolls are,
+  // { me, opp: the best hit of each side, first: 1 you, -1 they, 0 a tie, ko: one of your moves is a sure one-hit KO if it hits, v: 2 you win the exchange whatever the rolls are,
   //   1 it depends on them, 0 you lose it }
   function duel(me, meSt, opp, oppSt) {
     const part = (m, st) => [m.id, m.fi, m.lk, m.lv, m.nat, m.ab, m.item, m.mv, m.iv, m.ev, m.st, st];
@@ -4125,7 +4130,7 @@ window.RPAPP = function (BOOT) {
     const x = fight(me, meSt, opp, oppSt), a = bestHit(x.res[0], x.me.mv), b = bestHit(x.res[1], x.opp.mv);
     const turns = (h, dmg) => (h ? Math.min(99, Math.ceil(h.hp / dmg)) : 99), wins = (mine, theirs, first) => mine < 99 && (first ? mine <= theirs : mine < theirs);
     const sure = wins(turns(a, a && a.lo), turns(b, b && b.hi), x.ord > 0), may = wins(turns(a, a && a.hi), turns(b, b && b.lo), !(x.ord < 0));
-    const r = { me: a, opp: b, first: x.ord > 0 ? 1 : x.ord < 0 ? -1 : 0, v: sure ? 2 : may ? 1 : !a && !b ? 1 : 0 };
+    const r = { me: a, opp: b, first: x.ord > 0 ? 1 : x.ord < 0 ? -1 : 0, ko: x.res[0].some(y => oneHit(y) === 1 && !y.notes.some(n => /^The user faints|^One-hit KO/.test(n))), v: sure ? 2 : may ? 1 : !a && !b ? 1 : 0 };
     if (CELLS.size > 4000) CELLS.clear();
     CELLS.set(key, r);
     return r;
@@ -4233,7 +4238,7 @@ window.RPAPP = function (BOOT) {
         if (mi == null) return k === own.mv.length ? `<button type="button" class="pl-addmv" data-plmove="${k}">${ICON.add}<span>Add a move</span></button>` : '';
         const w = path.ways[mi], t = wayText(w), none = w && w.k === 'none';
         const tag = t ? `<div class="pl-src${none || /not in/.test(t) ? ' no' : ''}">${esc(t)}</div>` : '';
-        return `<div class="pl-mv">${moveResult(mi, x.res[0][k], sashOf(x.B, x.res[0][k]), tag)}<button type="button" class="icon-btn" data-plmove="${k}" aria-label="Change ${esc(MOVES[mi][0])}">${ICON.swap}</button></div>`;
+        return `<div class="pl-mv${oneHit(x.res[0][k]) === 1 ? ' ko' : ''}">${moveResult(mi, x.res[0][k], sashOf(x.B, x.res[0][k]), tag)}<button type="button" class="icon-btn" data-plmove="${k}" aria-label="Change ${esc(MOVES[mi][0])}">${ICON.swap}</button></div>`;
       }).join('') + '</div>' + stageHtml('me', e.st, stats);
     return h;
   }
@@ -4262,24 +4267,74 @@ window.RPAPP = function (BOOT) {
   }
   // Pictures in a row: yours and theirs, with the color of the exchange against the one picked on the other side
   function stripHtml(p, l, g) {
+    const ko = c => (c && c.ko ? '<b class="kob" title="One-hit KO">KO</b>' : '');
     const mine = l.mons.map((e, i) => { const m = entMon(e), c = p.opp ? g[p.k][i] : null;
-      return `<button type="button" class="cmini${i === l.k ? ' on' : ''}" data-plme="${i}"><img class="px" src="${monImg(m)}" alt="">${c ? `<i class="vd ${VERDICT[c.v]}"></i>` : ''}<span>${esc(monName(m))}</span><small>Lv. ${m.lv}</small></button>`; }).join('') +
-      (l.mons.length < 6 ? `<button type="button" class="cmini" data-pl="add"><span class="plus">${ICON.add}</span><span>Add</span><small>&nbsp;</small></button>` : '');
+      return `<button type="button" class="cmini${i === l.k ? ' on' : ''}" data-plme="${i}"><img class="px" src="${monImg(m)}" alt="">${c ? `<i class="vd ${VERDICT[c.v]}"></i>` : ''}${ko(c)}<span>${esc(monName(m))}</span><small>Lv. ${m.lv}</small></button>`; }).join('') ||
+      '<div class="tray-none">Nobody yet. Tap your Pokémon below to add them.</div>';
     let theirs = '';
     const two = p.opp.who && p.opp.split > 0 && p.opp.split < p.opp.sets.length;
     for (let k = 0; k < planSize(p); k++) {
       const m = planMon(p, k), c = l.mons.length ? g[k][l.k] : null;
       theirs += (two && (k === 0 || k === p.opp.split) ? `<span class="cp-sep cp-own o${k ? 1 : 0}"><span>${esc(p.opp.who[k ? 1 : 0])}</span></span>` : '') +
-        `<button type="button" class="cmini${p.k === k ? ' on' : ''}" data-copp="${k}"><img class="px" src="${monImg(m)}" alt="">${c ? `<i class="vd ${VERDICT[c.v]}"></i>` : ''}<span>${esc(monName(m))}</span><small>Lv. ${m.lv}</small></button>`;
+        `<button type="button" class="cmini${p.k === k ? ' on' : ''}" data-copp="${k}"><img class="px" src="${monImg(m)}" alt="">${c ? `<i class="vd ${VERDICT[c.v]}"></i>` : ''}${ko(c)}<span>${esc(monName(m))}</span><small>Lv. ${m.lv}</small></button>`;
     }
     return [`<div class="cpick">${mine}</div>`, `<div class="cpick">${theirs}</div>`];
+  }
+  // ---- all your Pokémon, party and boxes alike, to build the line from. Tapping puts one in or takes it out again
+  const TRAY = { q: '', out: {} };                       // out: what was planned for the ones taken out, until the app is closed
+  const TSORT = [['best', 'Best first'], ['lv', 'Level'], ['name', 'A to Z']];
+  const mine = () => team.concat(RUN.box);
+  function takeOut(l, i) {
+    const e = l.mons.splice(i, 1)[0];
+    if (e.src) TRAY.out[e.src] = e;
+    if (l.k > i || l.k >= l.mons.length) l.k = Math.max(0, l.k - 1);
+  }
+  function takeIn(l, e) { l.mons.push(e.src && TRAY.out[e.src] || e); if (e.src) delete TRAY.out[e.src]; l.k = l.mons.length - 1; }
+  function takeParty() {
+    const l = curLine();
+    l.mons = team.map(m => l.mons.filter(e => e.src === m.uid)[0] || freshEntry(m.uid));
+    l.k = 0;
+    syncPlan(); autoWeather(false); rerenderCalc();
+  }
+  // The last battle that was planned with somebody in it
+  const lastPlan = () => RUN.plans.slice(1).filter(q => q.opp && lineMons(q.lines[q.cur]).length)[0];
+  // Your Pokémon that fit the search, with how they do against the one picked: the real ones, or as they are planned in this line
+  function ranked(q, skip) {
+    const l = curLine(), nq = norm(q), by = calc.ui.tsort || 'best', B = calc.opp, at = {};
+    l.mons.forEach((e, i) => { if (e.src) at[e.src] = i; });
+    const list = mine().filter(m => !(skip && skip.indexOf(m.uid) >= 0) && (!nq || norm([monName(m), formName(m)].concat(monTypes(m), m.mv.map(i => MOVES[i][0])).join(' ')).indexOf(nq) >= 0)).map(m => {
+      const e = at[m.uid] != null ? l.mons[at[m.uid]] : null, x = e ? entMon(e) : m, d = B ? duel(x, e ? e.st : freshSt(), B.mon, calc.oppSt) : null;
+      return { real: m, m: x, e: e, d: d, s: d ? d.v * 1e4 + (d.ko ? 5e3 : 0) + Math.min(400, d.me ? d.me.avg / d.me.hp * 100 : 0) - Math.min(400, d.opp ? d.opp.avg / d.opp.hp * 100 : 0) : 0 };
+    });
+    return list.sort((a, b) => (by === 'name' ? 0 : by === 'lv' ? b.m.lv - a.m.lv : b.s - a.s) || monName(a.m).localeCompare(monName(b.m)));
+  }
+  function trayGrid() {
+    const list = ranked(TRAY.q), n = 120;
+    return list.slice(0, n).map(x => `<button type="button" class="cmini${x.e ? ' in' : ''}" data-pltray="${esc(x.real.uid)}" aria-pressed="${!!x.e}"><img class="px" loading="lazy" src="${monImg(x.m)}" alt="">${x.d ? `<i class="vd ${VERDICT[x.d.v]}"></i>` : ''}` +
+      `${x.d && x.d.ko ? '<b class="kob" title="One-hit KO">KO</b>' : ''}${x.e ? `<i class="tray-ok">${ICON.check}</i>` : ''}<span>${esc(monName(x.m))}</span><small>Lv. ${x.m.lv}</small></button>`).join('') +
+      (TRAY.q ? '' : `<button type="button" class="cmini" data-pl="any"><span class="plus">${ICON.add}</span><span>Another</span><small>&nbsp;</small></button>`) +
+      (list.length > n ? `<div class="pk-note">${list.length - n} more. Search to find them.</div>` : '') + (TRAY.q && !list.length ? '<div class="pk-note">Nobody matches.</div>' : '');
+  }
+  function trayHtml(p, l) {
+    const all = mine().length, old = l.mons.length ? null : lastPlan(), by = calc.ui.tsort || 'best';
+    const quick = l.mons.length ? '' : (old ? `<button type="button" class="chip" data-pl="again">Same team as against ${esc(old.opp.label.split(' · ')[0])}</button>` : '') + (team.length ? '<button type="button" class="chip" data-pl="party">The party of my run</button>' : '');
+    return `<details class="card tray"${calc.ui.tray === false ? '' : ' open'} data-ui="tray"><summary><b>All your Pokémon</b><small>${all || 'none yet'}</small></summary>` +
+      (all > 8 ? `<div class="tray-top">${searchBox('tray-q', 'Name, type or move', TRAY.q)}<div class="tray-by">${TSORT.map(x => `<button type="button" class="chip${by === x[0] ? ' on' : ''}" data-pltsort="${x[0]}">${x[1]}</button>`).join('')}</div></div>` : '') +
+      (quick ? `<div class="tray-by">${quick}</div>` : '') + `<div class="tray-g">${trayGrid()}</div></details>`;
+  }
+  function trayTap(uid) {
+    const l = curLine(), i = l.mons.findIndex(e => e.src === uid);
+    if (i >= 0) { const m = entMon(l.mons[i]); takeOut(l, i); toast(`${monName(m)} is out. Tap again to bring it back`); }
+    else if (l.mons.length >= 6) { toast('Six are the most. Tap one of them to take it out'); return; }
+    else { takeIn(l, freshEntry(uid)); TRAY.q = ''; }
+    syncPlan(); autoWeather(false); rerenderCalc();
   }
   function battleHtml(p, l, g) {
     const e = curEnt(), strips = stripHtml(p, l, g), x = e ? fight(entMon(e), e.st, calc.opp.mon, calc.oppSt) : null;
     return '<div class="calc-grid">' +
-      `<div class="c-mine"><div class="group-h">Your Pokémon <small>${l.mons.length} of 6</small></div>${strips[0]}</div><div class="c-their"><div class="group-h">Their Pokémon</div>${strips[1]}</div>` +
+      `<div class="c-mine"><div class="group-h">Your team for this battle <small>${l.mons.length} of 6</small></div>${strips[0]}</div><div class="c-their"><div class="group-h">Their Pokémon</div>${strips[1]}</div><div class="c-tray">${trayHtml(p, l)}</div>` +
       (x ? `<div class="c-speed">${speedHtml(x.A, x.B, x.me, x.opp, x.res)}</div>` : '') +
-      `<div class="c-me"><div class="card cside">${e ? mineHtml(p, l, e, x) : '<div class="cempty">This line is empty. Add a Pokémon from your team or box.</div>'}</div></div>` +
+      `<div class="c-me"><div class="card cside">${e ? mineHtml(p, l, e, x) : '<div class="cempty">Add one of your Pokémon to see what it can do.</div>'}</div></div>` +
       `<div class="c-opp"><div class="card cside them">${theirsHtml(p, x)}</div></div>` +
       `<div class="c-field"><details class="pl-field"${calc.ui.field ? ' open' : ''} data-ui="field"><summary>Weather, screens${GEN3 || GB ? ', Badges' : ''} and more${fieldText()}</summary>${fieldHtml()}</details></div>` +
       `<div class="c-foot mini-note calc-foot">${footText()}</div></div>`;
@@ -4297,17 +4352,17 @@ window.RPAPP = function (BOOT) {
   }
   function footText() {
     if (GB) return `Damage uses the ${esc(GI.short.replace(' / ', ' and '))} formula, with random rolls from 85 to 100%. ${GEN1 ? 'Even moves with 100% accuracy miss 1 time in 256. ' : ''}KO chances leave out critical hits and healing. Tap a move for crits and all rolls.`;
-    return `Damage uses ${HFG ? 'the Heartfelt Gold' : DP ? 'the Diamond and Pearl' : HG ? 'the HeartGold and SoulSilver' : RS ? 'the Ruby and Sapphire' : B2 ? 'the Black 2 and White 2' : GEN5 ? 'the Black and White' : EM ? 'Emerald’s' : FR ? 'the FireRed and LeafGreen' : 'Platinum’s'} formula, with random rolls from 85 to 100%. KO chances leave out critical hits and healing such as Leftovers or Berries. Tap a move for crits and all rolls.`;
+    return `Damage uses ${HFG ? 'the Heartfelt Gold' : DP ? 'the Diamond and Pearl' : HG ? 'the HeartGold and SoulSilver' : RS ? 'the Ruby and Sapphire' : B2 ? 'the Black 2 and White 2' : GEN5 ? 'the Black and White' : EM ? 'Emerald’s' : FR ? 'the FireRed and LeafGreen' : 'Platinum’s'} formula${GI.fairy ? ' and the type chart with Fairy' : ''}, with random rolls from 85 to 100%. KO chances leave out critical hits and healing such as Leftovers or Berries. Tap a move for crits and all rolls.`;
   }
   // Every Pokémon of the line against every Pokémon of theirs
   function overviewHtml(p, l, g) {
-    if (!l.mons.length) return '<div class="card"><div class="cempty pad">This line is empty. Add a Pokémon from your team or box in the Battle view.</div></div>';
-    const cell = (c, k, i) => `<button type="button" class="ov-c ${VERDICT[c.v]}" data-plcell="${k}:${i}" aria-label="${esc(monName(entMon(l.mons[i])))} against ${esc(monName(planMon(p, k)))}"><b>${pctText(c.me)}</b><span class="ov-m">${c.me ? esc(MOVES[c.me.mi][0]) : ''}</span><small>${c.first > 0 ? ICON.bolt : ''}${pctText(c.opp)}</small></button>`;
+    if (!l.mons.length) return '<div class="card"><div class="cempty pad">This line is empty. Add your Pokémon in the Battle view.</div></div>';
+    const cell = (c, k, i) => `<button type="button" class="ov-c ${VERDICT[c.v]}" data-plcell="${k}:${i}" aria-label="${esc(monName(entMon(l.mons[i])))} against ${esc(monName(planMon(p, k)))}"><b>${pctText(c.me)}</b>${c.ko ? '<b class="kob">KO</b>' : ''}<span class="ov-m">${c.me ? esc(MOVES[c.me.mi][0]) : ''}</span><small>${c.first > 0 ? ICON.bolt : ''}${pctText(c.opp)}</small></button>`;
     const none = g.map((r, k) => [r, k]).filter(x => !x[0].some(c => c.v === 2)).map(x => monName(planMon(p, x[1])));
     return `<div class="card ov" style="--n:${l.mons.length}"><div class="ov-g"><span></span>` +
       l.mons.map((e, i) => `<button type="button" class="ov-h" data-plcol="${i}"><img class="px" src="${monImg(entMon(e))}" alt="${esc(monName(entMon(e)))}"><small>Lv. ${entMon(e).lv}</small></button>`).join('') +
       g.map((r, k) => `<button type="button" class="ov-h" data-copp="${k}" data-tobattle="1"><img class="px" src="${monImg(planMon(p, k))}" alt="${esc(monName(planMon(p, k)))}"><small>Lv. ${planMon(p, k).lv}</small></button>` + r.map((c, i) => cell(c, k, i)).join('')).join('') + '</div></div>' +
-      '<div class="ov-key"><span><i class="vd good"></i>You win the exchange with any roll</span><span><i class="vd even"></i>Depends on the rolls</span><span><i class="vd bad"></i>They win it</span></div>' +
+      '<div class="ov-key"><span><i class="vd good"></i>You win the exchange with any roll</span><span><i class="vd even"></i>Depends on the rolls</span><span><i class="vd bad"></i>They win it</span><span><b class="kob">KO</b>A move of yours is a one-hit KO</span></div>' +
       `<div class="mini-note">Top: your best hit. Below: their best hit. ${ICON.bolt} means you move first. It only counts damage, one against one from the HP set in the Battle view. Tap a field to open that pair.</div>` +
       `<div class="card pl-sum"><b>${none.length ? `No clear answer yet to ${esc(none.join(', '))}` : 'This line has an answer to everything they have'}</b></div>` +
       (p.lines.length > 1 ? '<div class="group-h">Your lines</div><div class="card pl-cmp">' + p.lines.map((x, i) => { const y = i === p.cur ? g : grid(p, x);
@@ -4318,7 +4373,7 @@ window.RPAPP = function (BOOT) {
     const v = views.calc, p = curPlan(), l = curLine();
     if (!p.opp) {
       v.innerHTML = `<div class="pl start">${saveHint()}<div class="pl-q">Who do you want to fight?</div><div class="card pl-list">${choiceHtml()}</div>` +
-        (team.length ? `<div class="mini-note">Your plan starts with your current team: ${esc(team.map(monName).join(', '))}. Nothing you plan changes your run.</div>` : '<div class="mini-note">You can plan with any Pokémon. With a run, the planner starts with your team and box.</div>') + '</div>';
+        (team.length || RUN.box.length ? '<div class="mini-note">Then you pick your team from all your Pokémon. Nothing you plan changes your run.</div>' : '<div class="mini-note">You can plan with any Pokémon. With a run, you pick from everyone in it.</div>') + '</div>';
       return;
     }
     const g = grid(p, l), view = calc.ui.view === 'over' || calc.ui.view === 'path' ? calc.ui.view : 'battle', s = p.opp.label.split(' · '), face = oppFace(p.opp), P = pathInfo(p, l);
@@ -4339,8 +4394,9 @@ window.RPAPP = function (BOOT) {
       calcBlur = true;
       try { a.blur(); } finally { calcBlur = false; }
     }
-    const y = views.calc.scrollTop, xs = $$('.cpick, .pl-lines', views.calc).map(e => e.scrollLeft);
+    const y = views.calc.scrollTop, xs = $$('.cpick, .pl-lines', views.calc).map(e => e.scrollLeft), tg = $('.tray-g', views.calc), ty = tg ? tg.scrollTop : 0;
     renderCalcRoot();
+    if (ty && $('.tray-g', views.calc)) $('.tray-g', views.calc).scrollTop = ty;
     views.calc.scrollTop = y;
     $$('.cpick, .pl-lines', views.calc).forEach((e, i) => { e.scrollLeft = xs[i] || 0; });
     saveCalc();
@@ -4361,7 +4417,7 @@ window.RPAPP = function (BOOT) {
     team.concat(RUN.box).forEach(m => { if (m.item && !es.some(e => e.src === m.uid)) (free[itemKey(m.item)] = free[itemKey(m.item)] || []).push(monName(m)); });
     es.forEach((e, i) => {
       const m = entMon(e), real = entReal(e), f = entFrom(e) || m, who = monName(m), steps = [], warn = [];
-      const add = (html, sub) => { const k = (e.src || 'n' + i) + ':' + html.replace(/<[^>]*>/g, ''); steps.push({ k: k, h: html, sub: sub || '' }); keys.push(k); };
+      const add = (html, sub, mv) => { const k = (e.src || 'n' + i) + ':' + html.replace(/<[^>]*>/g, ''); steps.push({ k: k, h: html, sub: sub || '', mv: mv }); keys.push(k); };
       const r = pathOf(e);
       if (!real && !e.src) add(`Get a <b>${esc(formName(f))}</b>`, (x => (x.length ? 'Found in ' + uniq(x.map(y => y.loc.name)).slice(0, 4).join(', ') : ''))(findOf(mon(f.id), f.fi) || []));
       else if (!real) warn.push('It is no longer in your team or box.');
@@ -4369,15 +4425,15 @@ window.RPAPP = function (BOOT) {
       r.steps.forEach((s, j) => {
         const out = s.out != null ? ` in place of ${mvName(s.out)}` : '', temp = s.temp ? 'It needs this move to evolve.' : '';
         if (s.k === 'level') add(`Train it to <b>Lv. ${s.lv}</b>`);
-        else if (s.k === 'learn') add(`Learn ${mvName(s.mv)}${out}`, [s.evo ? 'Offered when it evolves.' : `Offered at Lv. ${s.lv}.`, temp].filter(Boolean).join(' '));
+        else if (s.k === 'learn') add(`Learn ${mvName(s.mv)}${out}`, [s.evo ? 'Offered when it evolves.' : `Offered at Lv. ${s.lv}.`, temp].filter(Boolean).join(' '), s.mv);
         else if (s.k === 'tm') {
           const have = take(s.key, REUSE_TM || /^HM/.test(s.key));
           if (!have) need(s.key, MOVES[s.mv][0], who);
-          add(`Teach it <b>${s.key} ${esc(MOVES[s.mv][0])}</b>${out}`, [RUN.bag ? (have ? 'In your bag.' : 'Not in your bag yet.') : whereOf(s.key), temp].filter(Boolean).join(' '));
-        } else if (s.k === 'relearn') add(`Let the Move Relearner bring back ${mvName(s.mv)}${out}`, [RELEARN_AT, temp].filter(Boolean).join('. '));
+          add(`Teach it <b>${s.key} ${esc(MOVES[s.mv][0])}</b>${out}`, [RUN.bag ? (have ? 'In your bag.' : 'Not in your bag yet.') : whereOf(s.key), temp].filter(Boolean).join(' '), s.mv);
+        } else if (s.k === 'relearn') add(`Let the Move Relearner bring back ${mvName(s.mv)}${out}`, [RELEARN_AT, temp].filter(Boolean).join('. '), s.mv);
         else if (s.k === 'tutor') {
           const t = (D.tutors || []).filter(x => x[2].some(y => y[0] === s.mv))[0], pr = t && t[2].filter(y => y[0] === s.mv)[0][1];
-          add(`Let a move tutor teach it ${mvName(s.mv)}${out}`, [t ? t[0] + (pr ? `, ${pr} ${t[1]}${pr > 1 && !/s$|BP/.test(t[1]) ? 's' : ''}` : '') : '', temp].filter(Boolean).join('. '));
+          add(`Let a move tutor teach it ${mvName(s.mv)}${out}`, [t ? t[0] + (pr ? `, ${pr} ${t[1]}${pr > 1 && !/s$|BP/.test(t[1]) ? 's' : ''}` : '') : '', temp].filter(Boolean).join('. '), s.mv);
         } else if (s.k === 'forget') add(GEN1 ? `Forget ${mvName(s.mv)}` : `Let the Move Deleter remove ${mvName(s.mv)}`, GEN1 ? '' : 'It is the move of an HM.');
         else if (s.k === 'evolve') {
           const it = evoItem(s.t), np = s.e.e, name = formTitle(mon(np.to), s.e.tfi), have = !it || take(it);
@@ -4408,7 +4464,8 @@ window.RPAPP = function (BOOT) {
   }
   function pathHtml(p, l, P) {
     if (!P.cards.length) return '<div class="card"><div class="cempty pad">This line is empty. Add a Pokémon in the Battle view first.</div></div>';
-    const row = (s, n) => `<button type="button" class="pt-s${l.done[s.k] ? ' on' : ''}" data-pldone="${esc(s.k)}" aria-pressed="${!!l.done[s.k]}"><i>${l.done[s.k] ? ICON.check : n}</i><span>${s.h}${s.sub ? `<small>${esc(s.sub)}</small>` : ''}</span></button>`;
+    const step = (s, n) => `<button type="button" class="pt-s${l.done[s.k] ? ' on' : ''}" data-pldone="${esc(s.k)}" aria-pressed="${!!l.done[s.k]}"><i>${l.done[s.k] ? ICON.check : n}</i><span>${s.h}${s.sub ? `<small>${esc(s.sub)}</small>` : ''}</span></button>`;
+    const row = (s, n) => (s.mv != null ? withInfo(s.mv, step(s, n)) : step(s, n));
     const done = P.keys.filter(k => l.done[k]).length, all = P.keys.length;
     let h = `<div class="pt">`;
     if (all) h += `<div class="card pt-prog"><div><b>${done === all ? 'All done. Your team is ready.' : `${done} of ${all} steps done`}</b><small>Tick off what you did in the game.</small></div><span class="bar2"><i style="width:${Math.round(done / all * 100)}%"></i></span></div>`;
@@ -4424,7 +4481,7 @@ window.RPAPP = function (BOOT) {
     });
     if (go.length) h += '</div>';
     if (ready.length) h += `<div class="group-h">Ready as they are</div><div class="card pt-rdy">${ready.map(c => `<span><img class="px" src="${monImg(c.m)}" alt="">${esc(monName(c.m))}</span>`).join('')}</div>`;
-    h += `<div class="group-h">The team at the end</div><div class="card pt-end">${P.cards.map(c => `<div class="pt-e"><img class="px" src="${monImg(c.m)}" alt=""><div><b>${esc(monName(c.m))}</b> <small>Lv. ${c.m.lv}${c.m.item ? ' · ' + esc(c.m.item) : ''}</small><span class="mc-m">${c.m.mv.map(mi => `<i style="--tc:${TC[MOVES[mi][1]] || '#888'}">${esc(MOVES[mi][0])}</i>`).join('') || '<em>No moves yet</em>'}</span></div></div>`).join('')}</div>`;
+    h += `<div class="group-h">The team at the end</div><div class="card pt-end">${P.cards.map(c => `<div class="pt-e"><img class="px" src="${monImg(c.m)}" alt=""><div><b>${esc(monName(c.m))}</b> <small>Lv. ${c.m.lv}${c.m.item ? ' · ' + esc(c.m.item) : ''}</small><span class="mc-m">${c.m.mv.map(mi => `<button type="button" data-move="${mi}" style="--tc:${TC[MOVES[mi][1]] || '#888'}">${esc(MOVES[mi][0])}</button>`).join('') || '<em>No moves yet</em>'}</span></div></div>`).join('')}</div>`;
     return h + `<div class="pl-pick"><button type="button" class="btn primary" data-pl="apply">${ICON.check}<span>Done in the game, update my run</span></button><button type="button" class="btn" data-pl="copy">${ICON.dex}<span>Copy as text</span></button></div>` +
       '<div class="mini-note">Until you tap that, your team and box in the app stay as they are.</div></div>';
   }
@@ -4446,7 +4503,8 @@ window.RPAPP = function (BOOT) {
       if (!a) return;
       closeSheet();
       if (a.getAttribute('data-act') !== 'yes') return;
-      const spend = (n, c) => { if (!RUN.bag || !n) return; const k = Object.keys(RUN.bag).filter(x => itemKey(x) === itemKey(n))[0] || n; RUN.bag[k] = Math.max(0, (RUN.bag[k] || 0) + c); if (!RUN.bag[k]) delete RUN.bag[k]; };
+      // What the bag loses and gets is counted together first: an item may go from one Pokémon to the other
+      const sums = {}, spend = (n, c) => { if (!n) return; const k = itemKey(n); sums[k] = sums[k] || [n, 0]; sums[k][1] += c; };
       const now = es.map(e => {
         const real = entReal(e), m = entMon(e), f = entFrom(e);
         if (f && e.m) {
@@ -4457,11 +4515,19 @@ window.RPAPP = function (BOOT) {
         if (e.m) { const c = copyMon(e.m), keep = { uid: real.uid, sv: real.sv, met: real.met, metLv: real.metLv }; Object.keys(real).forEach(k => { delete real[k]; }); Object.assign(real, c, keep); Object.keys(keep).forEach(k => { if (keep[k] === undefined) delete real[k]; }); }
         return real;
       });
-      const uids = now.map(m => m.uid), out = team.filter(m => uids.indexOf(m.uid) < 0);
+      const uids = now.map(m => m.uid);
+      if (RUN.bag) Object.keys(sums).forEach(k => {
+        const n = Object.keys(RUN.bag).filter(x => itemKey(x) === k)[0] || sums[k][0];
+        let c = (RUN.bag[n] || 0) + sums[k][1];
+        // More than the bag has: somebody outside the line gives theirs
+        for (let o; c < 0 && (o = mine().filter(m => m.item && itemKey(m.item) === k && uids.indexOf(m.uid) < 0)[0]); c++) o.item = '';
+        if (c > 0) RUN.bag[n] = c; else delete RUN.bag[n];
+      });
+      const out = team.filter(m => uids.indexOf(m.uid) < 0);
       RUN.box = out.concat(RUN.box.filter(m => uids.indexOf(m.uid) < 0));
       team.splice(0, team.length, ...now);
       l.mons = now.map((m, i) => Object.assign(freshEntry(m.uid), { st: es[i].st }));
-      l.auto = false; l.done = {};
+      l.done = {};
       saveTeam();
       toast('Your run is up to date');
       calc.ui.view = 'battle';
@@ -4475,6 +4541,7 @@ window.RPAPP = function (BOOT) {
   function planSheet(o) {
     let q = '';
     openSheet(() => `<h3>${o.title}</h3><div class="pk-search">${searchBox('pk-q', o.placeholder, q)}<div class="pk-tg">${o.toggles()}</div></div><div class="pk-list" id="pk-list">${o.rows(q)}</div>`, ev => {
+      if (infoClick(ev)) return;
       const tg = ev.target.closest('[data-tg]');
       if (tg) { o.toggle(tg.getAttribute('data-tg')); $('.pk-tg', sheet).innerHTML = o.toggles(); $('#pk-list', sheet).innerHTML = o.rows(q); return; }
       if (ev.target.closest('[data-savefile]')) { closeSheet(); pickSaveFile(); return; }
@@ -4485,17 +4552,29 @@ window.RPAPP = function (BOOT) {
     inp.addEventListener('input', () => { q = inp.value; $('#pk-list', sheet).innerHTML = o.rows(q); $('[data-clear="pk-q"]', sheet).hidden = !q; });
     inp.addEventListener('keydown', ev => { if (ev.key === 'Enter') inp.blur(); });
   }
+  // A row of a picker with a button next to it that opens the description of the move below it
+  const withInfo = (mi, row) => `<div class="pk-w">${row}<button type="button" class="icon-btn" data-minfo="${mi}" aria-expanded="false" aria-label="What ${esc(MOVES[mi][0])} does">${ICON.info}</button></div>`;
+  function infoClick(ev) {
+    const b = ev.target.closest('[data-minfo]');
+    if (!b) return false;
+    const w = b.parentNode, d = w.nextElementSibling, on = d && d.classList.contains('pk-desc');
+    if (on) d.parentNode.removeChild(d); else { const n = document.createElement('div'); n.className = 'pk-desc'; n.innerHTML = moveDesc(MOVES[+b.getAttribute('data-minfo')]); w.parentNode.insertBefore(n, d); }
+    b.setAttribute('aria-expanded', String(!on));
+    return true;
+  }
   function planMoves(k) {
     const e = curEnt(), m = entMon(e), F = calc.ui.mvf = Object.assign({ tm: false, old: false, tutor: false, best: false }, calc.ui.mvf), P = possibleOf(e), cur = m.mv[k];
     const x = calc.opp ? fight(m, e.st, calc.opp.mon, calc.oppSt) : null, hit = {};
     const dmg = mi => hit[mi] || (hit[mi] = (r => (!r ? { t: '', v: 0 } : r.status ? { t: 'Status', v: -1 } : r.unknown ? { t: '?', v: -0.5 } : r.immune ? { t: '0%', v: 0 }
-      : { t: Math.round(r.min / r.maxHP * 100) + '–' + Math.round(r.max / r.maxHP * 100) + '%', v: (r.min + r.max) / 2 * (r.acc && !r.acc.sure ? r.acc.pct / 100 : 1), ko: r.min >= r.hp }))(x ? x.one(mi) : null));
+      : { t: Math.round(r.min / r.maxHP * 100) + '–' + Math.round(r.max / r.maxHP * 100) + '%', v: (r.min + r.max) / 2 * (r.acc && !r.acc.sure ? r.acc.pct / 100 : 1), ko: oneHit(r) }))(x ? x.one(mi) : null));
+    const tmFor = {};
+    if (!REUSE_TM) curLine().mons.forEach(y => { if (y !== e && y.m && entFrom(y)) pathOf(y).steps.forEach(s => { if (s.k === 'tm') (tmFor[s.key] = tmFor[s.key] || []).push(monName(entMon(y))); }); });
     const as = o => (o.early || (o.id !== m.id) ? ' as ' + formTitle(mon(o.id), o.fi) : '');
-    const sub = { now: () => 'Knows it now', level: o => (o.evo ? 'When it evolves into ' + formTitle(mon(o.id), o.fi) : `Lv. ${o.lv}${as(o)}`), later: o => `Lv. ${o.lv}`, have: o => o.key + (RUN.bag && !REUSE_TM && /^TM/.test(o.key) ? ` · you have ${bagCount(o.key)}` : '') + as(o),
+    const sub = { now: () => 'Knows it now', level: o => (o.evo ? 'When it evolves into ' + formTitle(mon(o.id), o.fi) : `Lv. ${o.lv}${as(o)}`), later: o => `Lv. ${o.lv}`, have: o => o.key + (RUN.bag && !REUSE_TM && /^TM/.test(o.key) ? ` · you have ${bagCount(o.key)}${tmFor[o.key] ? ', planned for ' + tmFor[o.key].join(', ') : ''}` : '') + as(o),
       lack: o => o.key + ' · ' + whereOf(o.key) + as(o), relearn: o => `From Lv. ${o.lv}${as(o)}`, tutor: o => { const t = (D.tutors || []).filter(y => y[2].some(z => z[0] === o.mv))[0]; return (t ? t[0] : 'Move tutor') + as(o); } };
     const row = (o, g) => { const v = MOVES[o.mv], d = dmg(o.mv);
-      return `<button type="button" class="pk-row pl-mr" data-pick="${o.mv}"${g === 'later' ? ` data-lv="${o.lv}"` : ''}><span class="pk-name">${esc(v[0])}<small>${esc(sub[g](o))}</small></span>${typePill(v[1], true)}<span class="cat cat-${v[2]}">${CAT[v[2]] || ''}</span>` +
-        `<span class="pl-d${d.ko ? ' ko' : ''}"><b>${d.t || (v[3] == null ? '—' : v[3])}</b>${x && v[3] != null ? `<small>Power ${v[3]}</small>` : ''}</span></button>`; };
+      return withInfo(o.mv, `<button type="button" class="pk-row pl-mr${d.ko === 1 ? ' ko' : ''}" data-pick="${o.mv}"${g === 'later' ? ` data-lv="${o.lv}"` : ''}><span class="pk-name">${esc(v[0])}<small>${esc(sub[g](o))}</small></span>${typePill(v[1], true)}<span class="cat cat-${v[2]}">${CAT[v[2]] || ''}</span>` +
+        `<span class="pl-d"><b>${d.t || (v[3] == null ? '—' : v[3])}</b>${d.ko ? `<small class="ko1${d.ko < 1 ? ' may' : ''}">${d.ko < 1 ? fmtChance(d.ko) + ' KO' : 'One-hit KO'}</small>` : x && v[3] != null ? `<small>Power ${v[3]}</small>` : ''}</span></button>`); };
     const lack = RUN.bag ? P.tm.filter(o => !(o.n > 0)) : [];
     planSheet({
       title: cur != null ? `In place of ${esc(MOVES[cur][0])}` : 'Add a move', placeholder: 'Search a move or a type',
@@ -4523,13 +4602,31 @@ window.RPAPP = function (BOOT) {
       }
     });
   }
+  // The items of the run as the line of e stands: n how many there are, who wears them, line: the other Pokémon of the line with one.
+  // Those in the line count with their planned item, all the others with the real one
+  function stock(e) {
+    const o = { n: {}, name: {}, who: {}, line: {} }, add = (n, c) => { const k = itemKey(n); o.n[k] = (o.n[k] || 0) + c; o.name[k] = o.name[k] || n; };
+    const wear = (n, m) => { const k = itemKey(n); (o.who[k] = o.who[k] || []).push(monName(m)); }, es = curLine().mons;
+    Object.keys(RUN.bag || {}).forEach(n => add(n, RUN.bag[n]));
+    mine().forEach(m => { if (!m.item) return; add(m.item, 1); if (!es.some(x => x.src === m.uid)) wear(m.item, m); });
+    es.forEach(x => { const m = entMon(x), k = m && m.item ? itemKey(m.item) : ''; if (!k || x === e) return; wear(m.item, m); (o.line[k] = o.line[k] || []).push(x); });
+    const now = entMon(e);
+    o.spare = n => { const k = itemKey(n); return Math.max(0, (o.n[k] || 0) - (o.who[k] || []).length - (now.item && itemKey(now.item) === k ? 1 : 0)); };
+    return o;
+  }
   function planItem() {
     const e = curEnt(), m = entMon(e), F = calc.ui.itf = Object.assign({ all: false }, calc.ui.itf), own = formItems(m);
-    const groups = (MODERN ? CALC.BATTLE_ITEMS9 : GEN2 ? CALC.BATTLE_ITEMS2 : GEN5 ? CALC.BATTLE_ITEMS5 : GEN3 ? CALC.BATTLE_ITEMS3 : CALC.BATTLE_ITEMS);
-    const all = uniq([].concat.apply(own.map(x => x[0]), groups.map(g => g[1]))), held = {};
-    team.concat(RUN.box).forEach(x => { if (x.item && (x.uid !== e.src)) held[x.item] = held[x.item] || monName(x); });
+    let groups = (MODERN ? CALC.BATTLE_ITEMS9 : GEN2 ? CALC.BATTLE_ITEMS2 : GEN5 ? CALC.BATTLE_ITEMS5 : GEN3 ? CALC.BATTLE_ITEMS3 : CALC.BATTLE_ITEMS);
+    const all = uniq([].concat.apply(own.map(x => x[0]), groups.map(g => g[1])));
+    if (!GB) { const b = Object.keys(D.items || {}).filter(n => / Berry$/.test(n) && !all.some(x => itemKey(x) === itemKey(n))).sort(); if (b.length) { groups = groups.concat([['Other Berries', b]]); all.push(...b); } }
+    // Everything you own that can be held for a use, by the name the calculator knows
+    const S = stock(e), known = {}, mineAll = [];
+    all.forEach(n => { known[itemKey(n)] = n; });
+    Object.keys(S.n).forEach(k => { const n = known[k] || S.name[k], fx = ITEMFX[k]; if (known[k] || / Berry$/.test(n) || !/^[TH][MR]\d/.test(n) && fx && /\bhold(er|ing)?\b|\bheld\b/i.test(fx[1])) mineAll.push(n); });
+    mineAll.sort();
+    const have = n => (S.spare(n) > 0 ? '×' + S.spare(n) : ''), worn = n => { const w = uniq(S.who[itemKey(n)] || []); return w.length ? `<span class="pl-worn">Worn by ${esc(w.slice(0, 3).join(', '))}${w.length > 3 ? ' and others' : ''}</span>` : ''; };
     const row = (n, note) => { const fx = ITEMFX[itemKey(n)], f = own.filter(x => x[0] === n)[0];
-      return `<button type="button" class="pk-row pl-ir${n === m.item ? ' on' : ''}" data-pick="${esc(n)}">${itIcon(n, 28) || '<span class="iic"></span>'}<span class="pk-name">${esc(n)}<small>${esc(f ? 'Turns it into ' + mon(m.id).forms[f[1]].name : fx ? fx[1] : '')}</small></span>${note ? `<span class="pl-note">${esc(note)}</span>` : ''}</button>`; };
+      return `<button type="button" class="pk-row pl-ir${n === m.item ? ' on' : ''}" data-pick="${esc(n)}">${itIcon(n, 28) || '<span class="iic"></span>'}<span class="pk-name">${esc(n)}<small>${esc(f ? 'Turns it into ' + mon(m.id).forms[f[1]].name : fx ? fx[1] : '')}</small>${worn(n)}</span>${note ? `<span class="pl-note">${esc(note)}</span>` : ''}</button>`; };
     planSheet({
       title: `Item for ${esc(monName(m))}`, placeholder: 'Search an item or what it does',
       toggles: () => (RUN.bag ? tglChip('all', F.all, 'Items I don’t have') : ''), toggle: t => { F[t] = !F[t]; saveCalc(); },
@@ -4537,33 +4634,45 @@ window.RPAPP = function (BOOT) {
         const nq = norm(q), seen = {}, ok = n => !seen[n] && (!nq || norm(n + ' ' + ((ITEMFX[itemKey(n)] || [])[1] || '')).indexOf(nq) >= 0) && (seen[n] = true);
         const grp = (title, l, note) => { l = l.filter(ok); return l.length ? `<div class="pk-h">${title}</div>` + l.map(n => row(n, note ? note(n) : '')).join('') : ''; };
         let h = m.item && !nq ? `<button type="button" class="pk-row" data-pick=""><span class="pk-name muted">No item</span></button>` : '';
-        if (own.length) h += grp('For ' + esc(monName(m)), own.map(x => x[0]), n => (RUN.bag ? (bagCount(n) ? 'In your bag' : 'Not in your bag') : ''));
+        if (own.length) h += grp('For ' + esc(monName(m)), own.map(x => x[0]), n => (RUN.bag ? have(n) || (S.n[itemKey(n)] ? '' : 'Not yours yet') : ''));
         if (RUN.bag) {
-          h += grp('In your bag', all.filter(n => bagCount(n) > 0).sort(), n => '×' + bagCount(n)) + grp('Held by your Pokémon', Object.keys(held), n => held[n]);
-          if (F.all) h += groups.map(g => grp('Not in your bag: ' + esc(g[0].toLowerCase()), g[1])).join('');
+          h += grp('Your items', mineAll, have);
+          if (F.all) h += groups.map(g => grp('Not yours yet: ' + esc(g[0].toLowerCase()), g[1])).join('');
         } else h += groups.map(g => grp(esc(g[0]), g[1])).join('');
-        return h || `<div class="pk-note">${RUN.bag && !F.all ? 'Nothing in your bag for a battle. The switch above shows all items.' : 'No item matches.'}</div>`;
+        return h || `<div class="pk-note">${RUN.bag && !F.all ? 'You have nothing to hold yet. The switch above shows all items.' : 'No item matches.'}</div>`;
       },
-      onPick: n => { touchEnt(e).item = n; autoWeather(false); rerenderCalc(); }
+      onPick: n => {
+        touchEnt(e).item = n;
+        // None to spare: it comes off somebody else in this line
+        const k = itemKey(n), l = curLine(), o = n && RUN.bag && S.n[k] && S.line[k] && S.line[k].length + 1 > S.n[k] ? S.line[k][0] : null;
+        if (o) { touchEnt(o).item = ''; toast(`${monName(entMon(o))} gives its ${n} to ${monName(entMon(e))}`); }
+        autoWeather(false); rerenderCalc();
+      }
     });
   }
-  // Someone from the team or box, or any Pokémon. slot: whose place it takes, null for a new one
-  function planAdd(slot) {
-    const l = curLine(), taken = l.mons.filter((e, i) => i !== slot).map(e => e.src), B = calc.opp;
-    const list = team.map(m => [m, 'Team']).concat(RUN.box.map(m => [m, 'Box'])).filter(x => taken.indexOf(x[0].uid) < 0);
-    const put = e => { l.auto = false; if (slot != null) l.mons[slot] = e; else l.mons.push(e); l.k = slot != null ? slot : l.mons.length - 1; syncPlan(); autoWeather(false); rerenderCalc(); };
-    const any = () => setTimeout(() => speciesPicker('Any Pokémon', id => { const m = newMon(id, B ? topLv(curPlan()) : defaultLv()); put(freshEntry('', m, copyMon(m))); }), 230);
-    if (!list.length) { any(); return; }
+  // A Pokémon you do not have. slot: whose place it takes, null for a new one
+  function anyMine(slot) {
+    const l = curLine();
+    if (slot == null && l.mons.length >= 6) { toast('Six are the most. Tap one of them to take it out'); return; }
+    speciesPicker('Any Pokémon', id => {
+      const m = newMon(id, calc.opp ? topLv(curPlan()) : defaultLv()), e = freshEntry('', m, copyMon(m));
+      if (slot != null) { l.mons[slot] = e; l.k = slot; } else takeIn(l, e);
+      syncPlan(); autoWeather(false); rerenderCalc();
+    });
+  }
+  // Somebody else for a place of the line
+  function planSwap(slot) {
+    const l = curLine(), taken = l.mons.map(e => e.src), any = () => setTimeout(() => anyMine(slot), 230);
+    if (!ranked('', taken).length) { anyMine(slot); return; }
     planSheet({
-      title: slot != null ? 'Who takes its place?' : 'Who joins this line?', placeholder: 'Search your team and box', toggles: () => '', toggle: () => {},
+      title: 'Who takes its place?', placeholder: 'Name, type or move', toggles: () => '', toggle: () => {},
       rows: q => {
-        const nq = norm(q), hit = list.filter(x => !nq || norm([monName(x[0]), formName(x[0])].concat(monTypes(x[0]), x[0].mv.map(i => MOVES[i][0])).join(' ')).indexOf(nq) >= 0), n = 60;
-        const grp = (k, t) => { const a = hit.slice(0, n).filter(x => x[1] === k); return a.length ? `<div class="pk-h">${t}</div>` + a.map(x => { const m = x[0], d = B ? duel(m, freshSt(), B.mon, calc.oppSt) : null;
-          return `<button type="button" class="pk-row mon pl-ar" data-pick="${esc(m.uid)}"><img class="px" loading="lazy" src="${monImg(m)}" alt=""><span class="pk-name">${esc(monName(m))} <i>Lv. ${m.lv}</i><small>${esc(m.mv.map(i => MOVES[i][0]).join(', ') || 'No moves yet')}</small></span><span class="types">${monTypes(m).map(t2 => typePill(t2, true)).join('')}</span>${d ? `<i class="vd ${VERDICT[d.v]}"></i>` : ''}</button>`; }).join('') : ''; };
-        return grp('Team', 'Team') + grp('Box', 'Box') + (hit.length > n ? `<div class="pk-note">${hit.length - n} more. Search to narrow it down.</div>` : '') + (hit.length ? '' : '<div class="pk-note">Nobody matches.</div>') +
+        const hit = ranked(q, taken), n = 60;
+        return hit.slice(0, n).map(x => { const m = x.m, d = x.d;
+          return `<button type="button" class="pk-row mon pl-ar" data-pick="${esc(m.uid)}"><img class="px" loading="lazy" src="${monImg(m)}" alt=""><span class="pk-name">${esc(monName(m))} <i>Lv. ${m.lv}</i><small>${esc(m.mv.map(i => MOVES[i][0]).join(', ') || 'No moves yet')}</small></span><span class="types">${monTypes(m).map(t2 => typePill(t2, true)).join('')}</span>${d ? `<i class="vd ${VERDICT[d.v]}"></i>` : ''}</button>`; }).join('') + (hit.length > n ? `<div class="pk-note">${hit.length - n} more. Search to narrow it down.</div>` : '') + (hit.length ? '' : '<div class="pk-note">Nobody matches.</div>') +
           `<button type="button" class="pk-row pl-any" data-pick="*"><span class="trimg ic2">${ICON.dex}</span><span class="pk-name">Any other Pokémon<small>One you do not have yet</small></span></button>`;
       },
-      onPick: u => { if (u === '*') any(); else put(freshEntry(u)); }
+      onPick: u => { if (u === '*') { any(); return; } const old = l.mons[slot]; if (old.src) TRAY.out[old.src] = old; l.mons[slot] = TRAY.out[u] || freshEntry(u); delete TRAY.out[u]; l.k = slot; syncPlan(); autoWeather(false); rerenderCalc(); }
     });
   }
   const actSheet = (title, list, pick) => openSheet(() => `<h3>${esc(title)}</h3><div class="sheet-btns">${list.filter(Boolean).map(x => `<button type="button" class="btn block${x[3] ? ' ' + x[3] : ''}" data-act="${x[0]}">${ICON[x[1]]}<span>${esc(x[2])}</span></button>`).join('')}</div>`,
@@ -4572,13 +4681,13 @@ window.RPAPP = function (BOOT) {
     const l = curLine(), e = curEnt(), m = entMon(e);
     actSheet(monName(m), [['swap', 'swap', 'Put someone else here'], ['lvmv', 'star', `Use its last four moves at Lv. ${m.lv}`], ['edit', 'edit', GB ? 'Edit DVs and stats' : 'Edit nature, IVs and EVs'], ['dex', 'dex', 'Open in the Pokédex'],
       l.k > 0 && ['left', 'up', 'Move to the front'], e.m && entReal(e) && ['undo', 'back', 'Undo all its changes'], ['out', 'trash', 'Take out of this line', 'danger']], k => {
-      if (k === 'swap') planAdd(l.k);
+      if (k === 'swap') planSwap(l.k);
       else if (k === 'lvmv') { touchEnt(e).mv = defaultMoves(mon(m.id), m.fi, m.lv); rerenderCalc(); }
       else if (k === 'edit') go('#/calc/me');
       else if (k === 'dex') go(monHref(m));
-      else if (k === 'left') { l.auto = false; l.mons.unshift(l.mons.splice(l.k, 1)[0]); l.k = 0; rerenderCalc(); }
+      else if (k === 'left') { l.mons.unshift(l.mons.splice(l.k, 1)[0]); l.k = 0; rerenderCalc(); }
       else if (k === 'undo') undoEnt(e);
-      else if (k === 'out') { l.auto = false; l.mons.splice(l.k, 1); rerenderCalc(); }
+      else if (k === 'out') { takeOut(l, l.k); rerenderCalc(); }
     });
   }
   function undoEnt(e) {
@@ -4589,13 +4698,14 @@ window.RPAPP = function (BOOT) {
   function lineMenu() {
     const p = curPlan(), l = curLine(), cap = goalLv(p);
     actSheet(lineName(p, p.cur), [l.mons.some(e => entMon(e).lv < cap) && ['lv', 'up', `Raise everyone to Lv. ${cap}`, 'primary'], ['name', 'edit', 'Rename'], p.lines.length < 12 && ['copy', 'add', 'Make a copy'],
-      team.length && !l.auto && ['team', 'back', 'Start again from my team'], p.lines.length > 1 && ['del', 'trash', 'Delete this line', 'danger'], ['plan', 'trash', 'Delete the whole plan', 'danger']], k => {
+      team.length && ['party', 'person', 'Take the party of my run'], l.mons.length && ['empty', 'back', 'Take everyone out'], p.lines.length > 1 && ['del', 'trash', 'Delete this line', 'danger'], ['plan', 'trash', 'Delete the whole plan', 'danger']], k => {
       if (k === 'lv') { l.mons.forEach(e => { if (entMon(e).lv < cap) setLv(e, cap); }); rerenderCalc(); }
       else if (k === 'name') {
         openSheet(() => '<h3>Name of this line</h3><div class="ns">' + fld('Name', `<input type="text" id="pl-name" maxlength="24" value="${esc(l.name)}" placeholder="${esc(lineName(p, p.cur))}" autocomplete="off">`) + '</div><div class="actions"><button type="button" class="btn" data-act="no">Cancel</button><button type="button" class="btn primary" data-act="yes">Save</button></div>',
           ev => { const a = ev.target.closest('[data-act]'); if (!a) return; const v = $('#pl-name').value.trim(); closeSheet(); if (a.getAttribute('data-act') === 'yes') { l.name = v; rerenderCalc(); } });
       } else if (k === 'copy') newLine(true);
-      else if (k === 'team') { p.lines[p.cur] = Object.assign(freshLine(l.name)); rerenderCalc(); }
+      else if (k === 'party') takeParty();
+      else if (k === 'empty') { l.mons = []; l.k = 0; rerenderCalc(); }
       else if (k === 'del') { p.lines.splice(p.cur, 1); p.cur = Math.max(0, p.cur - 1); rerenderCalc(); }
       else if (k === 'plan') { RUN.plans.shift(); RUN.plans.unshift(freshPlan()); rerenderCalc(); }
     });
@@ -4700,7 +4810,9 @@ window.RPAPP = function (BOOT) {
         const a = b.getAttribute('data-pl');
         if (a) setTimeout(() => planAct(a), 230); else oppClick(b);
       });
-    } else if (k === 'add') planAdd(null);
+    } else if (k === 'any') anyMine(null);
+    else if (k === 'party') takeParty();
+    else if (k === 'again') { const q = lastPlan(); if (q) { curPlan().lines[curPlan().cur] = Object.assign(copyLine(q.lines[q.cur], curLine().name)); curLine().mons.forEach(e => { e.st = freshSt(); }); curLine().k = 0; syncPlan(); autoWeather(false); rerenderCalc(); } }
     else if (k === 'menu') entMenu();
     else if (k === 'item') planItem();
     else if (k === 'undo') undoEnt(curEnt());
@@ -4738,11 +4850,14 @@ window.RPAPP = function (BOOT) {
     const t = ev.target, on = a => t.closest('[' + a + ']'), val = (b, a) => b.getAttribute(a);
     let b;
     if (on('data-savefile')) { pickSaveFile(); return; }
+    if (infoClick(ev)) return;
     if ((b = on('data-pl'))) { planAct(val(b, 'data-pl')); return; }
     if ((b = on('data-plboss') || on('data-plopen'))) { oppClick(b); return; }
     if ((b = on('data-plsolo'))) { setSolo(+val(b, 'data-plsolo')); return; }
     if ((b = on('data-plview'))) { calc.ui.view = val(b, 'data-plview'); rerenderCalc(); return; }
     if ((b = on('data-plline'))) { curPlan().cur = +val(b, 'data-plline'); rerenderCalc(); return; }
+    if ((b = on('data-pltray'))) { trayTap(val(b, 'data-pltray')); return; }
+    if ((b = on('data-pltsort'))) { calc.ui.tsort = val(b, 'data-pltsort'); rerenderCalc(); const g = $('.tray-g', views.calc); if (g) g.scrollTop = 0; return; }
     if ((b = on('data-plme'))) { curLine().k = +val(b, 'data-plme'); syncPlan(); autoWeather(false); rerenderCalc(); return; }
     if ((b = on('data-plcol'))) { curLine().k = +val(b, 'data-plcol'); calc.ui.view = 'battle'; rerenderCalc(); return; }
     if ((b = on('data-plcell'))) { const x = val(b, 'data-plcell').split(':'); curPlan().k = +x[0]; curLine().k = +x[1]; calc.ui.view = 'battle'; syncPlan(); autoWeather(false); rerenderCalc(); return; }
@@ -4799,12 +4914,29 @@ window.RPAPP = function (BOOT) {
       `<li>${x.other ? `What is different in ${x.other}, the names` : 'The names'} of places and people, story events, gifts and the battle rules from the ${gh(x.src)}${x.both ? ` and ${gh(x.both)} decompilations` : GB ? ' disassembly' : ' decompilation'}.</li>` +
       '<li>Spelling of names, evolution texts and item texts from <a href="https://pokeapi.co/">PokéAPI</a>.</li></ul>' + ART_LINE + TM_LINE + '.</p>';
   }
+  // Hacks read by rom-wiki. docs: the wiki with the documents of the hack
+  const WIKI_SRC = {
+    bb2: ['Drayano’s <i>Pokémon Blaze Black 2</i> and <i>Volt White 2</i>, version 1.1, complete', ''],
+    bb2r: ['<i>Blaze Black 2</i> and <i>Volt White 2 Redux</i> 1.4.1 by AphexCubed and Drayano, in the Complete version', 'zhenga8533/bbvw2-redux-wiki'],
+    sgss: ['Drayano’s <i>Pokémon Sacred Gold</i> and <i>Storm Silver</i>, version 1.05, complete', 'zhenga8533/sgss-wiki'],
+    fro: ['Drayano’s <i>Pokémon Fire Red Omega</i>', '']
+  };
+  function aboutWiki(x) {
+    const gh = r => `<a href="https://github.com/${r}">${r}</a>`, b = ABOUT_SRC[GI.base] || { src: 'pret/pokefirered' };
+    return `<p><b>${esc(gameName(GAME))} mode</b> covers ${x[0]}. It works without internet.</p><p><b>Data sources</b></p><ul>` +
+      `<li>Pokémon, moves, learnsets, wild Pokémon, trainers, items, shops and TMs of the hack from the datasets of ${gh('pokelitee/rom-wiki')}, which reads them from the ROM.</li>` +
+      (x[1] ? `<li>Events, gifts, trades and names from the documents of the hack, collected in ${gh(x[1])}.</li>` : '') +
+      `<li>What the hack left alone, the sprites and the map pictures from the files of ${esc(BASE_SHORT.replace(' / ', ' and '))}${GEN5 ? '' : `, with the names of places from ${gh(b.src)}`}.</li>` +
+      `<li>The teams were compared with hzla’s ${gh('hzla/Dynamic-Calc')}${GAME === 'fro' ? ', which also fills in moves the dataset leaves out' : ''}.</li>` +
+      '<li>Spelling of names, evolution texts and item texts from <a href="https://pokeapi.co/">PokéAPI</a>.</li></ul>' + ART_LINE + TM_LINE + (BY === 'Drayano' ? ' or with Drayano.</p>' : ', with Drayano or with AphexCubed.</p>');
+  }
   // What depends on the version, and the line of the notes menu
   const SIDE_TEXT = { fr: 'Some wild Pokémon, gifts and trades', b2w2: 'Some wild Pokémon, legendaries, gifts and trades', rs: 'Some wild Pokémon, legendaries and the evil team', rb: 'Some wild Pokémon and Game Corner prizes',
-    gs: 'Some wild Pokémon and Game Corner prizes', dp: 'Some wild Pokémon, legendaries and held items', hgss: 'Some wild Pokémon and Game Corner prizes' }[GAME] || 'Some wild Pokémon, events, trainers and the last Gym Leader';
+    gs: 'Some wild Pokémon and Game Corner prizes', dp: 'Some wild Pokémon, legendaries and held items', hgss: 'Some wild Pokémon and Game Corner prizes' }[KIN] || 'Some wild Pokémon, events, trainers and the last Gym Leader';
   const NOTES_LINE = { em: 'Tides, outbreaks, Feebas, fishing, rematches', fr: 'Versions, fishing, hidden items, the Sevii Islands', b2w2: 'Seasons, versions, Challenge Mode, Hidden Grottoes, move tutors',
     pt: 'Times of day, swarms, dual-slot, Honey Trees', rp: 'Times of day, fishing, Honey Trees, Poké Radar', dp: 'Times of day, versions, swarms, dual-slot, Honey Trees', hgss: 'Times of day, versions, Headbutt, radio, Safari Zone, move tutors', hfg: 'Level cap, Mega Evolution, battle rules, rematches, move tutors',
-    rs: 'Versions, tides, outbreaks, Feebas, fishing', gs: 'Times of day, versions, Headbutt, swarms, DVs', cr: 'Times of day, Headbutt, swarms, DVs', rb: 'Versions, fishing, DVs, old battle rules', ye: 'Pikachu, the rival’s Eevee, DVs, old battle rules' }[GAME] ||
+    rs: 'Versions, tides, outbreaks, Feebas, fishing', gs: 'Times of day, versions, Headbutt, swarms, DVs', cr: 'Times of day, Headbutt, swarms, DVs', rb: 'Versions, fishing, DVs, old battle rules', ye: 'Pikachu, the rival’s Eevee, DVs, old battle rules',
+    bb2: 'What the hack changes, seasons, versions, Challenge Mode, Hidden Grottoes', bb2r: 'What the hack changes, difficulty, seasons, Hidden Grottoes, move tutors', sgss: 'What the hack changes, times of day, Headbutt, Safari Zone, move tutors', fro: 'What the hack changes, new places, starters, fishing' }[GAME] ||
     'Seasons, versions, rustling grass, dust clouds, ripples';
 
   const ABOUT = '<p><b>RunDex</b> is an unofficial Pokédex, team and Nuzlocke tracker and battle planner for your runs.</p>' + ({
@@ -4852,6 +4984,7 @@ window.RPAPP = function (BOOT) {
       ART_LINE + TM_LINE + '.</p>',
     bbvw: '<p><b>Blaze Black / Volt White mode</b> covers Drayano\'s <i>Pokémon Blaze Black</i> and <i>Volt White</i>. It follows the full version of the hack, not the “clean” one. It works without internet.</p>' +
       '<p><b>Data sources</b></p><ul>' +
+      '<li>The places of items and trainers on the map from the datasets of <a href="https://github.com/pokelitee/rom-wiki">pokelitee/rom-wiki</a>, on map pictures drawn from Black and White.</li>' +
       '<li>Drayano\'s documentation of the hack, with its Pokémon changes, wild Pokémon, item and trade changes and trainer rosters, and the Pokémon, trainer and encounter sprites, from zhenga8533\'s <a href="https://github.com/zhenga8533/bbvw-wiki">Blaze Black / Volt White wiki</a>, MIT license.</li>' +
       '<li>Base stats, types, level-up moves, TMs and every trainer team with natures, abilities, items and moves from hzla\'s <a href="https://github.com/hzla/Dynamic-Calc">Dynamic Calc</a>.</li>' +
       '<li>Maps, events, wild levels and the places of trainers from the Black and White game files in the <a href="https://github.com/squiddonaut/pokeblack">squiddonaut/pokeblack</a> disassembly.</li>' +
@@ -4865,7 +4998,7 @@ window.RPAPP = function (BOOT) {
       '<li>The battle rules from <a href="https://github.com/BluRosie/hg-engine">hg-engine</a>, the engine of the hack, whose authors also collected the sprites of the newer Pokémon. The calculator was tested against the code in the ROM.</li>' +
       '<li>Spelling of names, weights and some texts from <a href="https://github.com/smogon/pokemon-showdown">Pokémon Showdown</a>.</li></ul>' +
       ART_LINE + TM_LINE + ' or with Trinsic64.</p>'
-  }[GAME] || (ABOUT_SRC[GAME] ? aboutNew(ABOUT_SRC[GAME]) : ''));
+  }[GAME] || (WIKI_SRC[GAME] ? aboutWiki(WIKI_SRC[GAME]) : ABOUT_SRC[GAME] ? aboutNew(ABOUT_SRC[GAME]) : ''));
   function menuLink(h, icon, title, sub) {
     return `<a href="${h}">${ICON[icon]}<span class="t">${esc(title)}<small>${esc(sub)}</small></span>${ICON.chev}</a>`;
   }
@@ -4877,7 +5010,7 @@ window.RPAPP = function (BOOT) {
       (RP ? `<div class="setting"><div class="lbl">Renegade Platinum version</div>${seg('ver', [['complete', 'Complete'], ['classic', 'Classic']])}` +
         '<div class="help">Renegade Platinum comes as two patches. <b>Complete</b> is the standard one. <b>Classic</b> leaves out the base stat changes and the new type changes. Wild Pokémon, items and events are the same in both.</div></div>' : '') +
       (BASE ? `<div class="setting"><div class="lbl">Changes from ${esc(BASE_SHORT)} on Pokémon pages</div>${seg('chg', [['btn', 'On a button'], ['always', 'Always shown']])}` +
-        `<div class="help">Pokémon pages show the ${esc(GAME_NAME)} data. The “Compare with ${esc(BASE_SHORT)}” button shows what ${HFG ? 'the hack' : 'Drayano'} changed.</div></div>` : '') +
+        `<div class="help">Pokémon pages show the ${esc(GAME_NAME)} data. The “Compare with ${esc(BASE_SHORT)}” button shows what ${BY === 'Drayano' ? BY : 'the hack'} changed.</div></div>` : '') +
       (VERSIONS.length ? `<div class="setting"><div class="lbl">Your version</div>${seg('side', [['', 'Both']].concat(VERSIONS.map(v => [v[0], esc(v[1])])))}` +
         '<div class="help">' + SIDE_TEXT + ' depend on the version. Pick yours to hide what only the other version has.</div></div>' : '') +
       (PICK_STARTER || HEROES.length ? `<div class="setting"><div class="lbl">Your starter</div>${seg('starter', STARTERS.map(x => [x[0], x[2]]))}` +
@@ -5096,7 +5229,7 @@ window.RPAPP = function (BOOT) {
   function specialRow(s) {
     const k = KIND[s.kind] || KIND.gift;
     let val = '';
-    if (s.kind === 'trade') val = `for your ${monLink(s.give)}`;
+    if (s.kind === 'trade') val = s.give ? `for your ${monLink(s.give)}` : 'by trade';
     else if (s.kind === 'egg') val = 'random';
     else if (s.mons.length > 1) val = `1 of ${s.mons.length}`;
     const sub = [s.level ? 'Lv. ' + s.level : '', s.spot || ''].filter(Boolean).map(esc).join(' · ');
@@ -5216,7 +5349,7 @@ window.RPAPP = function (BOOT) {
     const lv = lk.levelup.map((x, i) => [x[0] === 0 ? 'Evo' : String(x[0]), x[1], '', from[i] === 'H']);
     const tm = lk.tm.slice().sort((a, b) => tmKey(a[0]) - tmKey(b[0])).map(x => {
       const t = D.tms[x[0]];
-      return [x[0], x[1], t ? `<div class="tmwhere">${x[0]}: ${esc(t.where)}${t.how ? ' · ' + esc(t.how) : ''}</div>` : ''];
+      return [x[0], x[1], t ? `<div class="tmwhere">${x[0]}: ${esc(t.where || 'the place is not known')}${t.how ? ' · ' + esc(t.how) : ''}</div>` : ''];
     });
     const tu = lk.tutor.map(mi => ['', mi, '']);
     const rows = list => list.map(x => {
@@ -5303,15 +5436,16 @@ window.RPAPP = function (BOOT) {
       return `<i class="lt ${k > 0 ? 'up' : 'down'}">${Math.abs(k)} ${k > 0 ? 'earlier' : 'later'}</i>`;
     };
     const was = r => (r.was ? r.was.map((x, i) => (i ? (x || 'Evo') : L(x))).join(', ') : r.via ? (r.via === 'tutor' ? 'Tutor' : r.via) : '—');
-    return (sum ? `<div class="lvd-sum">${sum}${SPLIT && !HFG && d.now.some(r => r.kind !== 'same' && r.kind !== 'less' && r.o > '4' && r.o < 'H') ? '<br>A tag like “Gen 7” means that this generation has the move at this level too.' : ''}</div>` : '') +
+    return (sum ? `<div class="lvd-sum">${sum}${SPLIT && !HFG && d.now.some(r => r.kind !== 'same' && r.kind !== 'less' && r.o > GENNOW && r.o < 'H') ? `<br>A tag like “Gen ${Math.min(7, ORIG.last)}” means that this generation has the move at this level too.` : ''}</div>` : '') +
       `<div class="lvd"><div class="lvd-r lvd-h"><span>Now</span><span>Move</span><span>${esc(BASE_SHORT)}</span></div>` +
-      d.now.map(r => `<button type="button" class="lvd-r k-${r.kind}" data-move="${r.m}"><span>${L(r.lv)}</span><span class="lvd-m" style="--tc:${TC[MOVES[r.m][1]] || '#888'}">${esc(MOVES[r.m][0])}</span><span>${was(r)}${tag(r)}${r.kind !== 'same' && r.kind !== 'less' && r.o && r.o !== String(GI.gen) && (HFG || r.o > '4' && r.o < 'H') ? ' ' + origTag(r.o) : ''}</span></button>`).join('') + '</div>' +
+      d.now.map(r => `<button type="button" class="lvd-r k-${r.kind}" data-move="${r.m}"><span>${L(r.lv)}</span><span class="lvd-m" style="--tc:${TC[MOVES[r.m][1]] || '#888'}">${esc(MOVES[r.m][0])}</span><span>${was(r)}${tag(r)}${r.kind !== 'same' && r.kind !== 'less' && r.o && r.o !== String(GI.gen) && (HFG || r.o > GENNOW && r.o < 'H') ? ' ' + origTag(r.o) : ''}</span></button>`).join('') + '</div>' +
       (d.gone.length ? `<div class="lvd-gone"><div class="lvd-sum">No longer learned by level</div><div class="mvcs">${d.gone.map(x => moveChip(x.m, { pre: L(x.lv) })).join('')}</div></div>` : '');
   }
   // ---- Hacks: which changes are their own, and which come from official games that were out before (origin_*.js, tools/build_origin.py)
   // Heartfelt Gold is compared with every official game. Renegade Platinum has an origin for every entry of its list of changes
-  // (ORIG.entries), and in Blaze Black / Volt White every change is its own (ORIG.all)
+  // (ORIG.entries), so have Redux and Sacred Gold, up to the newest games of their time (ORIG.last). In the others every change is their own (ORIG.all)
   // An origin is the generation that had it first, 'C' for Pokémon Champions, 'N' for a newer game, 'H' for none: only this hack
+  const GENNOW = String(GI.gen), NEWGEN = SPLIT && !HFG ? (ORIG.last > GI.gen + 1 ? `Generation ${GI.gen + 1} to ${ORIG.last}` : `Generation ${ORIG.last}`) : '';
   const origName = o => (o === 'H' ? 'Hack' : o === 'C' ? 'Champions' : o === 'N' ? 'Newer games' : 'Gen ' + o);
   const origTag = o => `<span class="tag ${o === 'H' ? 'tag-hack' : 'tag-new'}">${origName(o)}</span>`;
   const origOf = (p, fi) => (ORIG && ORIG.mon[fi > 0 ? p.id + ':' + p.forms[fi].key : p.id]) || {};
@@ -5366,7 +5500,7 @@ window.RPAPP = function (BOOT) {
     const fkey = p.forms ? p.forms[fi].key : null, rows = [];
     const list = rpEntries(p, fkey).filter(e => fits(ORIG.all ? 'H' : entOrig(p, null, e)));
     const by = k => list.filter(e => e[0] === k || e[0] === 'g' + k);
-    const tag = e => (e[1] ? `<span class="tag tag-ver">${VER_NAME[e[1]]} only</span>` : '') + (ORIG.all || entOrig(p, null, e) === 'H' || entOrig(p, null, e) === '4' ? '' : origTag(entOrig(p, null, e)));
+    const tag = e => (e[1] ? `<span class="tag tag-ver">${VER_NAME[e[1]]} only</span>` : '') + (ORIG.all || entOrig(p, null, e) === 'H' || entOrig(p, null, e) === GENNOW ? '' : origTag(entOrig(p, null, e)));
     by('type').forEach(e => rows.push(['Type', tag(e), typesDiff(e[3], e[4]), 'type']));
     by('ab').forEach(e => rows.push(['Abilities', tag(e), abDiff(e[3], e[4]), 'ab']));
     by('stats').forEach(e => rows.push(['Base stats', tag(e), statDiff(e[3], e[4]), 'stats']));
@@ -5442,13 +5576,13 @@ window.RPAPP = function (BOOT) {
       const kind = k => own.filter(x => x[2][3] === k), part = (t, k) => !kind(k).length ? '' : card(t, kind(k).length, `<div class="hk-w">${kind(k).map(ownRow).join('')}</div>`, `Left ${esc(BASE_SHORT)}${ORIG.all || k !== 'stats' ? '' : ', or the newer official values if there are any'}, right this hack.`);
       const newer = Object.keys(ORIG.move).filter(k => ORIG.move[k].some(x => x[3] !== 'H' && x[3] > GI.gen));
       return '<div class="card"><h2>Hack changes</h2><div class="prose">' + (ORIG.all ?
-        `<p>Blaze Black / Volt White came out before Generation 6, so all its changes are its own, even where a later official game did the same. This page compares it with ${esc(BASE_SHORT)}.</p>` :
-        '<p>This page lists only what Renegade Platinum changed itself. Types, stats, abilities and moves it took from Generation 5 to 7 are not in these lists. Later games do not count, because the hack is older than Generation 8. A Pokémon’s page shows both kinds, each with its own mark.</p><p>In general: the hack also moved most level-up moves to other levels.</p>' + `<p>The lists are for the ${VER_NAME[settings.ver]} version.</p>`) + '</div></div>' +
+        `<p>Every change counts as the hack’s own here, even where a later official game did the same. This page compares it with ${esc(BASE_SHORT)}.</p>` :
+        `<p>This page lists only what ${esc(GAME_NAME)} changed itself. Types, stats, abilities and moves it took from ${NEWGEN} are not in these lists. Later games do not count, because the hack is older. A Pokémon’s page shows both kinds, each with its own mark.</p>` + (RP || GAME === 'bb2r' ? '<p>In general: the hack also moved most level-up moves to other levels.</p>' : '') + (RP ? `<p>The lists are for the ${VER_NAME[settings.ver]} version.</p>` : '')) + '</div></div>' +
         card('Evolutions', evo.length, `<div class="hk-g">${evo.map(evoRow).join('')}</div>`) +
         card('Moves', mv.length, mv.map(moveRow).join('')) +
-        (newer.length ? card('Moves with newer official values', newer.length, newer.map(moveRow).join(''), 'These values come from Generation 5 to 7, not from the hack.') : '') +
+        (newer.length ? card('Moves with newer official values', newer.length, newer.map(moveRow).join(''), `These values come from ${NEWGEN}, not from the hack.`) : '') +
         part('Types', 'type') + part('Base stats', 'stats') + part('Abilities', 'ab') +
-        card('Level-up moves', `${lev.length} Pokémon`, `<div class="hk-cs">${lev.map(x => chip(x[0], x[1], x[2])).join('')}</div>`, `The number says how many moves it learns by level here but ${ORIG.all ? 'not in ' + esc(BASE_SHORT) : 'in no official game up to Generation 7'}.`);
+        card('Level-up moves', `${lev.length} Pokémon`, `<div class="hk-cs">${lev.map(x => chip(x[0], x[1], x[2])).join('')}</div>`, `The number says how many moves it learns by level here but ${ORIG.all ? 'not in ' + esc(BASE_SHORT) : 'in no official game up to Generation ' + ORIG.last}.`);
     }
     return '<div class="card"><h2>Hack changes</h2><div class="prose"><p>This page lists only what Heartfelt Gold changed itself. Types, stats, abilities, moves and evolutions that come from a newer official game, up to Generation 9 and Pokémon Champions, are not here. A Pokémon’s page shows both kinds, each with its own mark.</p>' +
       `<p>In general: every Pokémon of HeartGold gives other Experience, and most wild Pokémon hold other items.</p></div></div>` +
@@ -5461,7 +5595,7 @@ window.RPAPP = function (BOOT) {
     const hack = hackRows(p, fi), newer = newerRows(p, fi), cmp = inBase(p, fi);
     const out = l => l.map(x => `<div class="chg"><div class="chg-h">${x[0]}${x[1]}</div><div class="chg-v">${x[2]}</div></div>`).join('');
     let h = `<div class="card origin" id="changes"><h2>${esc(GAME_NAME)} changes</h2>` +
-      `<div class="og-h og-hack">${origTag('H')}<span>Only in this hack<small>${ORIG.entries ? 'not in the official games up to Generation 7' : 'compared with every official game'}</small></span></div>` +
+      `<div class="og-h og-hack">${origTag('H')}<span>Only in this hack<small>${ORIG.entries ? 'not in the official games up to Generation ' + ORIG.last : 'compared with every official game'}</small></span></div>` +
       (hack.length ? out(hack) : '<div class="chg-none">Nothing. This Pokémon is as in the official games.</div>');
     if (cmp) {
       h += `<div class="og-h og-new">${origTag('N').replace('Newer games', 'Official')}<span>From newer official games<small>compared with ${esc(BASE_SHORT)}</small></span></div>` +
@@ -5736,16 +5870,18 @@ window.RPAPP = function (BOOT) {
         pt: 'Tap an item to see what it does. “Hidden” items need the Dowsing Machine, a Pokétch app.',
         bw: 'Tap an item to see what it does. It lists item balls, hidden items, gifts, Battle Subway prizes and shop items, all from the game files.',
         b2w2: 'Tap an item to see what it does. It lists item balls, hidden items, gifts, Battle Subway and World Tournament prizes, Hidden Grottoes and shop items, all from the game files.',
-        bbvw: 'Tap an item to see what it does. Black and White’s item balls and gifts, with Drayano’s Item Changes on top. Hidden items and prices are those of Black and White.',
+        bbvw: 'Tap an item to see what it does. Black and White’s item balls and gifts, with Drayano’s Item Changes on top. Prices are those of Black and White.',
+        bb2: 'Tap an item to see what it does. It lists item balls, hidden items, gifts, Hidden Grottoes and shop items of the hack.',
+        bb2r: 'Tap an item to see what it does. It lists item balls, hidden items, gifts, Hidden Grottoes and shop items of the hack.',
         em: 'Tap an item to see what it does. Hidden items need the Itemfinder, or you press A on the spot. From the game files.',
         fr: 'Tap an item to see what it does. Hidden items need the Itemfinder, or you press A on the spot. From the game files.',
         dp: 'Tap an item to see what it does. “Hidden” items need the Dowsing Machine, a Pokétch app. From the game files.',
         hgss: 'Tap an item to see what it does. Hidden items need the Dowsing Machine, or you press A on the spot. From the game files.',
         hfg: 'Tap an item to see what it does and which wild Pokémon hold it. Hidden items need the Dowsing Machine, or you press A on the spot. Berries, medicine and Poké Balls are only on the map. From the files of the hack.'
-      }[GAME] || (GEN3 || GB ? 'Tap an item to see what it does. Hidden items need the Itemfinder, or you press A on the spot. From the game files. ' + (GB ? 'This list has the items that make Pokémon stronger or evolve them. The map has every item.' : '') : '') || 'Tap an item to see what it does.') + '</div>';
+      }[GAME] || (HG ? 'Tap an item to see what it does. Hidden items need the Dowsing Machine, or you press A on the spot.' : FR && WIKI ? 'Tap an item to see what it does. Hidden items need the Itemfinder, or you press A on the spot.' : '') || (GEN3 || GB ? 'Tap an item to see what it does. Hidden items need the Itemfinder, or you press A on the spot. From the game files. ' + (GB ? 'This list has the items that make Pokémon stronger or evolve them. The map has every item.' : '') : '') || 'Tap an item to see what it does.') + '</div>';
   }
   // Every source of a TM with the way to get it there
-  const tmSources = t => { const a = t.where.split('; '), b = (t.how || '').split('; '); return a.length > 1 && a.length === b.length ? a.map((x, i) => x + ' · ' + b[i]) : [t.where + (t.how ? ' · ' + t.how : '')]; };
+  const tmSources = t => { if (!t.where) return ['The place is not known']; const a = t.where.split('; '), b = (t.how || '').split('; '); return a.length > 1 && a.length === b.length ? a.map((x, i) => x + ' · ' + b[i]) : [t.where + (t.how ? ' · ' + t.how : '')]; };
   function renderTms() {
     const keys = Object.keys(D.tms).sort((a, b) => tmKey(a) - tmKey(b));
     return `<div class="search-wrap">${searchBox('tm-q', 'Search TM, move or place', '')}</div>` +
@@ -5759,7 +5895,27 @@ window.RPAPP = function (BOOT) {
           '</div></div>';
       }).join('') + '</div>';
   }
-  function renderNotes() {
+  // What a hack changes, in front of the notes of its base game
+  const whyNoSpot = () => { const l = Object.keys(D.tms).filter(k => !D.tms[k].where); return l.length ? [`The app knows no place for ${l.map(k => `${k} ${esc(D.tms[k].move)}`).join(', ')}.`] : []; };
+  function hackNotes() {
+    const cmp = `Pokémon pages show the stats, types, abilities and moves of the hack. “Compare with ${esc(BASE_SHORT)}” shows what is different.`;
+    const from = `Items, trainers and wild Pokémon come from a dataset that was read from the hack’s own ROM. The map pictures are those of ${esc(BASE_SHORT.replace(' / ', ' and '))}.`;
+    return noteCard(`What ${esc(gameName(GAME))} changes`, ({
+      bb2: [cmp, 'All 649 Pokémon are in the game.', 'Nobody has to trade. Most trade evolutions use a Covenant Ore, Leafeon needs a Woodland Ore and Glaceon a Frozen Ore.',
+        'The Gym Leaders of Hoenn are on Unova’s routes and in its towns. Challenge Mode gives important trainers another team.', 'The app follows version 1.1, the complete one.'],
+      bb2r: [cmp, 'Redux has the Fairy type, and Steel no longer resists Ghost and Dark. 26 old moves were replaced by newer ones such as Moonblast and Play Rough.',
+        'Trade evolutions use a Link Cable, or the item the Pokémon had to hold. You use it like a stone.', 'Eevee evolves with the Leaf, Ice, Sun and Moon Stone.',
+        'The app follows the Complete version. Classic leaves out the changes that no official game made.', 'The shiny rate is 1/512.'],
+      sgss: [cmp, 'All 493 Pokémon are in the game.', 'Trade evolutions also work with a Covenant Orb, or with the item the Pokémon had to hold. Eevee evolves with the Woodland Ore, Chilled Ore, Aubade Orb and Serenade Orb.',
+        'Some roads in Johto are closed for longer, so you visit Cianwood City before Mahogany Town.', 'The documents of the hack warn that the Super Rod can bring up a broken “MissingNo.” at night.',
+        'The documents do not say what Headbutt brings. Those lists are still the ones of HeartGold and SoulSilver.', 'The app follows version 1.05, the complete one.'],
+      fro: [cmp, 'All 386 Pokémon are in the game.', 'You start with Magby, Elekid or Smoochum. The other starters are gifts on the way.',
+        'Kadabra evolves at Lv. 36, Graveler and Haunter at Lv. 38 and Machoke at Lv. 40. Eevee becomes Espeon with a Sun Stone and Umbreon with a Moon Stone.',
+        'New places hold the legendaries: three sanctuaries, the Ancient Labyrinth, the nine floors of the Chronum Tower and the Yggdrasill Forest. They have no picture on the map. What is in them is marked at the way in.']
+    }[GAME] || [cmp]).concat(from, whyNoSpot()));
+  }
+  function renderNotes() { return (WIKI ? hackNotes() : '') + baseNotes(); }
+  function baseNotes() {
     if (GEN5) return renderNotes5();
     if (DP || HG || RS || GB) return renderNotesNew();
     if (GEN3) return renderNotes3();
@@ -5827,16 +5983,16 @@ window.RPAPP = function (BOOT) {
           'Two trainers who see you at the same time fight you together in a double battle. The app does not mark those pairs.']) +
         noteCard('Physical and special', moves) + noteCard('Levels and rates', rates);
     }
-    const v = VERSIONS.map(x => esc(x[1]));
-    return noteCard(`${v[0]} and ${v[1]}`, [`Some wild Pokémon only appear in one version. Place pages mark them “${v[0]}” or “${v[1]}”.`,
+    const v = VERSIONS.map(x => esc(x[1])), O = GAME === 'fro';
+    return (O ? '' : noteCard(`${v[0]} and ${v[1]}`, [`Some wild Pokémon only appear in one version. Place pages mark them “${v[0]}” or “${v[1]}”.`,
       'The prizes of the Game Corner and three trades differ too.', 'Deoxys has its Attack Forme in FireRed and its Defense Forme in LeafGreen.',
-      'Trainers, items and maps are the same in both.', 'Pick your version in More or on the Trainers page. The app then hides what only the other version has.']) +
+      'Trainers, items and maps are the same in both.', 'Pick your version in More or on the Trainers page. The app then hides what only the other version has.'])) +
       noteCard('Fishing', ['Old Rod: a house in Vermilion City.', 'Good Rod: a house in Fuchsia City.', 'Super Rod: a house on Route 12.'].map((x, i) => `${encIcon(['old', 'good', 'super'][i])}<span>${x}</span>`)) +
       noteCard('Hidden items', ['An aide in the gate east of Vermilion City gives you the Itemfinder once you have caught 30 Pokémon.',
         'Some items only the Itemfinder can find, when you stand right on them. The map says so.']) +
-      noteCard('No clock', 'FireRed and LeafGreen have no clock. Wild Pokémon are always the same, and Eevee cannot evolve into Espeon or Umbreon there.') +
+      (O ? '' : noteCard('No clock', 'FireRed and LeafGreen have no clock. Wild Pokémon are always the same, and Eevee cannot evolve into Espeon or Umbreon there.') +
       noteCard('Sevii Islands', ['You go to the first three islands after you beat the Gym in Cinnabar.', 'The other islands open after the Hall of Fame, once you have the National Pokédex.',
-        'Navel Rock and Birth Island need tickets that Nintendo gave out at events.']) +
+        'Navel Rock and Birth Island need tickets that Nintendo gave out at events.'])) +
       noteCard('Rematches', 'With the Vs. Seeker from Vermilion City you can battle many trainers again. Their page lists each team.') +
       noteCard('Physical and special', moves) + noteCard('Levels and rates', rates);
   }
@@ -5892,7 +6048,8 @@ window.RPAPP = function (BOOT) {
         noteCard('Great Marsh', 'Some of its Pokémon change every day. The list is different before and after the National Pokédex.') + ratesNote(true);
     }
     if (HG) {
-      return timeNote() + versionNote(['Ho-Oh and Lugia are in both versions. The one on the cover comes in the story at Lv. 45, the other one later at Lv. 70.', 'Voltorb Flip prizes differ too: Ekans in HeartGold, Sandshrew in SoulSilver.', 'Trainers and maps are the same in both. Rock Smash finds other items in the Cliff Cave and the Ruins of Alph.']) +
+      const SG = GAME === 'sgss';
+      return timeNote() + versionNote(['Ho-Oh and Lugia are in both versions. The one on the cover comes in the story at Lv. ' + (SG ? 50 : 45) + ', the other one later at Lv. 70.'].concat(SG ? [] : ['Voltorb Flip prizes differ too: Ekans in HeartGold, Sandshrew in SoulSilver.', 'Trainers and maps are the same in both. Rock Smash finds other items in the Cliff Cave and the Ruins of Alph.'])) +
         noteCard('Fishing', [li('old', 'Old Rod: the Pokémon Center on Route 32.'), li('good', 'Good Rod: a house in Olivine City.'), li('super', 'Super Rod: a house on Route 12.')]) +
         noteCard('Headbutt', ['A tutor in Ilex Forest teaches Headbutt. Use it on the trees next to the path.', 'Which trees hold common, rare or no Pokémon depends on your Trainer ID. A tree stays the way it is for the whole game.', 'Special trees are few and grow in places you can only reach later.']) +
         noteCard('Swarms and the radio', ['Some days a place has a swarm. The Pokégear radio or a phone call tells you where.', 'After the National Pokédex, the Pokémon Music channel plays the Hoenn Sound on Wednesday and the Sinnoh Sound on Thursday. They replace some of the wild Pokémon in the grass.',
@@ -5933,7 +6090,15 @@ window.RPAPP = function (BOOT) {
   // Black 2 / White 2: difficulty, Hidden Grottoes, tutors
   function notesB2() {
     const card = (t, a) => `<div class="card"><h2>${t}</h2><div class="prose"><ul>${a.map(x => `<li>${x}</li>`).join('')}</ul></div></div>`;
-    return card('Easy Mode and Challenge Mode', [
+    const R = GAME === 'bb2r', H = GAME === 'bb2';
+    return card('Easy Mode and Challenge Mode', R ? [
+      'You pick a difficulty at the start of the game. The key bearer next to your home gives you all the keys.',
+      '<b>Easy Mode</b> has the teams of Normal Mode at lower levels.',
+      'In <b>Challenge Mode</b> every Gym Leader has six Pokémon, and important battles can be double or triple battles. Trainers lists those teams as “Challenge Mode”.',
+      'Other trainers are up to 7 levels higher in Challenge Mode. The app shows them for Normal Mode.'] : H ? [
+      'The hack gives you both keys near the start. Save the game once before you get them, or they are not kept.',
+      'In Normal Mode the Gym Leaders have three to five Pokémon, in Challenge Mode six. Trainers lists those teams as “Challenge Mode”.',
+      'The app shows the other trainers for Normal Mode.'] : [
       'You unlock a mode with a key from the Unova Link menu. White 2 gets the Easy Key and Black 2 the Challenge Key, after you beat the Champion. You can send a key to another game.',
       'In Challenge Mode the Gym Leaders, the Elite Four and the Champion have other teams. Trainers lists them as “Challenge Mode”.',
       'The levels of the other trainers are a little higher in Challenge Mode and a little lower in Easy Mode. The app shows them for Normal Mode.']) +
@@ -5967,7 +6132,7 @@ window.RPAPP = function (BOOT) {
       `<li>${encIcon('surf2')} <b>Rippling water</b>: surf or fish into the ripples for the “Rippling water” and “Fishing in ripples” lists.</li>` +
       `<li>${encIcon('dark')} <b>Dark grass</b>: tall, dark grass that can start a double battle.</li></ul></div></div>`;
     if (B2) h += notesB2();
-    if (!BB) {
+    if (!HACK) {
       h += '<div class="card"><h2>Mass outbreaks</h2><div class="prose"><ul>' +
         '<li>After you get the National Pokédex, the signs in the route gates tell you when a route has an outbreak.</li>' +
         '<li>On that route, 40% of the wild Pokémon in the grass are the outbreak Pokémon, at Lv. ' + (B2 ? 40 : 15) + ' to 55.</li>' +
@@ -5978,8 +6143,8 @@ window.RPAPP = function (BOOT) {
       '<li>A level range is the lowest and highest level you can meet.</li>' +
       (BB ? '<li>Species and rates come from Drayano’s Wild Pokémon document. It does not list levels, so the levels are those of Black and White.</li>' +
         '<li>A few lists in the document do not add up to 100%: Chargestone Cave B2F, Victory Road outside and the rustling grass on Route 12.</li>'
-        : '<li>Encounter rates and levels come from the game’s own data.</li><li>The shiny rate is 1/8192.</li>') +
-      '<li>Trade evolutions need a trade unless the evolution section says otherwise.</li></ul></div></div>';
+        : '<li>Encounter rates and levels come from the game’s own data.</li>' + (HACK ? '' : '<li>The shiny rate is 1/8192.</li>')) +
+      (HACK && !BB ? '' : '<li>Trade evolutions need a trade unless the evolution section says otherwise.</li>') + '</ul></div></div>';
     if (BB) {
       h += '<div class="card"><h2>Changes in Blaze Black and Volt White</h2><div class="prose"><ul>' +
         '<li>Pokémon pages show the hack’s base stats, types, abilities and moves. The “Compare with Black / White” button shows what Drayano changed.</li>' +
@@ -6411,7 +6576,7 @@ window.RPAPP = function (BOOT) {
     if (g && g.complete && g.naturalWidth) {
       ctx.save(); ctx.beginPath(); ctx.arc(x, y, R, 0, 6.2832); ctx.clip();
       const n = g.naturalWidth, c = n > 70 ? 42 : n > 60 ? 36 : 32;    // pictures of 80, 64 and 56 pixels
-      const hd = (MAPD.heads || {})[src.replace(/^img\/trainer\d?\/|\.png$/g, '').replace(GAME + '/', '')] || [n / 2, n / 14];
+      const hd = (MAPD.heads || {})[src.replace(/^img\/trainer\d?\/|\.png$/g, '').replace(KIN + '/', '')] || [n / 2, n / 14];
       ctx.drawImage(g, hd[0] - c / 2, hd[1] - 4, c, c, x - R, y - R, 2 * R, 2 * R); // head and shoulders
       ctx.restore();
     }
@@ -6693,7 +6858,8 @@ window.RPAPP = function (BOOT) {
     const on = $('.map-row.on', sheet);
     if (on && on.scrollIntoView) on.scrollIntoView({ block: 'center' });
   }
-  const OWN_FILES = { dp: 'Diamond itself', hgss: 'SoulSilver itself', hfg: 'Heartfelt Gold itself', rs: 'Ruby and Sapphire themselves', gs: 'Gold and Silver themselves', cr: 'Crystal itself', rb: 'Red and Blue themselves', ye: 'Yellow itself' }[GAME] || (PT ? 'Platinum itself' : B2 ? 'Black 2 and White 2 themselves' : GAME === 'bw' ? 'Black and White themselves' : EM ? 'Emerald itself' : FR ? 'FireRed itself' : 'Renegade Platinum itself');
+  const OWN_FILES = HACK && !RP && !HFG ? 'the hack' : { dp: 'Diamond itself', hgss: 'SoulSilver itself', hfg: 'Heartfelt Gold itself', rs: 'Ruby and Sapphire themselves', gs: 'Gold and Silver themselves', cr: 'Crystal itself', rb: 'Red and Blue themselves', ye: 'Yellow itself' }[GAME] || (PT ? 'Platinum itself' : B2 ? 'Black 2 and White 2 themselves' : GAME === 'bw' ? 'Black and White themselves' : EM ? 'Emerald itself' : FR ? 'FireRed itself' : 'Renegade Platinum itself');
+  const HACK_MAP = HACK && `The pictures are those of ${esc(BASE_SHORT.replace(' / ', ' and '))}. The spots come from a dataset that was read from the hack’s own ROM, so a place the hack rebuilt can look different in the game.`;
   function trLegend() {
     return `<h3>About the map</h3><div class="sheet-info"><p>${viewAll().reduce((n, e) => n + e.who.length, 0)} trainers of ${GAME_NAME.replace(' / ', ' and ')}, where they stand in the game. ` +
       'Drag to move, pinch, scroll or double-tap to zoom. Tap a trainer to open their page.</p>' +
@@ -6701,11 +6867,11 @@ window.RPAPP = function (BOOT) {
       '<li><i class="lg-boss"></i>Boss: Gym Leaders, rivals and others with a boss page</li>' +
       '<li><i class="lg-scene"></i>Story battle: starts in a scene when you walk here</li>' +
       '<li><i class="lg-door"></i>Entrance: tap it to open the map inside</li></ul>' +
-      `<p>All spots come from the files of ${OWN_FILES}. Trainers in a building without its own map are marked at its door${RP || PT || DP ? ', and so are those of the Canalave Gym, whose floors lie above each other' : ''}. Some trainers only appear later in the story. Rematches are on the trainer’s page.` +
-      `${RP || PT || DP ? ' Trainers who only fight at your side are not on the map.' : FR ? ' LeafGreen has the same trainers.' : ''}</p>`;
+      `<p>${WIKI || GAME === 'bbvw' ? HACK_MAP : `All spots come from the files of ${OWN_FILES}.`} Trainers in a building without its own map are marked at its door${RP || PT || DP ? ', and so are those of the Canalave Gym, whose floors lie above each other' : ''}. Some trainers only appear later in the story. Rematches are on the trainer’s page.` +
+      `${RP || PT || DP ? ' Trainers who only fight at your side are not on the map.' : GAME === 'fr' ? ' LeafGreen has the same trainers.' : ''}</p>`;
   }
   function mapLegend() {
-    const n = allMarks().length, BW = GAME === 'bw' || B2;
+    const n = allMarks().length, BW = GEN5;
     let h = trMode() ? trLegend() : `<h3>About the map</h3><div class="sheet-info"><p>${n} spots: every item ball and hidden item of ${PT ? 'Pokémon Platinum' : (TABLES ? GAME_NAME.replace(' / ', ' and ') : 'Renegade Platinum') + ', and the items people give you or sell you' + (TREES ? `, and every ${TREE.replace('Fruit', 'fruit')}` : '')}, on the maps of the game seen from above. ` +
       'Drag to move, pinch, scroll or double-tap to zoom. Tap an item to see what it is.</p>' +
       '<ul class="si-list map-leg"><li><i class="lg-ball"></i>Item ball: a Poké Ball on the ground</li>' +
@@ -6716,7 +6882,7 @@ window.RPAPP = function (BOOT) {
         (TREES ? `<li><i class="lg-berry"></i>${TREE}: ${HG ? 'an Apricorn tree, one Apricorn a day' : GEN2 ? 'one Berry or Apricorn a day' : 'the Berry that grows there when you start the game'}</li>` : '') +
         '<li><i class="lg-sell"></i>Someone here sells it</li>') +
       '<li><i class="lg-door"></i>Entrance: tap it to open the map inside</li></ul>' +
-      (PT ? '' : `<p>All spots come from the files of ${OWN_FILES}. Items inside a house are marked at its door. Some people and events only appear later in the story.${BW ? ' The harbor of Castelia City and Skyarrow Bridge have no picture, because the game only shows them from the side.' : FR ? ' LeafGreen has the same maps and items.' : DP ? ' Pearl has the same maps and items.' : HFG ? ' The hack redrew its world, so many places look different from HeartGold.' : HG ? ' HeartGold has the same maps and items.' : ''}</p>`);
+      (PT ? '' : `<p>${WIKI || GAME === 'bbvw' ? HACK_MAP : `All spots come from the files of ${OWN_FILES}.`} Items inside a house are marked at its door. Some people and events only appear later in the story.${BW ? ' The harbor of Castelia City and Skyarrow Bridge have no picture, because the game only shows them from the side.' : GAME === 'fr' ? ' LeafGreen has the same maps and items.' : DP ? ' Pearl has the same maps and items.' : HFG ? ' The hack redrew its world, so many places look different from HeartGold.' : GAME === 'hgss' ? ' HeartGold has the same maps and items.' : ''}</p>`);
     if (CAN_SAVE_MAP) {
       h += `<p>The website keeps the map pictures you have looked at for offline use. To keep all of them:</p>` +
         `<button type="button" class="btn small" data-msave>${ICON.download}Save all map pictures (${((MAPD.bytes - (TRV ? 0 : MAPD.tbytes || 0)) / 1048576).toFixed(1)} MB)</button>`;
@@ -7079,6 +7245,12 @@ window.RPAPP = function (BOOT) {
     on(views.team, 'click', onTeamClick);
     on(views.calc, 'click', onCalcClick);
     on(views.calc, 'change', onCalcChange);
+    on(views.calc, 'input', ev => {
+      if (ev.target.id !== 'tray-q') return;
+      TRAY.q = ev.target.value;
+      $('.tray-g', views.calc).innerHTML = trayGrid();
+      $('[data-clear="tray-q"]', views.calc).hidden = !TRAY.q;
+    });
     on(views.calc, 'keydown', ev => { if (ev.key === 'Enter' && ev.target.tagName === 'INPUT') ev.target.blur(); });
     on(scrim, 'click', closeSheet);
     // Hide the keyboard when the list is scrolled

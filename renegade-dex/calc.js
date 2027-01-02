@@ -74,10 +74,12 @@
     'fairy fighting 2|fairy dragon 2|fairy dark 2|fairy fire 5|fairy poison 5|fairy steel 5';
   const parseTable = s => s.split('|').map(x => { const p = x.split(' '); return [p[0], p[1], +p[2]]; });
 
-  function makeChart(game) {
+  // A hack plays by the rules of the game it changes (games.js: like). fairy: it also has the type chart of Renegade Platinum
+  function makeChart(name) {
+    const info = (root.RPGAMES || {})[name] || {}, game = info.like || name;
     const gen = game === 'hfg' ? 9 : game === 'bw' || game === 'bbvw' || game === 'b2w2' ? 5 : game === 'em' || game === 'fr' || game === 'rs' ? 3 : game === 'rb' || game === 'ye' ? 1 : game === 'gs' || game === 'cr' ? 2 : 4;
     let list = parseTable(gen === 1 ? RB_TABLE : PT_TABLE);
-    if (game === 'rp' || game === 'hfg') {
+    if (game === 'rp' || game === 'hfg' || info.fairy) {
       list = list.filter(e => !((e[0] === 'ghost' || e[0] === 'dark') && e[1] === 'steel'));
       list = list.concat(parseTable(RP_FAIRY));
     }

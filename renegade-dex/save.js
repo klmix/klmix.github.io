@@ -291,9 +291,9 @@
   }
 
   // Item, move and ability names of a Pokémon in the game (Platinum and Renegade Platinum write the same file)
-  const LIKE = { ye: 'rb', rp: 'pt', hgss: 'pt', dp: 'pt', b2w2: 'bw', rs: 'em', gs: 'cr' };
-  const itemName = (g, i) => (LIKE[g] && (IDS.it[g] || {})[i]) || (IDS.it[LIKE[g] || g] || [])[i] || '';
-  const moveName = (g, i) => (g === 'rp' && IDS.mvrp[i]) || IDS.mv[i] || '';
+  const LIKE = { ye: 'rb', rp: 'pt', hgss: 'pt', dp: 'pt', b2w2: 'bw', rs: 'em', gs: 'cr', bbvw: 'bw', bb2: 'b2w2', bb2r: 'b2w2', sgss: 'hgss', fro: 'fr' };
+  const itemName = (g, i) => (IDS.it[g] || {})[i] || (LIKE[g] ? itemName(LIKE[g], i) : '');
+  const moveName = (g, i) => (g === 'rp' && IDS.mvrp[i]) || ((IDS.mvh || {})[g] || {})[i] || IDS.mv[i] || '';
 
   // Heartfelt Gold: the species after Arceus stand 50 numbers later, and numbers from 1076 on are forms (SAVEIDS_HFG in items_hfg.js).
   // m.fk is the key of its form, '' for the usual one
