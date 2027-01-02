@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Type Matchups</title>
+<meta name="description" content="Quiz game for learning Pokémon type matchups, with single and dual types, 18 gyms, stats and a look-up of weaknesses.">
+<meta name="theme-color" content="#12151d">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<script>window.SAVE_PREFIX = "type-matchups.";</script>
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="desktop.css">
+</head>
+<body>
+<main id="tabs">
+  <section id="play"></section>
+  <section id="gyms" hidden></section>
+  <section id="lookup" hidden></section>
+  <section id="stats" hidden></section>
+</main>
+<nav id="nav"></nav>
+
+<main id="quiz" hidden>
+  <header>
+    <button class="square" data-do="quit" aria-label="Leave" id="quit"></button>
+    <div id="meter"></div>
+    <div id="tally"></div>
+  </header>
+  <section id="board"></section>
+  <section id="answers"></section>
+  <footer>
+    <div id="wait"><i></i></div>
+    <div id="feedback" role="status"></div>
+  </footer>
+</main>
+
+<main id="result" hidden></main>
+
+<div id="sheet" hidden>
+  <div id="scrim" data-do="close"></div>
+  <div id="card" role="dialog" aria-modal="true" tabindex="-1"></div>
+</div>
+<div id="hurt"></div>
+<div id="banner" role="status"></div>
+<canvas id="confetti" hidden></canvas>
+
+<script src="logic.js"></script>
+<script src="reasons.js"></script>
+<script src="icons.js"></script>
+<script src="progress.js"></script>
+<script src="store.js"></script>
+<script src="effects.js"></script>
+<script src="app.js"></script>
+<script src="desktop.js"></script>
+</body>
+</html>

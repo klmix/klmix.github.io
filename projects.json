@@ -4,5 +4,6 @@
   "fgdrill": {"tags": ["FGC"]},
   "performative-reader": {"tags": ["Books"]},
   "astroprisma": {"tags": ["TTRPG", "Solo RPG"], "hide": true},
-  "renegade-dex": {"path": "renegade-dex/", "tags": ["Pokémon"], "desc": "Offline Pokédex for your runs, with trainer teams, item maps, a battle calculator and a Nuzlocke tracker. For every main game from Red and Blue to Black 2 and White 2, plus Renegade Platinum, Blaze Black, Volt White and Heartfelt Gold. Loads your team from a save file.", "created": "2026-12-10T16:00:00Z"}
+  "renegade-dex": {"path": "renegade-dex/", "tags": ["Pokémon"], "desc": "Offline Pokédex for your runs, with trainer teams, item maps, a battle calculator and a Nuzlocke tracker. For every main game from Red and Blue to Black 2 and White 2, plus Renegade Platinum, Blaze Black, Volt White and Heartfelt Gold. Loads your team from a save file.", "created": "2026-12-10T16:00:00Z"},
+  "type-matchups": {"path": "type-matchups/", "tags": ["Pokémon"], "desc": "Quiz game for learning type matchups, up to Fairy. Say how effective an attack is or pick the best one, against single or dual types. With gyms and badges, stats, and a look-up of weaknesses for any typing.", "created": "2027-01-02T01:00:00Z"}
 }
