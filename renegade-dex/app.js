@@ -61,7 +61,7 @@ window.RPAPP = function (BOOT) {
   const VER_LABEL = {};
   VERSIONS.forEach(v => { VER_LABEL[v[0]] = v[1]; });
   const DATA_LINE = RP ? `Renegade Platinum v${D.version} data` : `${GAME_NAME} data`;
-  const APP_VERSION = '4.1';
+  const APP_VERSION = '4.2';
 
   // ---------------------------------------------------------------- helpers
   const $ = (s, r) => (r || document).querySelector(s);
@@ -568,7 +568,7 @@ window.RPAPP = function (BOOT) {
   // ---------------------------------------------------------------- shell & navigation
   const views = { dex: $('#v-dex'), loc: $('#v-loc'), boss: $('#v-boss'), team: $('#v-team'), calc: $('#v-calc'), more: $('#v-more'), detail: $('#v-detail') };
   const ROOTS = { dex: '#/dex', loc: '#/loc', map: '#/map', boss: '#/boss', team: '#/team', calc: '#/calc', more: '#/more' };
-  const TABS = [['dex', 'Pokédex', 'dex'], ['loc', 'Places', 'pin'], ['map', 'Map', 'map'], ['boss', 'Trainers', 'trophy'], ['team', 'Runs', 'ball'], ['calc', 'Calc', 'calc'], ['more', 'More', 'more']];
+  const TABS = [['dex', 'Pokédex', 'dex'], ['loc', 'Places', 'pin'], ['map', 'Map', 'map'], ['boss', 'Trainers', 'trophy'], ['team', 'Runs', 'ball'], ['calc', 'Planner', 'calc'], ['more', 'More', 'more']];
   const freshStacks = () => {
     const s = {};
     Object.keys(ROOTS).forEach(k => { s[k] = [{ h: ROOTS[k], y: 0 }]; });
@@ -793,7 +793,7 @@ window.RPAPP = function (BOOT) {
           (n ? `<a class="btn primary" href="#/loc/${n.id}">${ICON.pin}<span>Next open place: ${esc(n.name)}</span></a>` : '');
       }
     } else if (t === 'boss') {
-      h += `<div class="ph-ic">${ICON.trophy}</div><h2>Pick a trainer</h2><p>Boss pages show every team the boss can use. Tap a Pokémon on a trainer’s page to load it into the calculator.</p>`;
+      h += `<div class="ph-ic">${ICON.trophy}</div><h2>Pick a trainer</h2><p>Boss pages show every team the boss can use. Tap a Pokémon on a trainer’s page to plan against it.</p>`;
     }
     h += `<div class="kb-tips">${tip('/', 'search the list')}${tip('↑ ↓', 'next or previous in the list')}${tip('← →', 'next or previous Pokémon')}${tip('Esc', 'back')}</div></div>`;
     return h;
@@ -857,7 +857,7 @@ window.RPAPP = function (BOOT) {
     else if (r.root === 'team') { t = 'Runs'; sub = runs.length ? `${runs.length} run${runs.length === 1 ? '' : 's'}, last played first` : 'Your playthroughs and their teams'; }
     else if (r.page === 'run') { t = RUN.name; sub = GAME_NAME; }
     else if (r.page === 'backup') { t = 'Backup'; sub = 'Move your runs to another device'; }
-    else if (r.root === 'calc') { t = 'Battle calculator'; sub = GAME_NAME + ` · Gen ${RULES} damage rules`; }
+    else if (r.root === 'calc') { t = 'Battle planner'; sub = GAME_NAME + ` · Gen ${RULES} damage rules`; }
     else if (r.root === 'more') { t = 'More'; sub = GAME_NAME; }
     else if (r.page === 'mon') {
       const p = mon(r.id);
@@ -1788,6 +1788,7 @@ window.RPAPP = function (BOOT) {
     $('[data-clear="tr-q"]').hidden = !trF.q;
   }
 
+  const PLAN_BTN = `<div class="pl-go"><button type="button" class="btn primary" data-calc="0">${ICON.calc}<span>Plan this battle</span></button></div>`;
   // ---- trainer page
   function renderTrainer(t) {
     const ts = pairOf(t);
@@ -1827,6 +1828,7 @@ window.RPAPP = function (BOOT) {
     h += teamOverview(all);
     pageCalc = { label: pairName(ts) + ' · ' + trPlace(t) + (t.r ? ' · ' + t.r : ''), link: '#/trainer/' + encodeURIComponent(t.id), sets: all.slice(),
       split: ts.length > 1 ? ts[0].s.length : 0, who: ts.length > 1 ? owners : null };
+    h += PLAN_BTN;
     let k0 = 0;
     ts.forEach((x, n) => {
       const xs = trMons(x);
@@ -1864,7 +1866,7 @@ window.RPAPP = function (BOOT) {
     let h = `<div class="card mset${owner ? ' owned o' + owner.n : ''}"><div class="ms-top"><a class="ms-img" href="${href}"><img class="px" loading="lazy" src="${s.img}" alt=""></a>` +
       `<div class="ms-mid"><div class="ms-name"><a href="${href}">${esc(name)}</a>${lead ? '<span class="lead">Lead</span>' : ''}${owner ? `<span class="owner o${owner.n}">${esc(owner.name)}</span>` : ''}</div>` +
       `<div class="types">${lk.types.map(t => typePill(t, true)).join('')}</div></div><div class="ms-lv"><small>Lv.</small>${s.lv}</div>` +
-      (k != null ? `<button type="button" class="ms-calc" data-calc="${k}" aria-label="Open in the calculator">${ICON.calc}<span>Calc</span></button>` : '') + '</div>';
+      (k != null ? `<button type="button" class="ms-calc" data-calc="${k}" aria-label="Open in the planner">${ICON.calc}<span>Calc</span></button>` : '') + '</div>';
     if (!s.full) {
       return h + `<div class="ms-guess"><div class="k">Probable moves</div><div class="ms-moves">${s.mv.map(mi => moveChip(mi, { two: true })).join('')}</div></div>` +
         setStats(s, lk) + '<div class="ms-note">The documentation lists only the species and level here. The moves shown are the last four it learns by level-up, which is what the game gives a Pokémon without a custom moveset.</div></div>';
@@ -2013,6 +2015,7 @@ window.RPAPP = function (BOOT) {
     const owners = mv ? ownerNames([bossName(b), bossName(mate)]) : null;
     pageCalc = { label: (mate ? `${bossName(b)} & ${bossName(mate)}` : bossName(b)) + ' · ' + b.place + (b.round ? ' · ' + b.round : ''), link: '#/boss/' + b.id, sets: allSets.slice(),
       split: mv ? tv.m.length : 0, who: owners };
+    if (b.cat !== 'partner') h += PLAN_BTN;
     const mega = MODERN ? megaNote(tv.m.map(bset)) : '';
     h += `<div class="group-h${mv ? ' owner-h o0' : ''}">${mate ? esc(bossFull(b)) : b.cat === 'partner' ? 'Their team' : 'Team'} <small>${tv.m.length} Pokémon</small></div>${tv.bag ? `<div class="mini-note">${bagText(tv.bag)}</div>` : ''}${mega ? `<div class="mini-note">${mega}</div>` : ''}<div class="sets">` +
       tv.m.map((i, j) => setCard(bset(i), !mate && j === 0 && b.cat !== 'partner' && tv.m.length > 1, j, mv ? { name: owners[0], n: 0 } : null)).join('') + '</div>';
@@ -2205,7 +2208,13 @@ window.RPAPP = function (BOOT) {
   function newRun(g, kind, name, mons) {
     const now = Date.now();
     return { id: newUid(), name: name || (kind === 'nuz' ? 'Nuzlocke' : 'My run'), game: g, kind: kind === 'nuz' ? 'nuz' : 'team',
-      created: now, used: now, team: mons || [], box: [], dead: [], enc: {}, opts: { ask: true, dupes: true } };
+      created: now, used: now, team: mons || [], box: [], dead: [], enc: {}, opts: { ask: true, dupes: true }, bag: null, badges: null, plans: [] };
+  }
+  function cleanBag(b) {
+    if (!b || typeof b !== 'object' || Array.isArray(b)) return null;
+    const o = {};
+    Object.keys(b).slice(0, 1200).forEach(k => { const n = b[k] | 0; if (n > 0) o[k.slice(0, 40)] = Math.min(n, 9999); });
+    return o;
   }
   // A run of any game, checked only for its shape (the Pokémon of the active run are checked against this game's data)
   function looseRun(r) {
@@ -2218,7 +2227,9 @@ window.RPAPP = function (BOOT) {
       enc: r.enc && typeof r.enc === 'object' && !Array.isArray(r.enc) ? r.enc : {},
       opts: Object.assign({ ask: true, dupes: true }, r.opts && typeof r.opts === 'object' ? r.opts : {}),
       // a Nuzlocke started from another game: its starter joins the team when its game opens
-      pend: typeof r.pend === 'string' ? r.pend.slice(0, 20) : ''
+      pend: typeof r.pend === 'string' ? r.pend.slice(0, 20) : '',
+      // from its save file: the bag { item or TM: how many } and the number of Badges. And the plans of the battle planner
+      bag: cleanBag(r.bag), badges: typeof r.badges === 'number' ? Math.max(0, Math.min(16, r.badges | 0)) : null, plans: Array.isArray(r.plans) ? r.plans.slice(0, 40) : []
     };
   }
   // A run starts with its first Pokémon: one without Pokémon and encounters is never kept or shown
@@ -2300,7 +2311,6 @@ window.RPAPP = function (BOOT) {
   function putInRun(m, dest) {
     const list = dest === 'team' && team.length < 6 ? 'team' : 'box';
     RUN[list].push(m);
-    if (list === 'team' && calc.me < 0 && !calc.meMon) calc.me = team.length - 1;
     return list;
   }
 
@@ -2330,7 +2340,7 @@ window.RPAPP = function (BOOT) {
       '<div class="ms-acts">' +
       (list !== 'dead' && evoOptions(m).length ? b('evolve', 'evolve', 'Evolve', 'primary') : '') +
       (list === 'dead' ? '' : b('stats', 'edit', 'Enter its stats')) + b('edit', 'edit', 'Edit') + b('dex', 'dex', 'Pokédex') +
-      (list === 'dead' ? '' : b('calc', 'calc', 'Calculator')) +
+      (list === 'dead' ? '' : b('calc', 'calc', 'Plan a battle')) +
       (list === 'team' ? b('box', 'down', 'To the box') : list === 'box' ? b('team', team.length >= 6 ? 'swap' : 'up', team.length >= 6 ? 'Swap into team' : 'To the team') : b('box', 'up', 'Revive')) +
       (NUZ && list !== 'dead' ? b('dead', 'skull', 'Dead', 'danger') : '') + '</div>',
     ev => {
@@ -2362,9 +2372,7 @@ window.RPAPP = function (BOOT) {
     const a = team[j], b = RUN.box[i];
     if (!a || !b) return false;
     team[j] = b; RUN.box[i] = a;
-    if (calc.me === j) calc.meSt = freshSt();
-    if (calc.meBox === b.uid) { calc.meBox = ''; calc.me = j; }
-    saveTeam(); saveCalc();
+    saveTeam();
     return true;
   }
   // Box → team; with a full team, ask who goes to the box. done(slot) after the move.
@@ -2511,7 +2519,7 @@ window.RPAPP = function (BOOT) {
   }
   // ---------------------------------------------------------------- save files (save.js reads them)
   // Only for the games whose ROM was at hand to check the numbers with: not for Blaze Black / Volt White
-  const SAVE_BTN = window.RPSAVE && GAME !== 'bbvw' ? `<button type="button" class="btn block" data-savefile="1">${ICON.upload}<span>Load team from a save file</span></button>` : '';
+  const SAVE_BTN = window.RPSAVE && GAME !== 'bbvw' ? `<button type="button" class="btn block" data-savefile="1">${ICON.upload}<span>Load from a save file</span></button>` : '';
   function pickSaveFile() {
     let f = $('#save-file');
     if (!f) {
@@ -2559,20 +2567,24 @@ window.RPAPP = function (BOOT) {
     const of = g => runs.filter(x => x.game === g).sort(byUsed);
     // Platinum and Renegade Platinum write the same file: take the game that is played here
     const last = of('pt').concat(of('rp')).sort(byUsed)[0];
-    const st = { game: r.game !== 'pt' ? r.game : GAME === 'pt' || GAME === 'rp' ? GAME : last ? last.game : 'rp', run: '' };
+    const st = { game: r.game !== 'pt' ? r.game : GAME === 'pt' || GAME === 'rp' ? GAME : last ? last.game : 'rp', run: '', all: r.box && r.box.length || r.bag ? 'all' : 'team' };
     const first = () => { const l = of(st.game); st.run = st.game === GAME && hasRun() ? RUN.id : l.length ? l[0].id : 'new'; };
     first();
     const who = r.trainer ? ` · Trainer ${r.trainer}` : '';
     const name = m => { const n = saveName(r.game, m); return n + (m.nick && m.nick.toLowerCase() !== n.toLowerCase() ? ` “${m.nick}”` : ''); };
+    const found = x => { const tm = (x.bag || []).filter(y => /^T[MR]\d/.test(saveItem(x.game, y[0]))).length, o = [x.box && x.box.length ? `${x.box.length} Pokémon in the boxes` : '', x.bag ? `${x.bag.length} kinds of items` + (tm ? ` with ${tm} TM${tm === 1 ? '' : 's'}` : '') : '', x.badges != null ? `${x.badges} Badge${x.badges === 1 ? '' : 's'}` : ''].filter(Boolean);
+      return o.length ? `Found: ${o.join(', ')}.` : ''; };
     const render = () => {
       const l = of(st.game).slice(0, 5);
-      return `<h3>Team from your save<small>${esc((r.game === 'pt' ? 'Platinum save' : r.ver ? 'Pokémon ' + SAVE_VER[r.game][r.ver] : GAMES[r.game].name) + who)}</small></h3><div class="ns">` +
+      return `<h3>Your save file<small>${esc((r.game === 'pt' ? 'Platinum save' : r.ver ? 'Pokémon ' + SAVE_VER[r.game][r.ver] : GAMES[r.game].name) + who)}</small></h3><div class="ns">` +
         `<div class="sv-list">${r.mons.map(m => `<div class="sv-mon"><img class="px" src="${saveImg(st.game, m)}" alt=""><span>${esc(name(m))}</span><small>Lv. ${m.lv}</small></div>`).join('')}</div>` +
         (r.eggs || r.bad ? `<div class="mini-note">${r.eggs ? `${r.eggs === 1 ? 'An Egg was' : r.eggs + ' Eggs were'} left out. ` : ''}${r.bad ? `${r.bad} Pokémon could not be read.` : ''}</div>` : '') +
         (r.game === 'pt' ? '<div class="fld"><span class="fl">Which game is it?</span>' + seg2('game', st.game, [['rp', GAMES.rp.name], ['pt', GAMES.pt.name]]) + '<span class="fn">Both games write the same kind of file.</span></div>' : '') +
+        (r.box && r.box.length || r.bag ? '<div class="fld"><span class="fl">What to load</span>' + seg2('all', st.all, [['all', 'Team, boxes and bag'], ['team', 'Only the team']]) +
+          `<span class="fn">${esc(found(r))} The battle planner uses them to show what you can really do.</span></div>` : '') +
         '<div class="fld"><span class="fl">Add to</span>' + seg2('run', st.run, l.map(x => [x.id, x.name]).concat([['new', 'New run']])).replace('class="seg"', `class="seg${l.length > 1 ? ' wrap' : ''}"`) +
-        `<span class="fn">${st.run === 'new' ? 'A new run starts with this team.' : 'These become your team. Pokémon that are already in the run get their new level, moves and stats. Team members that are not in the save go to the box.'}</span></div>` +
-        '</div><div class="actions"><button type="button" class="btn" data-act="no">Cancel</button><button type="button" class="btn primary" data-act="yes">Add team</button></div>';
+        `<span class="fn">${st.run === 'new' ? 'A new run starts with them.' : 'These become your team. Pokémon that are already in the run get their new level, moves and stats. Team members that are not in the save go to the box.'}</span></div>` +
+        '</div><div class="actions"><button type="button" class="btn" data-act="no">Cancel</button><button type="button" class="btn primary" data-act="yes">Load</button></div>';
     };
     openSheet(render, ev => {
       const s = ev.target.closest('[data-rs] button');
@@ -2591,12 +2603,23 @@ window.RPAPP = function (BOOT) {
       // The save says which version it is
       if (r.ver) { const o = store.get('settings', {}) || {}; o[st.game + 'Side'] = r.ver; store.set('settings', o); }
       // The app starts with the run and its game and takes the team from here (applySave)
-      store.set('saveTeam', { run: run.id, ver: r.ver, mons: r.mons });
-      activateRun(run, 'Team added', '#/team/run');
+      store.set('saveTeam', Object.assign({ run: run.id, ver: r.ver, mons: r.mons }, st.all === 'all' ? { box: r.box || [], bag: r.bag, badges: r.badges } : { badges: r.badges }));
+      activateRun(run, 'Save file loaded', '#/team/run');
     });
   }
   const SAVE_VER = { fr: { f: 'FireRed', l: 'LeafGreen' }, bw: { b: 'Black', w: 'White' }, b2w2: { b: 'Black 2', w: 'White 2' }, rs: { r: 'Ruby', s: 'Sapphire' },
     dp: { d: 'Diamond', p: 'Pearl' }, hgss: { h: 'HeartGold', s: 'SoulSilver' } };
+  // Name of an item number in a save, TMs as "TM01"
+  const saveItem = (g, n) => (g === 'hfg' ? window.SAVEIDS_HFG.it[n] || '' : window.RPSAVE.itemName(g, n) || '');
+  // The bag as the app names things: { item: how many }
+  function bagOfSave(l) {
+    const o = {};
+    l.forEach(x => {
+      const n = saveItem(GAME, x[0]), k = itemKey(n), t = /^[TH]M\d+$/.test(n) ? n : '', name = t || ITEM_BY_KEY[k] || (!TABLES && ITEMFX[k] ? ITEMFX[k][0] : n);
+      if (name) o[name] = (o[name] || 0) + x[1];
+    });
+    return o;
+  }
   function monOfSave(x, ver) {
     const p = mon(x.id);
     if (!p) return null;
@@ -2625,13 +2648,14 @@ window.RPAPP = function (BOOT) {
     store.set('saveTeam', null);
     if (s.run !== RUN.id || !Array.isArray(s.mons)) return;
     let fresh = 0, upd = 0, dead = 0;
-    const now = [];
-    s.mons.map(x => monOfSave(x, s.ver)).filter(Boolean).forEach(m => {
+    const now = [], boxed = [], from = s.mons.concat(Array.isArray(s.box) ? s.box : []), inBox = {};
+    from.slice(s.mons.length).forEach(x => { inBox[x.key] = true; });
+    from.map(x => monOfSave(x, s.ver)).filter(Boolean).forEach(m => {
       if (RUN.dead.some(d => d.sv === m.sv)) { dead++; return; }
       const all = RUN.team.map(o => [RUN.team, o]).concat(RUN.box.map(o => [RUN.box, o]));
       // The same Pokémon, or one that was typed in by hand and is of the same evolution family
       const hit = all.filter(x => x[1].sv === m.sv)[0] ||
-        all.filter(x => !x[1].sv && famRoot(x[1].id) === famRoot(m.id) && !s.mons.some(y => y.key !== m.sv && y.id === x[1].id && y.id !== m.id))[0];
+        all.filter(x => !x[1].sv && famRoot(x[1].id) === famRoot(m.id) && !from.some(y => y.key !== m.sv && y.id === x[1].id && y.id !== m.id))[0];
       if (hit) {
         const o = hit[1];
         hit[0].splice(hit[0].indexOf(o), 1);
@@ -2640,13 +2664,18 @@ window.RPAPP = function (BOOT) {
         ['met', 'metLv'].forEach(k => { if (o[k]) m[k] = o[k]; });
         upd++;
       } else fresh++;
-      now.push(m);
+      (inBox[m.sv] ? boxed : now).push(m);
     });
-    RUN.box = RUN.team.splice(0).concat(RUN.box);
-    now.forEach(m => RUN.team.push(m));
-    if (calc.me >= 0) calc.me = 0;
-    saveTeam(); saveCalc();
-    BOOT.flash = 'Team loaded: ' + [[fresh, 'new'], [upd, 'updated'], [dead, 'stayed in the graveyard']].filter(x => x[0]).map(x => x.join(' ')).join(', ');
+    RUN.box = RUN.team.splice(0).concat(boxed, RUN.box);
+    now.slice(0, 6).forEach(m => RUN.team.push(m));
+    if (Array.isArray(s.bag)) RUN.bag = bagOfSave(s.bag);
+    if (typeof s.badges === 'number') {
+      RUN.badges = s.badges;
+      RUN.plans.forEach(p => { p.field.badges = badgeStep(s.badges); });
+      saveCalc();
+    }
+    saveTeam();
+    BOOT.flash = 'Loaded: ' + [[fresh, 'new'], [upd, 'updated'], [dead, 'stayed in the graveyard']].filter(x => x[0]).map(x => x.join(' ')).join(', ');
   }
   // The Runs tab: every run of every game with its current team, the last played one first
   function renderTeamRoot() {
@@ -2676,7 +2705,9 @@ window.RPAPP = function (BOOT) {
     h += `<div class="group-h">Current team <small>${team.length} of 6</small></div><div class="mc-grid">${team.map((m, i) => monCard(m, 'team', i)).join('')}${team.length < 6 ? add : ''}</div>`;
     if (RUN.box.length || team.length >= 6) h += `<div class="group-h">Box <small>${RUN.box.length}</small></div><div class="mc-grid small">${RUN.box.map((m, i) => monCard(m, 'box', i)).join('')}${team.length >= 6 ? add : ''}</div>`;
     if (RUN.dead.length) h += `<div class="group-h">Graveyard <small>${RUN.dead.length}</small></div><div class="mc-grid small">${RUN.dead.map((m, i) => monCard(m, 'dead', i)).join('')}</div>`;
-    if (SAVE_BTN) h += `<div class="run-btns"><button type="button" class="btn" data-savefile="1">${ICON.upload}<span>Update from a save file</span></button></div>`;
+    const tms = Object.keys(RUN.bag || {}).filter(k => /^T[MR]\d/.test(k)).length;
+    h += `<div class="run-btns"><a class="btn primary" href="#/calc">${ICON.calc}<span>Plan a battle</span></a>` + (SAVE_BTN ? `<button type="button" class="btn" data-savefile="1">${ICON.upload}<span>Update from a save file</span></button>` : '') + '</div>';
+    if (RUN.bag) h += `<div class="mini-note">From your save file: ${Object.keys(RUN.bag).length} kinds of items with ${tms} TM${tms === 1 ? '' : 's'}${RUN.badges != null ? ` and ${RUN.badges} Badge${RUN.badges === 1 ? '' : 's'}` : ''}. The battle planner uses them.</div>`;
     if (team.length) h += `<div class="run-an">${teamDefense()}</div>`;
     return h + '</div>';
   }
@@ -2696,9 +2727,18 @@ window.RPAPP = function (BOOT) {
     onRunsClick(ev);
   }
   function useInCalc(i, list) {
-    const x = list === 'box' ? RUN.box[i] : null;
-    if (x) { calc.meMon = null; calc.meBox = x.uid; } else { calc.me = i; calc.meBox = ''; }
-    calc.meSt = freshSt();
+    const m = RUN[list || 'team'][i];
+    syncPlan();
+    const l = curLine();
+    let k = l.mons.findIndex(e => e.src === m.uid);
+    if (k < 0) {
+      l.auto = false;
+      if (l.mons.length < 6) k = l.mons.push(freshEntry(m.uid)) - 1;
+      else { k = l.k; toast(`${monName(m)} takes the place of ${monName(entMon(l.mons[k]))} in this line`); l.mons[k] = freshEntry(m.uid); }
+    }
+    l.k = k;
+    calc.ui.view = 'battle';
+    syncPlan();
     autoWeather(false);
     saveCalc();
     openCalc();
@@ -3243,7 +3283,7 @@ window.RPAPP = function (BOOT) {
     // A wrong log of this place: take the old Pokémon out (if it is not the one being edited)
     if (s.oldM && !(s.same && s.out === 'caught') && s.oldM.list !== 'dead') {
       const f = findMon(s.oldM.m.uid);
-      if (f) { RUN[f.list].splice(f.i, 1); if (f.list === 'team') fixCalcAfterRemove(f.i); }
+      if (f) { RUN[f.list].splice(f.i, 1); }
     }
     if (s.out !== 'caught') {
       RUN.enc[key] = { p: p.id, s: s.out, uid: '', lv: s.lv || 0, f: s.fk || '' };
@@ -3269,12 +3309,10 @@ window.RPAPP = function (BOOT) {
     if (dest === 'team' && team.length >= 6 && !(s.same && s.oldM.list === 'team')) dest = 'box';
     if (fresh) {
       RUN[dest].push(m);
-      if (dest === 'team' && calc.me < 0 && !calc.meMon) calc.me = team.length - 1;
     } else {
       const f = findMon(m.uid);
       if (f && f.list !== dest && f.list !== 'dead') {
         RUN[f.list].splice(f.i, 1);
-        if (f.list === 'team') fixCalcAfterRemove(f.i);
         RUN[dest].push(m);
       }
     }
@@ -3290,7 +3328,6 @@ window.RPAPP = function (BOOT) {
     if (!m.fi && hasLook(pid, key)) m.lk = key;
     const dest = team.length < 6 ? 'team' : 'box';
     RUN[dest].push(m);
-    if (dest === 'team' && calc.me < 0 && !calc.meMon) calc.me = team.length - 1;
     RUN.enc[l.id] = { p: pid, s: 'caught', uid: m.uid, lv: lv, f: key || '' };
     saveTeam(); saveCalc();
     toast(`${monName(m)} caught · ${dest === 'team' ? 'in your team' : 'in your box'}. Tap Edit to add details.`);
@@ -3320,7 +3357,7 @@ window.RPAPP = function (BOOT) {
       closeSheet();
       const k = a.getAttribute('data-act');
       if (k === 'no') return;
-      if (k === 'all' && s.f) { RUN[s.f.list].splice(s.f.i, 1); if (s.f.list === 'team') fixCalcAfterRemove(s.f.i); }
+      if (k === 'all' && s.f) { RUN[s.f.list].splice(s.f.i, 1); }
       delete RUN.enc[key];
       saveTeam(); saveCalc();
       toast('Encounter cleared');
@@ -3329,16 +3366,13 @@ window.RPAPP = function (BOOT) {
   }
 
   // ---------------------------------------------------------------- team lists: team, box, graveyard
-  function fixCalcAfterRemove(i) { if (calc.me === i) calc.me = team.length ? 0 : -1; else if (calc.me > i) calc.me--; }
   function moveMon(from, i, to, cause) {
     const L = RUN[from], m = L[i];
     if (!m) return false;
     if (to === 'team' && team.length >= 6) { toast('Your team is full (6 Pokémon)'); return false; }
     L.splice(i, 1);
-    if (from === 'team') fixCalcAfterRemove(i);
     if (to === 'dead') { m.cause = (cause || '').slice(0, 80); m.died = Date.now(); } else { delete m.cause; delete m.died; }
     RUN[to].push(m);
-    if (to === 'team' && calc.me < 0 && !calc.meMon) calc.me = team.length - 1;
     saveTeam(); saveCalc();
     return true;
   }
@@ -3410,9 +3444,7 @@ window.RPAPP = function (BOOT) {
       const sub = r.target === 'team' ? `Your team · slot ${r.slot + 1}` : r.target === 'box' ? 'In your box' : 'Fainted';
       return m ? { mon: m, save: saveTeam, title: monName(m), sub: sub, kind: 'team', list: r.target, slot: r.slot } : null;
     }
-    if (r.target === 'me') return calc.meMon ? { mon: calc.meMon, save: saveCalc, title: monName(calc.meMon), sub: 'Your Pokémon (calculator)', kind: 'me' } : null;
-    if (r.target === 'opp') return calc.opp ? { mon: calc.opp.mon, save: saveCalc, title: monName(calc.opp.mon), sub: 'Opponent (calculator)', kind: 'opp' } : null;
-    return null;
+    return planEdit(r.target);
   }
   // Heartfelt Gold: the items that give this Pokémon another form in battle, [item, number of the form]
   const formItems = m => (MODERN ? (mon(m.id).forms || []).map((f, i) => [f.item, i]).filter(x => x[0] && BY_ITEM.test(mon(m.id).forms[x[1]].key) &&
@@ -3499,7 +3531,7 @@ window.RPAPP = function (BOOT) {
     const faintBtn = NUZ ? `<button type="button" class="btn danger" data-faint="1">${ICON.skull}<span>Dead</span></button>` : '';
     const rmBtn = `<button type="button" class="btn danger" data-remove="1">${ICON.trash}<span>${g.list === 'team' ? 'Remove' : 'Delete'}</span></button>`;
     if (g.list === 'team') {
-      h += `<button type="button" class="btn primary" data-calcme="${g.slot}">${ICON.calc}<span>Use in calculator</span></button>` +
+      h += `<button type="button" class="btn primary" data-calcme="${g.slot}">${ICON.calc}<span>Use in the planner</span></button>` +
         ((g.slot > 0 || g.slot < team.length - 1) ? '<div class="ed-row">' +
         (g.slot > 0 ? `<button type="button" class="btn" data-move-slot="-1">${ICON.up}<span>Move up</span></button>` : '') +
         (g.slot < team.length - 1 ? `<button type="button" class="btn" data-move-slot="1">${ICON.down}<span>Move down</span></button>` : '') + '</div>' : '') +
@@ -3510,15 +3542,14 @@ window.RPAPP = function (BOOT) {
     } else if (g.list === 'dead') {
       h += `<div class="ed-row"><button type="button" class="btn" data-tolist="box">${ICON.up}<span>Revive (to box)</span></button>${rmBtn}</div>`;
     } else {
-      h += `<a class="btn primary" href="#/calc" data-tocalc="1">${ICON.calc}<span>Back to the calculator</span></a>`;
-      if (g.kind === 'me' && team.length < 6) h += `<button type="button" class="btn" data-keep="1">${ICON.add}<span>Add to my team</span></button>`;
+      h += `<a class="btn primary" href="#/calc" data-tocalc="1">${ICON.calc}<span>Back to the plan</span></a>`;
+      if (g.kind === 'me' && !curEnt().src && team.length < 6) h += `<button type="button" class="btn" data-keep="1">${ICON.add}<span>Add to my team</span></button>`;
     }
     h += '</div>';
     return WIDE ? `<div class="wgrid"><div class="wc">${hl}${h}</div><div class="wc">${hr}</div></div>` : hl + hr + h;
   }
   function editChanged(g, full) {
     g.save();
-    if (g.kind !== 'team') saveCalc();
     rendered.team = false;
     if (full) rerenderDetail();
   }
@@ -3617,8 +3648,7 @@ window.RPAPP = function (BOOT) {
       const i = g.slot, j = i + (+mvs.getAttribute('data-move-slot'));
       if (j < 0 || j >= team.length) return true;
       const tmp = team[i]; team[i] = team[j]; team[j] = tmp;
-      if (calc.me === i) calc.me = j; else if (calc.me === j) calc.me = i;
-      saveTeam(); saveCalc();
+      saveTeam();
       replaceTop('#/team/' + j);
       return true;
     }
@@ -3652,8 +3682,7 @@ window.RPAPP = function (BOOT) {
         if (a.getAttribute('data-act') !== 'yes') return;
         const i = g.slot;
         RUN[g.list].splice(i, 1);
-        if (g.list === 'team') fixCalcAfterRemove(i);
-        saveTeam(); saveCalc();
+        saveTeam();
         toast(`${monName(m)} removed`);
         back();
       });
@@ -3661,9 +3690,11 @@ window.RPAPP = function (BOOT) {
     }
     if (t.closest('[data-keep]') && g.kind === 'me') {
       if (team.length >= 6) { toast('Your team is full (6 Pokémon)'); return true; }
-      team.push(cleanMon(m));
-      calc.me = team.length - 1; calc.meMon = null; calc.meBox = '';
-      saveTeam(); saveCalc();
+      const own = copyMon(m), e = curEnt();
+      own.uid = newUid();
+      team.push(own);
+      e.src = own.uid; e.m = null; e.from = null;
+      saveTeam();
       toast(`${monName(m)} added to your team`);
       openCalc();
       return true;
@@ -3685,6 +3716,17 @@ window.RPAPP = function (BOOT) {
       : 'Badges raise the stats of your own Pokémon by 10%: Attack with the 1st Badge, Speed with the 3rd, Defense with the 5th, Sp. Atk and Sp. Def with the 7th.' + (FR ? ' They do not count in the Trainer Tower.' : ' They do not count in the Battle ' + (EM ? 'Frontier.' : 'Tower.'));
   const freshSt = () => ({ hp: 100, status: '', boosts: [0, 0, 0, 0, 0, 0, 0], form: '' });
   const freshField = () => ({ weather: '', terrain: '', double: false, refl: [false, false], ls: [false, false], av: [false, false], trickRoom: false, gravity: false, badges: 0 });
+  const badgeStep = n => (GEN3 || GB ? BADGE_STEPS.reduce((a, x) => (x[0] <= n ? x[0] : a), 0) : 0);
+  function cleanField(x) {
+    const o = freshField(), two = a => [!!(a && a[0]), !!(a && a[1])];
+    if (!isObj(x)) return o;
+    if (typeof x.weather === 'string') o.weather = x.weather.slice(0, 20);
+    if (typeof x.terrain === 'string') o.terrain = x.terrain.slice(0, 20);
+    ['double', 'trickRoom', 'gravity'].forEach(k => { o[k] = !!x[k]; });
+    ['refl', 'ls', 'av'].forEach(k => { o[k] = two(x[k]); });
+    o.badges = badgeStep(clampInt(x.badges, 0, GEN2 ? 16 : 8, 0));
+    return o;
+  }
   function cleanSt(st) {
     const o = freshSt();
     if (!st || typeof st !== 'object') return o;
@@ -3694,34 +3736,168 @@ window.RPAPP = function (BOOT) {
     if (MODERN && typeof st.form === 'string') o.form = st.form.slice(0, 20);
     return o;
   }
-  function loadCalc() {
-    const c = store.get(gk('calc'), null) || {};
-    // The list of trainer teams changes with the data: a saved position in an older list means nothing
-    const sameSets = c.nSets == null ? PT || GAME === 'bbvw' : c.nSets === BSETS.length;
-    const f = Object.assign(freshField(), c.field || {});
-    if (!Array.isArray(f.refl) || f.refl.length !== 2) f.refl = [false, false];
-    if (!Array.isArray(f.ls) || f.ls.length !== 2) f.ls = [false, false];
-    if (!Array.isArray(f.av) || f.av.length !== 2) f.av = [false, false];
-    f.badges = clampInt(f.badges, 0, GEN2 ? 16 : 8, 0);
-    // calc.me is a slot of the team of a run: start from the first slot when another run is active
-    const o = { nSets: BSETS.length, run: RUN.id, me: typeof c.me === 'number' && (c.run === RUN.id || c.run == null) ? c.me : 0, meMon: cleanMon(c.meMon), opp: null,
-      meBox: c.run === RUN.id && typeof c.meBox === 'string' ? c.meBox : '',
-      meSt: cleanSt(c.meSt), oppSt: cleanSt(c.oppSt), field: f, ui: c.ui || {} };
-    if (c.opp && c.opp.mon) {
-      const mm = cleanMon(c.opp.mon);
-      if (mm) {
-        o.opp = { label: String(c.opp.label || ''), link: String(c.opp.link || ''), sets: (sameSets && c.opp.sets || []).filter(i => typeof i === 'number' && BSETS[i]), k: c.opp.k | 0, mon: mm,
-          split: c.opp.split | 0, who: Array.isArray(c.opp.who) && c.opp.who.length === 2 ? c.opp.who.map(String) : null };
-      }
-    }
+  // ---- plans: one per opponent, each with "lines", teams of planned copies. The Pokémon of the run stay as they are.
+  // RUN.plans, the last used first: { opp: { label, link, sets, split, who }, nSets, k: the opposing Pokémon picked,
+  //   om: { k: changed opposing Pokémon }, ost: { k: its HP, status and stages }, field: weather, screens, Badges …, lines: [line], cur }
+  // line: { name, auto: it follows the team until something is changed, mons: [entry], k: the one picked, done: { step: 1 } }
+  // entry: { src: uid in the run or '', m: the planned copy or null while nothing is changed, from: where it starts without src, st, free }
+  const freshEntry = (src, m, from) => ({ src: src || '', m: m || null, from: from || null, st: freshSt(), free: false });
+  const freshLine = name => ({ name: name || '', auto: true, mons: [], k: 0, done: {} });
+  const freshPlan = opp => ({ opp: opp || null, nSets: BSETS.length, k: 0, om: {}, ost: {}, field: planField(opp), lines: [freshLine()], cur: 0 });
+  // A new battle: the Badges of the run, or else the ones picked last. Two trainers side by side are a double battle
+  function planField(opp) {
+    const o = freshField(), last = RUN.plans && RUN.plans[0];
+    o.badges = RUN.badges != null ? badgeStep(RUN.badges) : last && last.field ? last.field.badges : 0;
+    o.double = !GB && !!(opp && opp.split);
     return o;
   }
+  const isObj = o => !!o && typeof o === 'object' && !Array.isArray(o);
+  function cleanPlan(p) {
+    if (!isObj(p)) return null;
+    const o = freshPlan(), x = p.opp, each = (src, f) => { const r = {}; if (isObj(src)) Object.keys(src).forEach(k => { const v = f(src[k]); if (v) r[+k || 0] = v; }); return r; };
+    if (isObj(x)) {
+      let sets = Array.isArray(x.sets) ? x.sets : [], k = clampInt(p.k, 0, 99, 0);
+      // The list of trainer teams changes with the data: then the sets come from the trainer once more
+      if (sets.length && p.nSets !== BSETS.length) { const c = ctxOfLink(String(x.link || '')); sets = c ? c.sets : []; p = Object.assign({}, p, { om: {}, ost: {} }); k = 0; }
+      sets = sets.filter(i => typeof i === 'number' && BSETS[i]);
+      o.om = each(p.om, cleanMon); o.ost = each(p.ost, cleanSt);
+      if (!sets.length && !o.om[0]) return null;
+      o.k = sets.length ? Math.min(k, sets.length - 1) : 0;
+      o.opp = { label: String(x.label || '').slice(0, 120), link: String(x.link || '').slice(0, 120), sets: sets, split: x.split | 0, who: Array.isArray(x.who) && x.who.length === 2 ? x.who.map(String) : null };
+    }
+    const lines = (Array.isArray(p.lines) ? p.lines : []).filter(isObj).slice(0, 12).map(l => ({
+      name: String(l.name || '').slice(0, 24), auto: !!l.auto, k: clampInt(l.k, 0, 5, 0), done: isObj(l.done) ? l.done : {},
+      mons: (Array.isArray(l.mons) ? l.mons : []).filter(isObj).slice(0, 6).map(e => ({ src: typeof e.src === 'string' ? e.src.slice(0, 24) : '', m: cleanMon(e.m), from: cleanMon(e.from), st: cleanSt(e.st), free: !!e.free }))
+    }));
+    if (lines.length) o.lines = lines;
+    if (isObj(p.field)) o.field = cleanField(p.field);
+    o.cur = clampInt(p.cur, 0, o.lines.length - 1, 0);
+    return o;
+  }
+  // Opponent of a boss or trainer page: { label, link, sets, split, who }
+  function bossCtx(b) {
+    if (BOSS_MATE[b.id] && !BOSS_MATE[b.id].first) b = BOSS_MATE[b.id].b;
+    const mate = BOSS_MATE[b.id] && BOSS_MATE[b.id].b, v = bossVariants(b).list[0] || b.v[0], mv = mate ? bossVariants(mate).list[0] : null;
+    return { label: (mate ? `${bossName(b)} & ${bossName(mate)}` : bossName(b)) + ' · ' + b.place + (b.round ? ' · ' + b.round : ''), link: '#/boss/' + b.id,
+      sets: v.m.concat(mv ? mv.m : []), split: mv ? v.m.length : 0, who: mv ? ownerNames([bossName(b), bossName(mate)]) : null };
+  }
+  function trainerCtx(t) {
+    const ts = pairOf(t);
+    if (ts.length > 1) t = ts[0];
+    return { label: pairName(ts) + ' · ' + trPlace(t) + (t.r ? ' · ' + t.r : ''), link: '#/trainer/' + encodeURIComponent(t.id), sets: [].concat.apply([], ts.map(x => x.s)),
+      split: ts.length > 1 ? ts[0].s.length : 0, who: ts.length > 1 ? ownerNames(ts.map(x => x.n)) : null };
+  }
+  function ctxOfLink(link) {
+    const b = /^#\/boss\/(.+)$/.exec(link), t = /^#\/trainer\/(.+)$/.exec(link);
+    if (b) return BOSS[b[1]] ? bossCtx(BOSS[b[1]]) : null;
+    return t && TR[decodeURIComponent(t[1])] ? trainerCtx(TR[decodeURIComponent(t[1])]) : null;
+  }
+  function loadCalc() {
+    const c = store.get(gk('calc'), null) || {};
+    // The plans of a run are stored with it, without a run on their own
+    const own = hasRun() ? RUN.plans : store.get(gk('plans'), null);
+    RUN.plans = (Array.isArray(own) ? own : []).slice(0, 40).map(cleanPlan).filter(Boolean);
+    // Up to version 4.1 there was one opponent and no plan
+    if (!RUN.plans.length && c.opp && c.opp.mon) {
+      const p = cleanPlan({ opp: c.opp, nSets: c.nSets, k: c.opp.k, om: c.opp.sets && c.opp.sets.length ? {} : { 0: c.opp.mon }, field: c.field });
+      if (p) RUN.plans.push(p);
+    }
+    return { opp: null, oppSt: freshSt(), meSt: freshSt(), field: freshField(), ui: isObj(c.ui) ? c.ui : {} };
+  }
+  // calc.opp, calc.oppSt and calc.meSt always stand for the two Pokémon picked in the open plan, calc.field for its battle (syncPlan)
   const calc = loadCalc();
-  const saveCalc = () => store.set(gk('calc'), calc);
-  // Your side: a team slot (calc.me), a box Pokémon (calc.meBox, its uid) or any other Pokémon (calc.meMon)
-  const boxIdx = () => (calc.meBox ? RUN.box.findIndex(m => m.uid === calc.meBox) : -1);
-  const myMon = () => { const b = boxIdx(); return b >= 0 ? RUN.box[b] : (calc.me >= 0 && team[calc.me]) ? team[calc.me] : calc.meMon; };
-  function calcTarget(k) { return k === 'me' ? !!calc.meMon : !!(calc.opp && calc.opp.mon); }
+  const savePlans = () => { if (hasRun()) saveRuns(); else store.set(gk('plans'), RUN.plans); };
+  const saveCalc = () => { store.set(gk('calc'), { ui: calc.ui }); savePlans(); };
+  const entReal = e => { const f = e.src ? findMon(e.src) : null; return f && f.list !== 'dead' ? f.m : null; };
+  const entFrom = e => entReal(e) || e.from;
+  const copyMon = m => cleanMon(JSON.parse(JSON.stringify(m)));
+  // The Pokémon as it is planned. What cannot be planned (nature, IVs, EVs, nickname) always comes from the real one
+  function entMon(e) {
+    const r = entReal(e);
+    if (!e.m) return r;
+    if (r && !e.free && !r.st) ['nat', 'iv', 'ev', 'ivu', 'nick'].forEach(k => { if (r[k] === undefined) delete e.m[k]; else e.m[k] = Array.isArray(r[k]) ? r[k].slice() : r[k]; });
+    return e.m;
+  }
+  const curPlan = () => RUN.plans[0];
+  const curLine = () => { const p = curPlan(); return p.lines[p.cur]; };
+  const curEnt = () => { const l = curLine(); return l.mons[l.k] || null; };
+  function lineMons(l) {
+    if (l.auto) l.mons = team.map(m => l.mons.filter(e => e.src === m.uid && !e.m)[0] || freshEntry(m.uid));
+    else if (l.mons.some(e => !entMon(e))) l.mons = l.mons.filter(entMon);
+    return l.mons;
+  }
+  const SETMON = {};
+  const planMon = (p, k) => p.om[k] || SETMON[p.opp.sets[k]] || (SETMON[p.opp.sets[k]] = setToMon(bset(p.opp.sets[k])));
+  const planSize = p => (p.opp ? p.opp.sets.length || 1 : 0);
+  const planSt = (p, k) => p.ost[k] || (p.ost[k] = freshSt());
+  function syncPlan() {
+    if (!RUN.plans.length) RUN.plans.push(freshPlan());
+    const p = curPlan(), l = p.lines[p.cur] || p.lines[p.cur = 0], n = lineMons(l).length;
+    if (l.k >= n) l.k = Math.max(0, n - 1);
+    calc.opp = p.opp ? Object.assign({ k: p.k, mon: planMon(p, p.k) }, p.opp) : null;
+    calc.oppSt = p.opp ? planSt(p, p.k) : freshSt();
+    calc.field = p.field;
+    calc.meSt = l.mons[l.k] ? l.mons[l.k].st : freshSt();
+  }
+  const myMon = () => { const e = curEnt(); return e ? entMon(e) : null; };
+  // The entry gets its own copy, which may be changed
+  function touchEnt(e) {
+    curLine().auto = false;
+    if (!e.m) e.m = copyMon(entReal(e));
+    return e.m;
+  }
+  function calcTarget(k) { syncPlan(); return k === 'me' ? !!myMon() : !!calc.opp; }
+  // The two Pokémon of the plan on the edit page
+  function planEdit(k) {
+    syncPlan();
+    const p = curPlan(), e = curEnt();
+    if (k === 'me') {
+      if (!e) return null;
+      const real = entReal(e), m = e.m || copyMon(real);
+      return { mon: m, title: monName(m), sub: 'Your Pokémon in this plan', kind: 'me', save: () => {
+        curLine().auto = false; e.m = m; e.free = true;
+        const f = entFrom(e);
+        // Another species was picked: that is no longer the Pokémon of the run
+        if (!f || (f.id !== m.id && !chainOf(f, m))) { e.src = ''; e.from = copyMon(m); }
+        savePlans();
+      } };
+    }
+    if (!p.opp) return null;
+    const m = p.om[p.k] || copyMon(planMon(p, p.k));
+    return { mon: m, title: monName(m), sub: 'Opponent in this plan', kind: 'opp', save: () => { p.om[p.k] = m; savePlans(); } };
+  }
+  // ---- what it can become and learn (plan.js). envLk: the look of the Pokémon at hand, for Burmy's cloak
+  let envLk = '';
+  // The bag from the save file. Without one everything counts as there
+  const bagHas = n => (RUN.bag ? RUN.bag[n] || 0 : 1);
+  const PL = window.RPPLAN({
+    look: (id, fi) => look(mon(id), fi),
+    evos: (id, fi) => (HFG ? evoFrom(id, pageKey(mon(id), fi)) : EVO_FROM[id] || []).map(e => {
+      const np = mon(e.to);
+      return { to: e.to, tfi: HFG ? formIdx(np, e.tf) : formIdx(np, envLk) || (np.forms && np.forms[fi] ? fi : 0), methods: e.methods, e: e };
+    }),
+    moveId: n => (MOVE_BY_NAME[n] == null ? -1 : MOVE_BY_NAME[n]),
+    relearn: !GB, has: bagHas, hm: GEN1 ? 'never' : HFG ? 'free' : 'deleter'
+  });
+  const REUSE_TM = GEN5 || HFG;
+  const RELEARN_AT = { rp: 'Pastoria City, free in this game', pt: 'Pastoria City, for a Heart Scale', dp: 'Pastoria City, for a Heart Scale', hgss: 'Blackthorn City, for a Heart Scale', em: 'Fallarbor Town, for a Heart Scale',
+    rs: 'Fallarbor Town, for a Heart Scale', fr: 'Two Island, for 2 TinyMushrooms or a Big Mushroom', bw: 'Mistralton City, for a Heart Scale', b2w2: 'Pokémon World Tournament, for a Heart Scale' }[GAME] || '';
+  const four = m => ({ id: m.id, fi: m.fi || 0, lv: m.lv, mv: m.mv });
+  // from and to for plan.js. Another form of the same species is not an evolution
+  const ends = (from, m) => { envLk = from.lk || ''; const a = four(from), b = four(m); if (a.id === b.id) a.fi = b.fi; return [a, b]; };
+  const chainOf = (from, m) => { const x = ends(from, m); return PL.chain(x[0], x[1]); };
+  const pathOf = e => { const x = ends(entFrom(e), entMon(e)); return PL.path(x[0], x[1]); };
+  const possibleOf = e => { const x = ends(entFrom(e), entMon(e)); return PL.possible(x[0], x[1]); };
+  // The lowest level it can have as what it is planned to be
+  const lowLv = e => { const x = ends(entFrom(e), entMon(e)); return PL.minLevel(x[0], x[1]); };
+  function setLv(e, lv) {
+    const low = lowLv(e), m = touchEnt(e);
+    lv = Math.max(low, Math.min(100, lv));
+    if (lv === m.lv) return low;
+    if (m.st) { const f = ivFitAuto(m, m.st, false); if (f) useFit(m, f); m.st = null; }
+    m.lv = lv;
+    return low;
+  }
   function setToMon(s) {
     const p = mon(s.p), lk = look(p, s.fi);
     const m = cleanMon({ id: s.p, fi: s.fi, lv: s.lv, nat: s.nat, ab: s.ab || lk.abilities[0] || '', item: s.item,
@@ -3784,13 +3960,6 @@ window.RPAPP = function (BOOT) {
     const t = MODERN ? from(CALC.TERRAIN_ABILITY9)[0] || '' : '';
     if (t) calc.field.terrain = t; else if (newBattle) calc.field.terrain = '';
   }
-  function loadOpp(ctx, k) {
-    const same = !!calc.opp && calc.opp.link === ctx.link && calc.opp.label === ctx.label;
-    calc.opp = { label: ctx.label, link: ctx.link, sets: ctx.sets.slice(), k: k, mon: setToMon(bset(ctx.sets[k])), split: ctx.split | 0, who: ctx.who || null };
-    calc.oppSt = freshSt();
-    autoWeather(!same);
-    saveCalc();
-  }
   function battler(own, st, att) {
     const m = inBattle(own, st, att), p = mon(m.id), lk = look(p, m.fi), form = (p.forms || [])[m.fi || 0];
     const stats = monStats(m);
@@ -3828,17 +3997,19 @@ window.RPAPP = function (BOOT) {
     const col = left / max > 0.5 ? 'g' : left / max > 0.2 ? 'y' : 'r';
     return `<div class="hpbar"><i class="left ${col}" style="width:${w(left)}"></i><i class="maybe" style="width:${w(maybe)}"></i><i class="sure" style="width:${w(sure)}"></i></div>`;
   }
-  function moveResult(mi, r, sash) {
+  // extra: a line under the numbers
+  function moveResult(mi, r, sash, extra) {
+    extra = extra || '';
     const m = MOVES[mi];
     const type = r.type || m[1];
     const head = `<span class="cr-name">${esc(m[0])}</span>${typePill(type, true)}`;
     const pr = r.prio != null ? r.prio : m[7];
     const prio = pr ? `<span class="tag tag-prio">${pr > 0 ? '+' : ''}${pr} priority</span>` : '';
     if (r.status) {
-      return `<div class="cr st"><div class="cr-top">${head}<span class="cr-pct muted">Status</span></div><div class="cr-sub muted">${esc([accText(r)].concat(MODERN ? r.notes : []).join(' · '))}${prio ? ' · ' : ''}${prio}</div></div>`;
+      return `<div class="cr st"><div class="cr-top">${head}<span class="cr-pct muted">Status</span></div><div class="cr-sub muted">${esc([accText(r)].concat(MODERN ? r.notes : []).join(' · '))}${prio ? ' · ' : ''}${prio}</div>${extra}</div>`;
     }
-    if (r.unknown) return `<div class="cr"><div class="cr-top">${head}<span class="cr-pct muted">?</span></div><div class="cr-sub muted">${esc(r.notes.join(' ') || 'Damage not calculated.')}</div></div>`;
-    if (r.immune) return `<div class="cr"><div class="cr-top">${head}<span class="cr-pct muted">0%</span></div><div class="cr-sub muted">${esc(r.immune)}</div></div>`;
+    if (r.unknown) return `<div class="cr"><div class="cr-top">${head}<span class="cr-pct muted">?</span></div><div class="cr-sub muted">${esc(r.notes.join(' ') || 'Damage not calculated.')}</div>${extra}</div>`;
+    if (r.immune) return `<div class="cr"><div class="cr-top">${head}<span class="cr-pct muted">0%</span></div><div class="cr-sub muted">${esc(r.immune)}</div>${extra}</div>`;
     const pMin = r.min / r.maxHP * 100, pMax = r.max / r.maxHP * 100;
     const range = (a, b, unit) => (fmt1(a) === fmt1(b) ? fmt1(a) : fmt1(a) + '–' + fmt1(b)) + unit;
     const eff = r.eff > 1 ? `<span class="eff se">×${r.eff}</span>` : r.eff < 1 ? `<span class="eff nve">×${r.eff === 0.25 ? '¼' : r.eff === 0.125 ? '⅛' : '½'}</span>` : '';
@@ -3853,49 +4024,13 @@ window.RPAPP = function (BOOT) {
     return `<details class="cr"><summary><div class="cr-top">${head}${eff}<span class="cr-pct">${range(pMin, pMax, '%')}</span></div>` +
       hpBar(r) +
       `<div class="cr-sub"><b>${esc(koText(r))}</b>${koAcc}</div>` +
-      `<div class="cr-sub muted">${range(r.min, r.max, ' HP')}${r.hitText ? ' · ' + esc(r.hitText) : ''} · ${esc(accText(r))}${prio ? ' · ' : ''}${prio}</div>` + critKo +
+      `<div class="cr-sub muted">${range(r.min, r.max, ' HP')}${r.hitText ? ' · ' + esc(r.hitText) : ''} · ${esc(accText(r))}${prio ? ' · ' : ''}${prio}</div>` + critKo + extra +
       '</summary><div class="cr-more">' +
       (r.crit > 0 ? `<div>Critical hit (${fmtChance(r.crit)}): ${range(r.critMin, r.critMax, ' HP')} (${range(r.critMin / r.maxHP * 100, r.critMax / r.maxHP * 100, '%')})</div>` : '<div>Cannot be a critical hit.</div>') +
       (r.bp ? `<div>Power used: ${r.bp}${r.bp !== m[3] && m[3] ? ` (base ${m[3]})` : ''}</div>` : '') +
       (rolls ? `<div>Damage rolls: ${rolls}</div>` : '') +
       (r.notes.length ? `<div>${r.notes.map(esc).join('<br>')}</div>` : '') +
       '</div></details>';
-  }
-  function sideHtml(side, own, st) {
-    const m = inBattle(own, st), p = mon(m.id), lk = look(p, m.fi);
-    const stats = monStats(m);
-    const bi = boxIdx(), forms = battleForms(own);
-    const editHref = side === 'me' ? (bi >= 0 && RUN.box[bi] === own ? '#/team/box/' + bi : calc.me >= 0 && team[calc.me] === own ? '#/team/' + calc.me : '#/calc/me') : '#/calc/opp';
-    const curHp = Math.max(1, Math.round(stats[0] * st.hp / 100));
-    const flags = [];
-    if (m.guess) flags.push('moves guessed');
-    if (m.abUnknown) flags.push('ability assumed');
-    if (m.natUnknown) flags.push('nature not set');
-    const af = forms.length ? formNow(own, st, true) : m.fi;
-    if (af !== m.fi) flags.push('attacks in ' + p.forms[af].name);
-    const changed = st.hp !== 100 || st.status || st.boosts.some(x => x);
-    const open = calc.ui[side] ? ' open' : '';
-    const ivAll = m.iv.every(x => x === m.iv[0]) ? m.iv[0] : null;
-    return `<div class="cs-top"><a href="${monHref(m)}"><img class="px" src="${monImg(m)}" alt=""></a><div class="cs-mid">` +
-      `<div class="cs-name">${esc(monName(m))} <span class="lvl">Lv. ${m.lv}</span>${side === 'opp' && calc.opp && calc.opp.who && calc.opp.split > 0
-        ? (n => `<span class="owner o${n}">${esc(calc.opp.who[n])}</span>`)(calc.opp.k >= calc.opp.split ? 1 : 0) : ''}</div>` +
-      `<div class="types">${lk.types.map(t => typePill(t, true)).join('')}</div>` +
-      `<div class="cs-sub">${GEN1 ? '' : subLinks(m.ab, m.item, GB ? (m.item ? '' : 'No item') : (m.item ? '' : 'No item · ') + m.nat + (m.natUnknown ? '?' : ''))}</div>` +
-      (flags.length ? `<div class="cs-flags">${esc(flags.join(' · '))}</div>` : '') + '</div>' +
-      `<a class="icon-btn edit" href="${editHref}" aria-label="Edit">${ICON.edit}</a></div>` +
-      (forms.length ? `<div class="cf-tg cs-forms">${[own.fi].concat(forms).map(i => `<button type="button" class="chip${i === m.fi ? ' on' : ''}" data-cform="${side}:${i === own.fi ? '-' : p.forms[i].key}">${esc(i ? p.forms[i].name : p.name)}</button>`).join('')}</div>` : '') +
-      `<div class="cs-stats">${perStat(k => `<span${k === 0 && st.hp !== 100 ? ' class="hl"' : ''}><small>${STAT_ABBR[k]}</small>${k === 0 && st.hp !== 100 ? curHp + '/' : ''}${stats[k]}</span>`)}</div>` +
-      (GB && side === 'opp' && !sum(m.ev) ? `<div class="cs-iv">DVs ${dvText(m.iv)}</div>` : '') +
-      (MODERN && side === 'opp' && sum(m.ev) ? `<div class="cs-iv">IVs ${ivAll != null ? ivAll : m.iv.join('/')} · EVs ${evText(m.ev)}</div>` : '') +
-      (!GB && side === 'opp' && ivAll != null && !sum(m.ev) ? `<div class="cs-iv">IVs ${ivAll}${m.ivGuess ? ' (assumed)' : ''} · EVs 0</div>` : '') +
-      `<details class="cs-more" data-ui="${side}"${open}><summary>Stat stages, status &amp; HP${changed ? ' <span class="dot-on"></span>' : ''}</summary>` +
-      `<div class="cs-hp"><span>Current HP</span><input type="number" inputmode="numeric" min="1" max="100" data-chp="${side}" value="${st.hp}"><span>% = ${curHp} / ${stats[0]} HP</span></div>` +
-      `<div class="cs-lbl">Status</div><div class="cs-status">${STATUSES.map(x => `<button type="button" class="chip${st.status === x[0] ? ' on' : ''}" data-cst="${side}:${x[0]}">${x[1]}</button>`).join('')}</div>` +
-      `<div class="cs-lbl">Stat stages</div><div class="boosts">${BOOSTS.map((b, k) => GEN1 && k === 3 ? '' : `<div class="bst"><span class="bn">${b}</span>` +
-        `<button type="button" class="bb" data-cb="${side}:${k}:-1" aria-label="Lower ${b}">−</button><span class="bv${st.boosts[k] > 0 ? ' up' : st.boosts[k] < 0 ? ' dn' : ''}">${st.boosts[k] > 0 ? '+' : ''}${st.boosts[k]}</span>` +
-        `<button type="button" class="bb" data-cb="${side}:${k}:1" aria-label="Raise ${b}">+</button></div>`).join('')}</div>` +
-      (changed ? `<button type="button" class="linkbtn" data-creset="${side}">Reset stages, status and HP</button>` : '') +
-      '</details>';
   }
   function fieldHtml() {
     const f = calc.field;
@@ -3905,13 +4040,13 @@ window.RPAPP = function (BOOT) {
       const pick = (title, list, attr, cur) => grp(title, list.map(w => `<button type="button" class="chip${cur === w[0] ? ' on' : ''}" ${attr}="${w[0]}">${w[1]}</button>`).join(''));
       // the three strong kinds only come from a Pokémon that is there
       const strong = [myMon() && inBattle(myMon(), calc.meSt), calc.opp && inBattle(calc.opp.mon, calc.oppSt)].map(m => m && CALC.WEATHER_ABILITY9[m.ab]);
-      return '<div class="group-h">Field</div><div class="card cfield cf-grid">' +
+      return '<div class="card cfield cf-grid">' +
         pick('Weather', WEATHERS.filter((w, i) => i < 6 || f.weather === w[0] || strong.indexOf(w[0]) >= 0), 'data-cw', f.weather) + pick('Terrain', TERRAINS, 'data-cter', f.terrain) +
         grp('Your side', tg('refl0', 'Reflect', f.refl[0]) + tg('ls0', 'Light Screen', f.ls[0]) + tg('av0', 'Aurora Veil', f.av[0])) +
         grp('Their side', tg('refl1', 'Reflect', f.refl[1]) + tg('ls1', 'Light Screen', f.ls[1]) + tg('av1', 'Aurora Veil', f.av[1])) +
         grp('Battle', tg('double', 'Double battle', f.double) + tg('trickRoom', 'Trick Room', f.trickRoom) + tg('gravity', 'Gravity', f.gravity)) + '</div>';
     }
-    return '<div class="group-h">Field</div><div class="card cfield">' +
+    return '<div class="card cfield">' +
       (WEATHERS.length ? `<div class="seg" data-cwseg="1">${WEATHERS.map(w => `<button type="button" data-cw="${w[0]}" class="${f.weather === w[0] ? 'on' : ''}">${w[1]}</button>`).join('')}</div>` : '') +
       '<div class="cf-tg">' + tg('refl0', 'Your Reflect', f.refl[0]) + tg('ls0', 'Your Light Screen', f.ls[0]) +
       tg('refl1', 'Their Reflect', f.refl[1]) + tg('ls1', 'Their Light Screen', f.ls[1]) +
@@ -3944,10 +4079,11 @@ window.RPAPP = function (BOOT) {
     return `<div class="card cspeed"><div class="sp-line">${ICON.bolt}<span><b>${line}</b><small>Speed ${sA} (you) vs ${sB} (them)</small></span></div>` +
       (notes.length ? `<div class="mini-note">${notes.map(esc).join('<br>')}</div>` : '') + '</div>';
   }
-  function resultsHtml(me, opp) {
+  // What both Pokémon can do to each other
+  function fight(me, meSt, opp, oppSt) {
     const f = calc.field;
-    const A = battler(me, calc.meSt), B = battler(opp, calc.oppSt), Aa = MODERN ? battler(me, calc.meSt, true) : A, Ba = MODERN ? battler(opp, calc.oppSt, true) : B;
-    me = inBattle(me, calc.meSt); opp = inBattle(opp, calc.oppSt);
+    const A = battler(me, meSt), B = battler(opp, oppSt), Aa = MODERN ? battler(me, meSt, true) : A, Ba = MODERN ? battler(opp, oppSt, true) : B;
+    me = inBattle(me, meSt); opp = inBattle(opp, oppSt);
     if (GEN3 || GB) A.badges = f.badges;
     const ord = CALC.order(A, B, null, null, f), meFirst = ord ? ord > 0 : null;
     const base = { weather: f.weather, double: f.double, gravity: f.gravity, trickRoom: f.trickRoom };
@@ -3955,61 +4091,235 @@ window.RPAPP = function (BOOT) {
     const fMe = Object.assign({}, base, { reflect: f.refl[1], lightScreen: f.ls[1], attackerFirst: meFirst });
     const fOpp = Object.assign({}, base, { reflect: f.refl[0], lightScreen: f.ls[0], attackerFirst: meFirst == null ? null : !meFirst });
     if (MODERN) { fMe.auroraVeil = f.av[1]; fOpp.auroraVeil = f.av[0]; }
-    const hits = (att, def, m, fl) => m.mv.map(mi => CALC.calcMove(att, def, MOVES[mi], fl, TCHART)), res = [hits(Aa, B, me, fMe), hits(Ba, A, opp, fOpp)];
-    let h = '<div class="c-speed">' + speedHtml(A, B, me, opp, res) + '</div>';
-    const sashOf = (att, def, r) => def.hp >= def.stats[0] && (def.item === 'Focus Sash' || !!r.sturdy);
-    const list = (att, def, m, rs) => (m.mv.length ? m.mv.map((mi, k) => moveResult(mi, rs[k], sashOf(att, def, rs[k]))).join('')
-      : '<div class="cr-none">No moves set.</div>');
-    h += `<div class="c-meatt"><div class="group-h">${esc(monName(me))} attacks <small>vs ${esc(monName(opp))}</small></div><div class="card cres">${list(A, B, me, res[0])}</div></div>`;
-    h += `<div class="c-oppatt"><div class="group-h">${esc(monName(opp))} attacks <small>vs ${esc(monName(me))}</small></div><div class="card cres">${list(B, A, opp, res[1])}` +
-      (opp.guess ? '<div class="mini-note">Its moves are a guess (last four level-up moves).</div>' : '') +
-      (MODERN && res[1].some(r => r.acc && !r.acc.sure) ? '<div class="mini-note">If your Pokémon has full friendship, these moves have 10 points less accuracy against it, unless they never miss.</div>' : '') + '</div></div>';
-    if (GB) {
-      h += `<div class="c-foot mini-note calc-foot">Damage uses the ${esc(GI.short.replace(' / ', ' and '))} formula, with random rolls from 85 to 100%. ${GEN1 ? 'Even moves with 100% accuracy miss 1 time in 256. ' : ''}KO chances leave out critical hits and healing. Tap a move for crits and all rolls.</div>`;
-      return h;
+    const hits = (att, def, m, fl) => m.mv.map(mi => CALC.calcMove(att, def, MOVES[mi], fl, TCHART));
+    return { A: A, B: B, me: me, opp: opp, ord: ord, res: [hits(Aa, B, me, fMe), hits(Ba, A, opp, fOpp)], one: mi => CALC.calcMove(Aa, B, MOVES[mi], fMe, TCHART) };
+  }
+  // The attack that does the most, for the overview: moves that take two turns count half, those that knock out their user or
+  // only work with luck do not count
+  const TWO_TURNS = /^(Hyper Beam|Giga Impact|Frenzy Plant|Blast Burn|Hydro Cannon|Rock Wrecker|Roar of Time|Solar ?Beam|Solar Blade|Fly|Dig|Dive|Bounce|Sky Attack|Razor Wind|Skull Bash|Shadow Force|Phantom Force|Freeze Shock|Ice Burn|Focus Punch|Future Sight|Doom Desire|Meteor Beam|Electro Shot|Prismatic Laser|Eternabeam|Meteor Assault)$/;
+  function bestHit(rs, mv) {
+    let b = null;
+    rs.forEach((r, i) => {
+      if (r.status || r.unknown || r.immune || !(r.max > 0) || r.notes.some(n => /^The user faints|^One-hit KO/.test(n))) return;
+      const w = TWO_TURNS.test(MOVES[mv[i]][0]) && r.min < r.hp ? 0.5 : 1, avg = (r.min + r.max) / 2 * w * (r.acc && !r.acc.sure ? r.acc.pct / 100 : 1);
+      if (!b || avg > b.avg) b = { mi: mv[i], avg: avg, lo: Math.max(0.01, r.min * w), hi: Math.max(0.01, r.max * w), a: r.min / r.maxHP * 100, b: r.max / r.maxHP * 100, hp: r.hp };
+    });
+    return b;
+  }
+  const CELLS = new Map();
+  // { me, opp: the best hit of each side, first: 1 you, -1 they, 0 a tie, v: 2 you win the exchange whatever the rolls are,
+  //   1 it depends on them, 0 you lose it }
+  function duel(me, meSt, opp, oppSt) {
+    const part = (m, st) => [m.id, m.fi, m.lk, m.lv, m.nat, m.ab, m.item, m.mv, m.iv, m.ev, m.st, st];
+    const key = JSON.stringify([part(me, meSt), part(opp, oppSt), calc.field]);
+    if (CELLS.has(key)) return CELLS.get(key);
+    const x = fight(me, meSt, opp, oppSt), a = bestHit(x.res[0], x.me.mv), b = bestHit(x.res[1], x.opp.mv);
+    const turns = (h, dmg) => (h ? Math.min(99, Math.ceil(h.hp / dmg)) : 99), wins = (mine, theirs, first) => mine < 99 && (first ? mine <= theirs : mine < theirs);
+    const sure = wins(turns(a, a && a.lo), turns(b, b && b.hi), x.ord > 0), may = wins(turns(a, a && a.hi), turns(b, b && b.lo), !(x.ord < 0));
+    const r = { me: a, opp: b, first: x.ord > 0 ? 1 : x.ord < 0 ? -1 : 0, v: sure ? 2 : may ? 1 : !a && !b ? 1 : 0 };
+    if (CELLS.size > 4000) CELLS.clear();
+    CELLS.set(key, r);
+    return r;
+  }
+  const VERDICT = ['bad', 'even', 'good'];
+  // rows: the opposing Pokémon, columns: the ones of a line
+  const grid = (p, l) => { const es = lineMons(l), out = []; for (let k = 0; k < planSize(p); k++) out.push(es.map(e => duel(entMon(e), e.st, planMon(p, k), planSt(p, k)))); return out; };
+  const covered = g => g.filter(r => r.some(c => c.v === 2)).length;
+  const pctText = h => (!h ? '–' : fmt1(h.a) === fmt1(h.b) ? Math.round(h.a) + '%' : Math.round(h.a) + '–' + Math.round(h.b) + '%');
+
+  // ---- the page
+  const topLv = p => { let hi = 0; for (let k = 0; k < planSize(p); k++) hi = Math.max(hi, planMon(p, k).lv); return hi; };
+  // The level to train to: the level cap before the battle where the game has one, else the strongest opponent
+  const capOf = p => {
+    const id = HFG && p.opp && (/^#\/boss\/([^?]+)/.exec(p.opp.link) || [])[1], b = id && BOSSES.find(x => x.id === id);
+    const t = b && [].concat(b.note || []).map(n => /Level cap before this battle: (\d+)/.exec(n)).find(Boolean);
+    return t ? +t[1] : 0;
+  };
+  const goalLv = p => capOf(p) || topLv(p);
+  const lineName = (p, i) => p.lines[i].name || 'Line ' + (i + 1);
+  function oppFace(o) {
+    const b = /^#\/boss\/(.+)$/.exec(o.link), t = /^#\/trainer\/(.+)$/.exec(o.link);
+    return b && BOSS[b[1]] ? bossImg(BOSS[b[1]]) : t && TR[decodeURIComponent(t[1])] ? trSprite(TR[decodeURIComponent(t[1])]) : '';
+  }
+  // The fights that come next: after the Gym of the last Badge, or those at the level of the team
+  function nextFights() {
+    const list = BOSSES.filter(b => b.cat !== 'partner' && !(BOSS_MATE[b.id] && !BOSS_MATE[b.id].first) && !/^(Rematch|Challenge|Bonus)/i.test(b.round || b.tag));
+    const hi = b => Math.max.apply(null, bossMons(b).map(s => s.lv)), best = team.length ? Math.max.apply(null, team.map(m => m.lv)) : 0;
+    let i = 0;
+    if (RUN.badges) { list.forEach((b, j) => { if (b.tag === 'Gym ' + RUN.badges) i = j + 1; }); } else if (best) { i = list.findIndex(b => hi(b) >= best); if (i < 0) i = list.length - 1; }
+    return list.slice(i, i + 4);
+  }
+  const trainerRow = (attr, img, name, sub, mons) => `<button type="button" class="pk-row tr" ${attr}>` +
+    (img ? `<img class="px trimg" loading="lazy" src="${img}" alt="">` : `<span class="trimg ic2">${ICON.person}</span>`) +
+    `<span class="pk-name">${esc(name)}<small>${esc(sub)}</small><span class="minis">${mons}</span></span></button>`;
+  function choiceHtml() {
+    const next = nextFights(), old = RUN.plans.map((p, i) => [p, i]).filter(x => x[0].opp && !(x[1] === 0 && calc.opp)).slice(0, 12);
+    let h = `<div class="pl-pick"><button type="button" class="btn primary" data-pl="trainer">${ICON.trophy}<span>Pick a trainer</span></button><button type="button" class="btn" data-pl="species">${ICON.dex}<span>Any Pokémon</span></button></div>`;
+    if (next.length) {
+      h += `<div class="pk-h">${RUN.badges || team.length ? 'Up next in your run' : 'The first big fights'}</div>` +
+        next.map(b => trainerRow(`data-plboss="${b.id}"`, bossImg(b), bossName(b), [b.tag, b.place, bossLv(b)].filter(Boolean).join(' · '), miniImgs(bossMons(b).slice(0, 6)))).join('');
     }
-    h += `<div class="c-foot mini-note calc-foot">Damage uses ${HFG ? 'the Heartfelt Gold' : DP ? 'the Diamond and Pearl' : HG ? 'the HeartGold and SoulSilver' : RS ? 'the Ruby and Sapphire' : B2 ? 'the Black 2 and White 2' : GEN5 ? 'the Black and White' : EM ? 'Emerald’s' : FR ? 'the FireRed and LeafGreen' : 'Platinum’s'} formula, with random rolls from 85 to 100%. KO chances leave out critical hits and healing such as Leftovers or Berries. Tap a move for crits and all rolls.</div>`;
+    if (old.length) {
+      h += '<div class="pk-h">Your other plans</div>' + old.map(x => { const p = x[0], ms = []; for (let k = 0; k < Math.min(6, planSize(p)); k++) ms.push(`<img class="px" src="${monImg(planMon(p, k))}" alt="">`);
+        const s = p.opp.label.split(' · '); return trainerRow(`data-plopen="${x[1]}"`, oppFace(p.opp), s[0], s.slice(1).concat(p.lines.length > 1 ? p.lines.length + ' lines' : []).join(' · '), ms.join('')); }).join('');
+    }
     return h;
   }
+  const saveHint = () => (!RUN.bag && SAVE_BTN ? `<div class="card pl-hint">${ICON.bag}<span>Load your save file to plan with your real boxes, TMs and items. Until then every TM and item counts as yours.</span><button type="button" class="btn small" data-savefile="1">Load save</button></div>` : '');
+  const stChanged = st => st.hp !== 100 || !!st.status || st.boosts.some(x => x);
+
+  function stageHtml(side, st, stats) {
+    const changed = stChanged(st), curHp = Math.max(1, Math.round(stats[0] * st.hp / 100));
+    return `<details class="cs-more" data-ui="${side}"${calc.ui[side] ? ' open' : ''}><summary>HP, status and stat stages${changed ? ' <span class="dot-on"></span>' : ''}</summary>` +
+      `<div class="cs-hp"><span>Current HP</span><input type="number" inputmode="numeric" min="1" max="100" data-chp="${side}" value="${st.hp}"><span>% = ${curHp} / ${stats[0]} HP</span></div>` +
+      `<div class="cs-lbl">Status</div><div class="cs-status">${STATUSES.map(x => `<button type="button" class="chip${st.status === x[0] ? ' on' : ''}" data-cst="${side}:${x[0]}">${x[1]}</button>`).join('')}</div>` +
+      `<div class="cs-lbl">Stat stages</div><div class="boosts">${BOOSTS.map((b, k) => GEN1 && k === 3 ? '' : `<div class="bst"><span class="bn">${b}</span>` +
+        `<button type="button" class="bb" data-cb="${side}:${k}:-1" aria-label="Lower ${b}">−</button><span class="bv${st.boosts[k] > 0 ? ' up' : st.boosts[k] < 0 ? ' dn' : ''}">${st.boosts[k] > 0 ? '+' : ''}${st.boosts[k]}</span>` +
+        `<button type="button" class="bb" data-cb="${side}:${k}:1" aria-label="Raise ${b}">+</button></div>`).join('')}</div>` +
+      (changed ? `<button type="button" class="linkbtn" data-creset="${side}">Reset HP, status and stages</button>` : '') + '</details>';
+  }
+  const statLine = (stats, st) => `<div class="cs-stats">${perStat(k => `<span${k === 0 && st.hp !== 100 ? ' class="hl"' : ''}><small>${STAT_ABBR[k]}</small>${k === 0 && st.hp !== 100 ? Math.max(1, Math.round(stats[0] * st.hp / 100)) + '/' : ''}${stats[k]}</span>`)}</div>`;
+  const formChips = (side, own, now) => {
+    const forms = battleForms(own), p = mon(own.id);
+    return forms.length ? `<div class="cf-tg cs-forms">${[own.fi].concat(forms).map(i => `<button type="button" class="chip${i === now ? ' on' : ''}" data-cform="${side}:${i === own.fi ? '-' : p.forms[i].key}">${esc(i ? p.forms[i].name : p.name)}</button>`).join('')}</div>` : '';
+  };
+  const wayText = w => (!w || w.k === 'now' ? '' : w.k === 'level' ? (w.evo ? 'Learns it when it evolves' : `Learns it at Lv. ${w.lv}`) : w.k === 'tm' ? w.key + (RUN.bag ? (bagHas(w.key) ? ' from your bag' : ', not in your bag') : '')
+    : w.k === 'relearn' ? 'Move Relearner' : w.k === 'tutor' ? 'Move tutor' : 'Cannot learn this');
+  // What is different from the real one, in a few words
+  function changeText(e) {
+    const f = entFrom(e), m = entMon(e), o = [], news = m.mv.filter(x => f.mv.indexOf(x) < 0).length;
+    if (!e.m) return '';
+    if (m.id !== f.id) o.push('evolved');
+    if (m.lv !== f.lv) o.push(`Lv. ${f.lv} → ${m.lv}`);
+    if (news) o.push(`${news} new move${news === 1 ? '' : 's'}`); else if (m.mv.length < f.mv.length) o.push('fewer moves');
+    if (m.item !== f.item) o.push(m.item ? 'another item' : 'no item');
+    if (m.nat !== f.nat || m.ab !== f.ab && m.id === f.id) o.push('other values');
+    return o.join(', ');
+  }
+  function mineHtml(p, l, e, x) {
+    const own = entMon(e), m = x ? x.me : inBattle(own, e.st), lk = look(mon(m.id), m.fi), stats = monStats(m), from = entFrom(e), path = from ? pathOf(e) : { ways: {}, bad: [] };
+    const cap = p.opp ? goalLv(p) : 0, evos = evoOptions(own).filter(o => PL.kindOf({ e: o, methods: o.methods }).k !== 'never'), chg = changeText(e), real = entReal(e);
+    const af = battleForms(own).length ? formNow(own, e.st, true) : m.fi;
+    let h = `<div class="cs-top"><a href="${monHref(m)}"><img class="px" src="${monImg(m)}" alt=""></a><div class="cs-mid"><div class="cs-name">${esc(monName(m))}</div>` +
+      `<div class="types">${lk.types.map(t => typePill(t, true)).join('')}</div>` + (GEN1 ? '' : `<div class="cs-sub">${subLinks(m.ab, '', natOf(m))}</div>`) +
+      (af !== m.fi ? `<div class="cs-flags">attacks in ${esc(mon(m.id).forms[af].name)}</div>` : '') + '</div>' +
+      `<button type="button" class="icon-btn edit" data-pl="menu" aria-label="Options for ${esc(monName(m))}">${ICON.more}</button></div>`;
+    h += `<div class="pl-row"><span class="pl-k">Level</span><span class="pl-step"><button type="button" data-pllv="-1" aria-label="One level less">−</button><input type="number" inputmode="numeric" min="1" max="100" value="${own.lv}" data-pllvin="1" aria-label="Level"><button type="button" data-pllv="1" aria-label="One level more">+</button></span>` +
+      (cap && cap !== own.lv && (cap > own.lv || cap >= lowLv(e)) ? `<button type="button" class="chip" data-pllvto="${cap}">${capOf(p) ? 'Level cap' : 'Match Lv.'} ${cap}</button>` : '') + '</div>';
+    const back = e.m && from && from.id !== own.id && chainOf(from, own);
+    if (evos.length || back) {
+      h += '<div class="pl-row wrap"><span class="pl-k">Evolve</span>' + evos.slice(0, 12).map(o => { const k = PL.kindOf({ e: o, methods: o.methods }), i = formIdx(mon(o.to), o.tf);
+        return `<button type="button" class="chip pl-evo${k.lv <= own.lv && /^Lv/.test(k.t) ? ' ready' : ''}" data-plevo="${o.to}:${esc(o.tf || '')}"><img class="px" src="${spr(o.to, o.tf)}" alt="">${esc(formTitle(mon(o.to), i))}<small>${esc(shortWay(k))}</small></button>`; }).join('') +
+        (back ? `<button type="button" class="chip pl-evo" data-plevo="back"><img class="px" src="${monImg(from)}" alt="">Back to ${esc(formName(from))}</button>` : '') + '</div>';
+    }
+    if (!GEN1) h += `<div class="pl-row"><span class="pl-k">Item</span><button type="button" class="pl-item" data-pl="item">${own.item ? itIcon(own.item, 24) : ''}<span>${own.item ? esc(own.item) : 'No item'}</span>${ICON.chev}</button></div>`;
+    h += formChips('me', own, m.fi) + statLine(stats, e.st);
+    if (chg) h += `<div class="pl-chg"><span>Planned: ${esc(chg)}</span><button type="button" class="linkbtn" data-pl="undo">Undo</button></div>`;
+    if (e.src && !real) h += '<div class="pl-warn">It is no longer in your team or box.</div>';
+    if (path.bad.some(b => b.k === 'evo')) h += `<div class="pl-warn">${esc(formName(from))} cannot become this Pokémon.</div>`;
+    h += `<div class="pl-mvh">Moves${p.opp ? ` <small>against ${esc(monName(x.opp))}</small>` : ''}</div><div class="cres">` +
+      [0, 1, 2, 3].map(k => {
+        const mi = own.mv[k];
+        if (mi == null) return k === own.mv.length ? `<button type="button" class="pl-addmv" data-plmove="${k}">${ICON.add}<span>Add a move</span></button>` : '';
+        const w = path.ways[mi], t = wayText(w), none = w && w.k === 'none';
+        const tag = t ? `<div class="pl-src${none || /not in/.test(t) ? ' no' : ''}">${esc(t)}</div>` : '';
+        return `<div class="pl-mv">${moveResult(mi, x.res[0][k], sashOf(x.B, x.res[0][k]), tag)}<button type="button" class="icon-btn" data-plmove="${k}" aria-label="Change ${esc(MOVES[mi][0])}">${ICON.swap}</button></div>`;
+      }).join('') + '</div>' + stageHtml('me', e.st, stats);
+    return h;
+  }
+  const sashOf = (def, r) => def.hp >= def.stats[0] && (def.item === 'Focus Sash' || !!r.sturdy);
+  const shortWay = k => (/^Lv\. \d+$/.test(k.t) ? k.t : /^Use /.test(k.t) ? k.t.slice(4) : k.t);
+  function theirsHtml(p, x) {
+    const own = calc.opp.mon, st = calc.oppSt, m = x ? x.opp : inBattle(own, st), lk = look(mon(m.id), m.fi), stats = monStats(m), flags = [];
+    if (m.guess) flags.push('moves guessed');
+    if (m.abUnknown) flags.push('ability assumed');
+    if (m.natUnknown) flags.push('nature not set');
+    const af = battleForms(own).length ? formNow(own, st, true) : m.fi, ivAll = m.iv.every(v => v === m.iv[0]) ? m.iv[0] : null;
+    if (af !== m.fi) flags.push('attacks in ' + mon(m.id).forms[af].name);
+    return `<div class="cs-top"><a href="${monHref(m)}"><img class="px" src="${monImg(m)}" alt=""></a><div class="cs-mid">` +
+      `<div class="cs-name">${esc(monName(m))} <span class="lvl">Lv. ${m.lv}</span>${calc.opp.who && calc.opp.split > 0 ? (n => `<span class="owner o${n}">${esc(calc.opp.who[n])}</span>`)(p.k >= calc.opp.split ? 1 : 0) : ''}</div>` +
+      `<div class="types">${lk.types.map(t => typePill(t, true)).join('')}</div>` +
+      `<div class="cs-sub">${GEN1 ? '' : subLinks(m.ab, m.item, GB ? (m.item ? '' : 'No item') : (m.item ? '' : 'No item · ') + m.nat + (m.natUnknown ? '?' : ''))}</div>` +
+      (flags.length ? `<div class="cs-flags">${esc(flags.join(' · '))}</div>` : '') + '</div>' +
+      `<a class="icon-btn edit" href="#/calc/opp" aria-label="Edit">${ICON.edit}</a></div>` + formChips('opp', own, m.fi) + statLine(stats, st) +
+      (GB && !sum(m.ev) ? `<div class="cs-iv">DVs ${dvText(m.iv)}</div>` : '') +
+      (MODERN && sum(m.ev) ? `<div class="cs-iv">IVs ${ivAll != null ? ivAll : m.iv.join('/')} · EVs ${evText(m.ev)}</div>` : '') +
+      (!GB && ivAll != null && !sum(m.ev) ? `<div class="cs-iv">IVs ${ivAll}${m.ivGuess ? ' (assumed)' : ''} · EVs 0</div>` : '') +
+      `<div class="pl-mvh">Moves${x ? ` <small>against ${esc(monName(x.me))}</small>` : ''}</div><div class="cres">` +
+      (!m.mv.length ? '<div class="cr-none">No moves set.</div>' : x ? m.mv.map((mi, k) => moveResult(mi, x.res[1][k], sashOf(x.A, x.res[1][k]))).join('') : `<div class="ms-moves">${m.mv.map(mi => moveChip(mi, { two: true })).join('')}</div>`) + '</div>' +
+      (m.guess ? '<div class="mini-note">Its moves are a guess (last four level-up moves).</div>' : '') +
+      (MODERN && x && x.res[1].some(r => r.acc && !r.acc.sure) ? '<div class="mini-note">If your Pokémon has full friendship, these moves have 10 points less accuracy against it, unless they never miss.</div>' : '') + stageHtml('opp', st, stats);
+  }
+  // Pictures in a row: yours and theirs, with the color of the exchange against the one picked on the other side
+  function stripHtml(p, l, g) {
+    const mine = l.mons.map((e, i) => { const m = entMon(e), c = p.opp ? g[p.k][i] : null;
+      return `<button type="button" class="cmini${i === l.k ? ' on' : ''}" data-plme="${i}"><img class="px" src="${monImg(m)}" alt="">${c ? `<i class="vd ${VERDICT[c.v]}"></i>` : ''}<span>${esc(monName(m))}</span><small>Lv. ${m.lv}</small></button>`; }).join('') +
+      (l.mons.length < 6 ? `<button type="button" class="cmini" data-pl="add"><span class="plus">${ICON.add}</span><span>Add</span><small>&nbsp;</small></button>` : '');
+    let theirs = '';
+    const two = p.opp.who && p.opp.split > 0 && p.opp.split < p.opp.sets.length;
+    for (let k = 0; k < planSize(p); k++) {
+      const m = planMon(p, k), c = l.mons.length ? g[k][l.k] : null;
+      theirs += (two && (k === 0 || k === p.opp.split) ? `<span class="cp-sep cp-own o${k ? 1 : 0}"><span>${esc(p.opp.who[k ? 1 : 0])}</span></span>` : '') +
+        `<button type="button" class="cmini${p.k === k ? ' on' : ''}" data-copp="${k}"><img class="px" src="${monImg(m)}" alt="">${c ? `<i class="vd ${VERDICT[c.v]}"></i>` : ''}<span>${esc(monName(m))}</span><small>Lv. ${m.lv}</small></button>`;
+    }
+    return [`<div class="cpick">${mine}</div>`, `<div class="cpick">${theirs}</div>`];
+  }
+  function battleHtml(p, l, g) {
+    const e = curEnt(), strips = stripHtml(p, l, g), x = e ? fight(entMon(e), e.st, calc.opp.mon, calc.oppSt) : null;
+    return '<div class="calc-grid">' +
+      `<div class="c-mine"><div class="group-h">Your Pokémon <small>${l.mons.length} of 6</small></div>${strips[0]}</div><div class="c-their"><div class="group-h">Their Pokémon</div>${strips[1]}</div>` +
+      (x ? `<div class="c-speed">${speedHtml(x.A, x.B, x.me, x.opp, x.res)}</div>` : '') +
+      `<div class="c-me"><div class="card cside">${e ? mineHtml(p, l, e, x) : '<div class="cempty">This line is empty. Add a Pokémon from your team or box.</div>'}</div></div>` +
+      `<div class="c-opp"><div class="card cside them">${theirsHtml(p, x)}</div></div>` +
+      `<div class="c-field"><details class="pl-field"${calc.ui.field ? ' open' : ''} data-ui="field"><summary>Weather, screens${GEN3 || GB ? ', Badges' : ''} and more${fieldText()}</summary>${fieldHtml()}</details></div>` +
+      `<div class="c-foot mini-note calc-foot">${footText()}</div></div>`;
+  }
+  function fieldText() {
+    const f = calc.field, o = [];
+    WEATHERS.forEach(w => { if (w[0] && w[0] === f.weather) o.push(w[1]); });
+    if (MODERN) TERRAINS.forEach(w => { if (w[0] && w[0] === f.terrain) o.push(w[1] + ' Terrain'); });
+    [['refl', 'Reflect'], ['ls', 'Light Screen'], ['av', 'Aurora Veil']].forEach(x => [0, 1].forEach(i => { if (f[x[0]][i]) o.push((i ? 'their ' : 'your ') + x[1]); }));
+    if (f.double) o.push('double battle');
+    if (f.trickRoom) o.push('Trick Room');
+    if (f.gravity) o.push('Gravity');
+    if (f.badges) o.push('Badges: ' + BADGE_STEPS.filter(x => x[0] === f.badges).map(x => x[1])[0]);
+    return o.length ? ` <small>${esc(o.join(', '))}</small>` : '';
+  }
+  function footText() {
+    if (GB) return `Damage uses the ${esc(GI.short.replace(' / ', ' and '))} formula, with random rolls from 85 to 100%. ${GEN1 ? 'Even moves with 100% accuracy miss 1 time in 256. ' : ''}KO chances leave out critical hits and healing. Tap a move for crits and all rolls.`;
+    return `Damage uses ${HFG ? 'the Heartfelt Gold' : DP ? 'the Diamond and Pearl' : HG ? 'the HeartGold and SoulSilver' : RS ? 'the Ruby and Sapphire' : B2 ? 'the Black 2 and White 2' : GEN5 ? 'the Black and White' : EM ? 'Emerald’s' : FR ? 'the FireRed and LeafGreen' : 'Platinum’s'} formula, with random rolls from 85 to 100%. KO chances leave out critical hits and healing such as Leftovers or Berries. Tap a move for crits and all rolls.`;
+  }
+  // Every Pokémon of the line against every Pokémon of theirs
+  function overviewHtml(p, l, g) {
+    if (!l.mons.length) return '<div class="card"><div class="cempty pad">This line is empty. Add a Pokémon from your team or box in the Battle view.</div></div>';
+    const cell = (c, k, i) => `<button type="button" class="ov-c ${VERDICT[c.v]}" data-plcell="${k}:${i}" aria-label="${esc(monName(entMon(l.mons[i])))} against ${esc(monName(planMon(p, k)))}"><b>${pctText(c.me)}</b><span class="ov-m">${c.me ? esc(MOVES[c.me.mi][0]) : ''}</span><small>${c.first > 0 ? ICON.bolt : ''}${pctText(c.opp)}</small></button>`;
+    const none = g.map((r, k) => [r, k]).filter(x => !x[0].some(c => c.v === 2)).map(x => monName(planMon(p, x[1])));
+    return `<div class="card ov" style="--n:${l.mons.length}"><div class="ov-g"><span></span>` +
+      l.mons.map((e, i) => `<button type="button" class="ov-h" data-plcol="${i}"><img class="px" src="${monImg(entMon(e))}" alt="${esc(monName(entMon(e)))}"><small>Lv. ${entMon(e).lv}</small></button>`).join('') +
+      g.map((r, k) => `<button type="button" class="ov-h" data-copp="${k}" data-tobattle="1"><img class="px" src="${monImg(planMon(p, k))}" alt="${esc(monName(planMon(p, k)))}"><small>Lv. ${planMon(p, k).lv}</small></button>` + r.map((c, i) => cell(c, k, i)).join('')).join('') + '</div></div>' +
+      '<div class="ov-key"><span><i class="vd good"></i>You win the exchange with any roll</span><span><i class="vd even"></i>Depends on the rolls</span><span><i class="vd bad"></i>They win it</span></div>' +
+      `<div class="mini-note">Top: your best hit. Below: their best hit. ${ICON.bolt} means you move first. It only counts damage, one against one from the HP set in the Battle view. Tap a field to open that pair.</div>` +
+      `<div class="card pl-sum"><b>${none.length ? `No clear answer yet to ${esc(none.join(', '))}` : 'This line has an answer to everything they have'}</b></div>` +
+      (p.lines.length > 1 ? '<div class="group-h">Your lines</div><div class="card pl-cmp">' + p.lines.map((x, i) => { const y = i === p.cur ? g : grid(p, x);
+        return `<button type="button" class="row" data-plline="${i}"><span class="pl-cn">${esc(lineName(p, i))}</span><span class="minis">${lineMons(x).map(e => `<img class="px" src="${monImg(entMon(e))}" alt="">`).join('')}</span><b>${covered(y)}/${y.length}</b></button>`; }).join('') + '</div><div class="mini-note">The number says how many of their Pokémon each line has a clear answer to.</div>' : '');
+  }
   function renderCalcRoot() {
-    const v = views.calc;
-    const me = myMon(), opp = calc.opp && calc.opp.mon;
-    let h = '<div class="calc-grid"><div class="c-me"><div class="group-h">Your Pokémon</div><div class="card cside">';
-    const bi = boxIdx();
-    h += '<div class="cpick">' + team.map((m, i) => `<button type="button" class="cmini${bi < 0 && calc.me === i ? ' on' : ''}" data-cme="${i}"><img class="px" src="${monImg(m)}" alt=""><span>${esc(monName(m))}</span></button>`).join('') +
-      (RUN.box.length ? '<span class="cp-sep"><span>Box</span></span>' + RUN.box.map(m => `<button type="button" class="cmini bx${calc.meBox === m.uid ? ' on' : ''}" data-cbox="${esc(m.uid)}"><img class="px" src="${monImg(m)}" alt=""><span>${esc(monName(m))}</span></button>`).join('') : '') +
-      `<button type="button" class="cmini other${bi < 0 && calc.me < 0 && calc.meMon ? ' on' : ''}" data-cme="other">` +
-      (calc.meMon ? `<img class="px" src="${monImg(calc.meMon)}" alt=""><span>${esc(monName(calc.meMon))}</span>` : `<span class="plus">${ICON.add}</span><span>Other</span>`) + '</button></div>';
-    h += me ? sideHtml('me', me, calc.meSt) : '<div class="cempty">Pick a Pokémon from your team above. Your team is set up in the Team tab; “Other” lets you try any Pokémon.</div>';
-    if (bi >= 0) h += `<div class="cbtns"><button type="button" class="btn small" data-cswap="in">${team.length >= 6 ? ICON.swap : ICON.up}<span>${team.length >= 6 ? 'Swap into the team' : 'Move to the team'}</span></button></div>`;
-    else if (me && calc.me >= 0 && team[calc.me] === me) {
-      h += '<div class="cbtns">' + (RUN.box.length ? `<button type="button" class="btn small" data-cswap="box">${ICON.swap}<span>Swap with the box</span></button>` : '') +
-        `<button type="button" class="btn small" data-cswap="out">${ICON.down}<span>To the box</span></button></div>`;
+    syncPlan();
+    const v = views.calc, p = curPlan(), l = curLine();
+    if (!p.opp) {
+      v.innerHTML = `<div class="pl start">${saveHint()}<div class="pl-q">Who do you want to fight?</div><div class="card pl-list">${choiceHtml()}</div>` +
+        (team.length ? `<div class="mini-note">Your plan starts with your current team: ${esc(team.map(monName).join(', '))}. Nothing you plan changes your run.</div>` : '<div class="mini-note">You can plan with any Pokémon. With a run, the planner starts with your team and box.</div>') + '</div>';
+      return;
     }
-    h += '</div></div>';
-    h += `<div class="c-opp"><div class="group-h">Opponent${calc.opp && calc.opp.label ? ` <small>${esc(calc.opp.label)}</small>` : ''}</div><div class="card cside">`;
-    if (calc.opp) {
-      if (calc.opp.sets.length > 1) {
-        const two = calc.opp.who && calc.opp.split > 0 && calc.opp.split < calc.opp.sets.length;
-        h += '<div class="cpick">' + calc.opp.sets.map((i, k) => {
-          const s = bset(i);
-          const sep = two && (k === 0 || k === calc.opp.split) ? `<span class="cp-sep cp-own o${k ? 1 : 0}"><span>${esc(calc.opp.who[k ? 1 : 0])}</span></span>` : '';
-          return sep + `<button type="button" class="cmini${calc.opp.k === k ? ' on' : ''}" data-copp="${k}"><img class="px" src="${s.img}" alt=""><span>Lv. ${s.lv}</span></button>`;
-        }).join('') + '</div>';
-      }
-      h += sideHtml('opp', opp, calc.oppSt);
-      h += '<div class="cbtns">' + `<button type="button" class="btn small" data-choose="1">${ICON.swap}<span>Change opponent</span></button>` +
-        (calc.opp.link && parse(calc.opp.link).page ? `<a class="btn small" href="${esc(calc.opp.link)}">${ICON.trophy}<span>Trainer page</span></a>` : '') + '</div>';
-    } else {
-      h += '<div class="cempty">Who are you fighting? Pick a trainer’s Pokémon or any Pokémon.</div>' +
-        `<div class="cbtns"><button type="button" class="btn small primary" data-choose="trainer">${ICON.trophy}<span>From a trainer</span></button>` +
-        `<button type="button" class="btn small" data-choose="mon">${ICON.dex}<span>Any Pokémon</span></button></div>`;
-    }
-    h += '</div></div>';
-    h += '<div class="c-field">' + fieldHtml() + '</div>';
-    if (me && opp) h += resultsHtml(me, opp);
-    else h += '<div class="c-foot empty small">Pick both Pokémon to see the damage.</div>';
-    v.innerHTML = h + '</div>';
+    const g = grid(p, l), view = calc.ui.view === 'over' || calc.ui.view === 'path' ? calc.ui.view : 'battle', s = p.opp.label.split(' · '), face = oppFace(p.opp), P = pathInfo(p, l);
+    const left = P.keys.filter(k => !l.done[k]).length;
+    v.innerHTML = '<div class="pl">' + saveHint() +
+      `<div class="card pl-opp">${face ? `<img class="px" src="${face}" alt="">` : `<img class="px" src="${monImg(planMon(p, 0))}" alt="">`}<div><b>${esc(s[0])}</b><small>${esc(s.slice(1).concat(planSize(p) > 1 ? planSize(p) + ' Pokémon' : [], `up to Lv. ${topLv(p)}`, capOf(p) ? `level cap ${capOf(p)}` : []).join(' · '))}</small></div>` +
+      (p.opp.link && parse(p.opp.link).page ? `<a class="icon-btn" href="${esc(p.opp.link)}" aria-label="Trainer page" title="Trainer page">${ICON.info}</a>` : '') + `<button type="button" class="btn small" data-pl="opps">Change</button></div>` +
+      `<div class="pl-lines">${p.lines.map((x, i) => `<button type="button" class="chip${i === p.cur ? ' on' : ''}" data-plline="${i}">${esc(lineName(p, i))}<small>${covered(i === p.cur ? g : grid(p, x))}/${g.length}</small></button>`).join('')}` +
+      `<button type="button" class="chip" data-pl="newline">${ICON.add}<span>New line</span></button><button type="button" class="icon-btn" data-pl="linemenu" aria-label="Options for this line">${ICON.more}</button></div>` +
+      `<div class="seg pl-seg">${[['battle', 'Battle'], ['over', 'Overview'], ['path', 'Path']].map(x => `<button type="button" data-plview="${x[0]}" class="${view === x[0] ? 'on' : ''}">${x[1]}${x[0] === 'path' && left ? `<small>${left}</small>` : ''}</button>`).join('')}</div>` +
+      (view === 'battle' ? battleHtml(p, l, g) : view === 'over' ? overviewHtml(p, l, g) : pathHtml(p, l, P)) + '</div>';
   }
   let calcBlur = false;
   function rerenderCalc() {
@@ -4019,12 +4329,305 @@ window.RPAPP = function (BOOT) {
       calcBlur = true;
       try { a.blur(); } finally { calcBlur = false; }
     }
-    const y = views.calc.scrollTop;
+    const y = views.calc.scrollTop, xs = $$('.cpick, .pl-lines', views.calc).map(e => e.scrollLeft);
     renderCalcRoot();
     views.calc.scrollTop = y;
+    $$('.cpick, .pl-lines', views.calc).forEach((e, i) => { e.scrollLeft = xs[i] || 0; });
     saveCalc();
   }
-  // Opponent pickers
+  // ---- the path: what to do in the game, in order, to have the Pokémon of a line
+  const evoItem = t => { const x = /^Use (?:an? |the )?(.+?)(?: \((?:male|female)\)|,|$)/.exec(t) || /holding (?:an? |the )?(.+?)(?: at night| during the day| \(|,|$)/.exec(t); return x ? ITEM_BY_KEY[itemKey(x[1])] || x[1] : ''; };
+  const whereOf = n => { const t = D.tms && D.tms[n], w = t ? tmSources(t).slice(0, 3).join(' or ') : D.items && (D.items[n] || D.items[ITEM_BY_KEY[itemKey(n)]]) || ''; return w.length > 150 ? w.slice(0, 145).replace(/[,;]? [^ ]*$/, '') + ' …' : w; };
+  const bagCount = n => { if (!RUN.bag) return 99; const k = itemKey(n), f = Object.keys(RUN.bag).filter(x => itemKey(x) === k)[0]; return f ? RUN.bag[f] : 0; };
+  const mvName = mi => `<b>${esc(MOVES[mi][0])}</b>`;
+  function pathInfo(p, l) {
+    const es = lineMons(l), get = [], used = {}, cards = [], keys = [];
+    // Takes one from the bag. False when there is none left
+    const take = (n, keep) => { const k = itemKey(n); used[k] = used[k] || 0; if (bagCount(n) <= used[k]) return false; if (!keep) used[k]++; return true; };
+    const need = (n, what, why) => { const g = get.filter(x => x.n === n)[0]; if (g) { g.c++; g.why.push(why); } else get.push({ n: n, c: 1, what: what, why: [why] }); };
+    // Items that come free because a Pokémon of the line gets another one, and those of Pokémon that stay out
+    const free = {}, give = es.map(e => { const f = entFrom(e), m = entMon(e); return f && m && m.item !== f.item; });
+    es.forEach((e, i) => { const f = entFrom(e); if (give[i] && f.item) (free[itemKey(f.item)] = free[itemKey(f.item)] || []).push(monName(f)); });
+    team.concat(RUN.box).forEach(m => { if (m.item && !es.some(e => e.src === m.uid)) (free[itemKey(m.item)] = free[itemKey(m.item)] || []).push(monName(m)); });
+    es.forEach((e, i) => {
+      const m = entMon(e), real = entReal(e), f = entFrom(e) || m, who = monName(m), steps = [], warn = [];
+      const add = (html, sub) => { const k = (e.src || 'n' + i) + ':' + html.replace(/<[^>]*>/g, ''); steps.push({ k: k, h: html, sub: sub || '' }); keys.push(k); };
+      const r = pathOf(e);
+      if (!real && !e.src) add(`Get a <b>${esc(formName(f))}</b>`, (x => (x.length ? 'Found in ' + uniq(x.map(y => y.loc.name)).slice(0, 4).join(', ') : ''))(findOf(mon(f.id), f.fi) || []));
+      else if (!real) warn.push('It is no longer in your team or box.');
+      else if (RUN.box.indexOf(real) >= 0) add('Take it out of the box');
+      r.steps.forEach((s, j) => {
+        const out = s.out != null ? ` in place of ${mvName(s.out)}` : '', temp = s.temp ? 'It needs this move to evolve.' : '';
+        if (s.k === 'level') add(`Train it to <b>Lv. ${s.lv}</b>`);
+        else if (s.k === 'learn') add(`Learn ${mvName(s.mv)}${out}`, [s.evo ? 'Offered when it evolves.' : `Offered at Lv. ${s.lv}.`, temp].filter(Boolean).join(' '));
+        else if (s.k === 'tm') {
+          const have = take(s.key, REUSE_TM || /^HM/.test(s.key));
+          if (!have) need(s.key, MOVES[s.mv][0], who);
+          add(`Teach it <b>${s.key} ${esc(MOVES[s.mv][0])}</b>${out}`, [RUN.bag ? (have ? 'In your bag.' : 'Not in your bag yet.') : whereOf(s.key), temp].filter(Boolean).join(' '));
+        } else if (s.k === 'relearn') add(`Let the Move Relearner bring back ${mvName(s.mv)}${out}`, [RELEARN_AT, temp].filter(Boolean).join('. '));
+        else if (s.k === 'tutor') {
+          const t = (D.tutors || []).filter(x => x[2].some(y => y[0] === s.mv))[0], pr = t && t[2].filter(y => y[0] === s.mv)[0][1];
+          add(`Let a move tutor teach it ${mvName(s.mv)}${out}`, [t ? t[0] + (pr ? `, ${pr} ${t[1]}${pr > 1 && !/s$|BP/.test(t[1]) ? 's' : ''}` : '') : '', temp].filter(Boolean).join('. '));
+        } else if (s.k === 'forget') add(GEN1 ? `Forget ${mvName(s.mv)}` : `Let the Move Deleter remove ${mvName(s.mv)}`, GEN1 ? '' : 'It is the move of an HM.');
+        else if (s.k === 'evolve') {
+          const it = evoItem(s.t), np = s.e.e, name = formTitle(mon(np.to), s.e.tfi), have = !it || take(it);
+          if (!have) need(it, '', who);
+          const at = /^Lv\. (\d+)(.*)$/.exec(s.t), how = at ? (s.lv > +at[1] ? 'It evolves when it levels up' : `At Lv. ${at[1]}`) + at[2] + '.' : s.t + '.';
+          add(`Evolve it into <b>${esc(name)}</b>`, [how, s.hold ? `Press B when it wants to evolve before Lv. ${s.lv}, or it misses the move above.` : '', it && RUN.bag ? (have ? 'In your bag.' : 'Not in your bag yet.') : ''].filter(Boolean).join(' '));
+        }
+      });
+      r.bad.forEach(b => warn.push(b.k === 'move' ? `It cannot learn ${MOVES[b.mv][0]} in this game. Pick another move.` : b.k === 'need' ? `It has no way to learn ${MOVES[b.mv][0]}, which it needs to evolve.`
+        : b.k === 'room' ? `These moves do not fit together: ${MOVES[b.lost][0]} has to go for ${MOVES[b.mv][0]} and cannot come back.` : b.k === 'hm' ? `${MOVES[b.hm][0]} is the move of an HM and cannot be forgotten in this game.` : `${formName(f)} cannot become ${formName(m)}.`));
+      if (give[i]) {
+        if (!m.item) add(`Take its <b>${esc(f.item)}</b> off`);
+        else {
+          const k = itemKey(m.item), from = take(m.item) ? 'bag' : (free[k] || []).shift();
+          if (!from) need(m.item, '', who);
+          add(`Let it hold <b>${esc(m.item)}</b>`, !from ? 'Not in your bag yet.' : from === 'bag' ? (RUN.bag ? 'In your bag.' : whereOf(m.item)) : `${from} has it now.`);
+        }
+      }
+      if (real && (m.nat !== f.nat || (m.ab !== f.ab && m.id === f.id))) warn.push(`You changed its nature or ability here. In the game it stays ${[f.nat, f.ab].filter(Boolean).join(', ')}.`);
+      const on = r.skip.filter(x => r.steps.every(s => s.mv !== x.mv));
+      cards.push({ e: e, i: i, m: m, f: f, steps: steps, warn: warn, skip: on });
+    });
+    const line = (html, sub) => { const k = 'x:' + html.replace(/<[^>]*>/g, ''); keys.push(k); return { k: k, h: html, sub: sub || '' }; };
+    const first = get.map(g => line(`Get <b>${esc(g.n)}${g.what ? ' ' + esc(g.what) : ''}</b>${g.c > 1 ? ` ×${g.c}` : ''}`, [whereOf(g.n) || 'The app has no place for it.', `For ${uniq(g.why).join(' and ')}.`].filter(Boolean).join('. ').replace(/…\. /, '… ')));
+    const stay = team.filter(m => !es.some(e => e.src === m.uid)), fromBox = cards.some(c => entReal(c.e) && RUN.box.indexOf(entReal(c.e)) >= 0 || !c.e.src);
+    if (stay.length && fromBox) first.push(line(`Put ${stay.map(m => `<b>${esc(monName(m))}</b>`).join(', ')} into the box`, 'To make room.'));
+    return { first: first, cards: cards, keys: keys, lack: get.length };
+  }
+  function pathHtml(p, l, P) {
+    if (!P.cards.length) return '<div class="card"><div class="cempty pad">This line is empty. Add a Pokémon in the Battle view first.</div></div>';
+    const row = (s, n) => `<button type="button" class="pt-s${l.done[s.k] ? ' on' : ''}" data-pldone="${esc(s.k)}" aria-pressed="${!!l.done[s.k]}"><i>${l.done[s.k] ? ICON.check : n}</i><span>${s.h}${s.sub ? `<small>${esc(s.sub)}</small>` : ''}</span></button>`;
+    const done = P.keys.filter(k => l.done[k]).length, all = P.keys.length;
+    let h = `<div class="pt">`;
+    if (all) h += `<div class="card pt-prog"><div><b>${done === all ? 'All done. Your team is ready.' : `${done} of ${all} steps done`}</b><small>Tick off what you did in the game.</small></div><span class="bar2"><i style="width:${Math.round(done / all * 100)}%"></i></span></div>`;
+    if (P.first.length) h += `<div class="group-h">First</div><div class="card pt-c">${P.first.map((s, i) => row(s, i + 1)).join('')}</div>`;
+    const go = P.cards.filter(c => c.steps.length || c.warn.length), ready = P.cards.filter(c => go.indexOf(c) < 0);
+    if (go.length) h += `<div class="group-h">${P.first.length ? 'Then your Pokémon' : 'Your Pokémon'}</div><div class="pt-grid">`;
+    go.forEach(c => {
+      const lvs = c.f.lv !== c.m.lv ? `Lv. ${c.f.lv} → ${c.m.lv}` : `Lv. ${c.m.lv}`;
+      h += `<div class="card pt-c"><div class="pt-h"><img class="px" src="${monImg(c.f)}" alt="">${c.f.id !== c.m.id ? `<span class="pt-to">${ICON.chev}</span><img class="px" src="${monImg(c.m)}" alt="">` : ''}<div><b>${esc(monName(c.m))}</b><small>${lvs}</small></div>` +
+        `<button type="button" class="icon-btn" data-plcol="${c.i}" aria-label="Change the plan of ${esc(monName(c.m))}">${ICON.edit}</button></div>` +
+        c.warn.map(w => `<div class="pl-warn">${esc(w)}</div>`).join('') + c.steps.map((s, i) => row(s, i + 1)).join('') +
+        (c.skip.length ? `<div class="pt-n">On the way it also wants to learn ${c.skip.map(x => esc(MOVES[x.mv][0]) + ` (Lv. ${x.lv})`).join(', ')}. You can skip ${c.skip.length > 1 ? 'them' : 'it'}.</div>` : '') + '</div>';
+    });
+    if (go.length) h += '</div>';
+    if (ready.length) h += `<div class="group-h">Ready as they are</div><div class="card pt-rdy">${ready.map(c => `<span><img class="px" src="${monImg(c.m)}" alt="">${esc(monName(c.m))}</span>`).join('')}</div>`;
+    h += `<div class="group-h">The team at the end</div><div class="card pt-end">${P.cards.map(c => `<div class="pt-e"><img class="px" src="${monImg(c.m)}" alt=""><div><b>${esc(monName(c.m))}</b> <small>Lv. ${c.m.lv}${c.m.item ? ' · ' + esc(c.m.item) : ''}</small><span class="mc-m">${c.m.mv.map(mi => `<i style="--tc:${TC[MOVES[mi][1]] || '#888'}">${esc(MOVES[mi][0])}</i>`).join('') || '<em>No moves yet</em>'}</span></div></div>`).join('')}</div>`;
+    return h + `<div class="pl-pick"><button type="button" class="btn primary" data-pl="apply">${ICON.check}<span>Done in the game, update my run</span></button><button type="button" class="btn" data-pl="copy">${ICON.dex}<span>Copy as text</span></button></div>` +
+      '<div class="mini-note">Until you tap that, your team and box in the app stay as they are.</div></div>';
+  }
+  function pathText(p, l) {
+    const P = pathInfo(p, l), t = s => s.h.replace(/<[^>]*>/g, '').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&') + (s.sub ? ` (${s.sub.replace(/\.$/, '')})` : '');
+    const o = [`Plan for ${p.opp.label}, ${lineName(p, p.lines.indexOf(l))}`];
+    if (P.first.length) o.push('', 'First', ...P.first.map((s, i) => `${i + 1}. ${t(s)}`));
+    P.cards.forEach(c => o.push('', `${monName(c.m)}, Lv. ${c.f.lv === c.m.lv ? c.m.lv : c.f.lv + ' to ' + c.m.lv}`, ...(c.steps.length ? c.steps.map((s, i) => `${i + 1}. ${t(s)}`) : ['Ready as it is']), ...c.warn));
+    o.push('', 'The team at the end', ...P.cards.map(c => `${monName(c.m)}, Lv. ${c.m.lv}${c.m.item ? ', ' + c.m.item : ''}: ${c.m.mv.map(mi => MOVES[mi][0]).join(', ')}`));
+    return o.join('\n');
+  }
+  // The plan was carried out in the game: the run takes it over
+  function applyPlan() {
+    const p = curPlan(), l = curLine(), es = lineMons(l), before = team.slice();
+    openSheet(() => `<h3>Update your run?</h3><div class="prose"><p>Your team becomes ${esc(es.map(e => monName(entMon(e)) + ' Lv. ' + entMon(e).lv).join(', '))}, with the planned moves and items.` +
+      (before.some(m => !es.some(e => e.src === m.uid)) ? ' Everyone else goes to the box.' : '') + '</p></div><div class="actions"><button type="button" class="btn" data-act="no">Cancel</button><button type="button" class="btn primary" data-act="yes">Update</button></div>',
+    ev => {
+      const a = ev.target.closest('[data-act]');
+      if (!a) return;
+      closeSheet();
+      if (a.getAttribute('data-act') !== 'yes') return;
+      const spend = (n, c) => { if (!RUN.bag || !n) return; const k = Object.keys(RUN.bag).filter(x => itemKey(x) === itemKey(n))[0] || n; RUN.bag[k] = Math.max(0, (RUN.bag[k] || 0) + c); if (!RUN.bag[k]) delete RUN.bag[k]; };
+      const now = es.map(e => {
+        const real = entReal(e), m = entMon(e), f = entFrom(e);
+        if (f && e.m) {
+          pathOf(e).steps.forEach(s => { if (s.k === 'tm' && !REUSE_TM && !/^HM/.test(s.key)) spend(s.key, -1); else if (s.k === 'evolve') spend(evoItem(s.t), -1); });
+          if (m.item !== f.item) { spend(m.item, -1); if (real) spend(f.item, 1); }
+        }
+        if (!real) { const n = copyMon(m); n.uid = newUid(); e.src = n.uid; return n; }
+        if (e.m) { const c = copyMon(e.m), keep = { uid: real.uid, sv: real.sv, met: real.met, metLv: real.metLv }; Object.keys(real).forEach(k => { delete real[k]; }); Object.assign(real, c, keep); Object.keys(keep).forEach(k => { if (keep[k] === undefined) delete real[k]; }); }
+        return real;
+      });
+      const uids = now.map(m => m.uid), out = team.filter(m => uids.indexOf(m.uid) < 0);
+      RUN.box = out.concat(RUN.box.filter(m => uids.indexOf(m.uid) < 0));
+      team.splice(0, team.length, ...now);
+      l.mons = now.map((m, i) => Object.assign(freshEntry(m.uid), { st: es[i].st }));
+      l.auto = false; l.done = {};
+      saveTeam();
+      toast('Your run is up to date');
+      calc.ui.view = 'battle';
+      rerenderCalc();
+    });
+  }
+
+  // ---- picking moves, items and Pokémon for the plan
+  const tglChip = (k, on, label) => `<button type="button" class="chip${on ? ' on' : ''}" data-tg="${k}">${label}</button>`;
+  // A sheet with a search box and switches above its list. Stays open while the switches are used
+  function planSheet(o) {
+    let q = '';
+    openSheet(() => `<h3>${o.title}</h3><div class="pk-search">${searchBox('pk-q', o.placeholder, q)}<div class="pk-tg">${o.toggles()}</div></div><div class="pk-list" id="pk-list">${o.rows(q)}</div>`, ev => {
+      const tg = ev.target.closest('[data-tg]');
+      if (tg) { o.toggle(tg.getAttribute('data-tg')); $('.pk-tg', sheet).innerHTML = o.toggles(); $('#pk-list', sheet).innerHTML = o.rows(q); return; }
+      if (ev.target.closest('[data-savefile]')) { closeSheet(); pickSaveFile(); return; }
+      const b = ev.target.closest('[data-pick]');
+      if (b) { closeSheet(); o.onPick(b.getAttribute('data-pick'), b); }
+    });
+    const inp = $('#pk-q', sheet);
+    inp.addEventListener('input', () => { q = inp.value; $('#pk-list', sheet).innerHTML = o.rows(q); $('[data-clear="pk-q"]', sheet).hidden = !q; });
+    inp.addEventListener('keydown', ev => { if (ev.key === 'Enter') inp.blur(); });
+  }
+  function planMoves(k) {
+    const e = curEnt(), m = entMon(e), F = calc.ui.mvf = Object.assign({ tm: false, old: false, tutor: false, best: false }, calc.ui.mvf), P = possibleOf(e), cur = m.mv[k];
+    const x = calc.opp ? fight(m, e.st, calc.opp.mon, calc.oppSt) : null, hit = {};
+    const dmg = mi => hit[mi] || (hit[mi] = (r => (!r ? { t: '', v: 0 } : r.status ? { t: 'Status', v: -1 } : r.unknown ? { t: '?', v: -0.5 } : r.immune ? { t: '0%', v: 0 }
+      : { t: Math.round(r.min / r.maxHP * 100) + '–' + Math.round(r.max / r.maxHP * 100) + '%', v: (r.min + r.max) / 2 * (r.acc && !r.acc.sure ? r.acc.pct / 100 : 1), ko: r.min >= r.hp }))(x ? x.one(mi) : null));
+    const as = o => (o.early || (o.id !== m.id) ? ' as ' + formTitle(mon(o.id), o.fi) : '');
+    const sub = { now: () => 'Knows it now', level: o => (o.evo ? 'When it evolves into ' + formTitle(mon(o.id), o.fi) : `Lv. ${o.lv}${as(o)}`), later: o => `Lv. ${o.lv}`, have: o => o.key + (RUN.bag && !REUSE_TM && /^TM/.test(o.key) ? ` · you have ${bagCount(o.key)}` : '') + as(o),
+      lack: o => o.key + ' · ' + whereOf(o.key) + as(o), relearn: o => `From Lv. ${o.lv}${as(o)}`, tutor: o => { const t = (D.tutors || []).filter(y => y[2].some(z => z[0] === o.mv))[0]; return (t ? t[0] : 'Move tutor') + as(o); } };
+    const row = (o, g) => { const v = MOVES[o.mv], d = dmg(o.mv);
+      return `<button type="button" class="pk-row pl-mr" data-pick="${o.mv}"${g === 'later' ? ` data-lv="${o.lv}"` : ''}><span class="pk-name">${esc(v[0])}<small>${esc(sub[g](o))}</small></span>${typePill(v[1], true)}<span class="cat cat-${v[2]}">${CAT[v[2]] || ''}</span>` +
+        `<span class="pl-d${d.ko ? ' ko' : ''}"><b>${d.t || (v[3] == null ? '—' : v[3])}</b>${x && v[3] != null ? `<small>Power ${v[3]}</small>` : ''}</span></button>`; };
+    const lack = RUN.bag ? P.tm.filter(o => !(o.n > 0)) : [];
+    planSheet({
+      title: cur != null ? `In place of ${esc(MOVES[cur][0])}` : 'Add a move', placeholder: 'Search a move or a type',
+      toggles: () => tglChip('best', F.best, 'Strongest first') + (lack.length ? tglChip('tm', F.tm, `TMs I don’t have <small>${lack.length}</small>`) : '') +
+        (P.relearn.length ? tglChip('old', F.old, `Old moves <small>${P.relearn.length}</small>`) : '') + (P.tutor.length ? tglChip('tutor', F.tutor, `Move tutors <small>${P.tutor.length}</small>`) : ''),
+      toggle: t => { F[t] = !F[t]; saveCalc(); },
+      rows: q => {
+        const nq = norm(q), seen = {}, ok = o => !seen[o.mv] && m.mv.indexOf(o.mv) < 0 && (!nq || norm(MOVES[o.mv][0]).indexOf(nq) >= 0 || MOVES[o.mv][1] === nq) && (seen[o.mv] = true);
+        const grp = (title, list, g) => { const l = list.filter(ok); if (F.best) l.sort((a, b) => dmg(b.mv).v - dmg(a.mv).v); return l.length ? `<div class="pk-h">${title}</div>` + l.map(o => row(o, g)).join('') : ''; };
+        const byKey = (a, b) => tmKey(a.key) - tmKey(b.key);
+        let h = cur != null && !nq ? `<button type="button" class="pk-row" data-pick="-1"><span class="pk-name muted">Take ${esc(MOVES[cur][0])} out</span></button>` : '';
+        h += grp('Knows now', P.now, 'now') + grp(`Learns by Lv. ${m.lv}`, P.level, 'level') + grp(RUN.bag ? 'TMs in your bag' : 'TMs and HMs', P.tm.filter(o => o.n > 0).sort(byKey), 'have') + grp('Learns later, raises the level', P.later, 'later');
+        if (F.tm) h += grp('TMs you don’t have', lack.slice().sort(byKey), 'lack');
+        if (F.old) h += grp('Old moves, from the Move Relearner', P.relearn, 'relearn');
+        if (F.tutor) h += grp('Move tutors', P.tutor, 'tutor');
+        return h || `<div class="pk-note">${nq ? 'No move matches. The switches above show more.' : 'Nothing else it could learn. The switches above show more.'}</div>`;
+      },
+      onPick: (v, b) => {
+        const c = touchEnt(e), mv = c.mv.slice();
+        if (+v < 0) mv.splice(k, 1); else mv[Math.min(k, mv.length)] = +v;
+        c.mv = mv.slice(0, 4);
+        const lv = +b.getAttribute('data-lv');
+        if (lv > c.lv) { setLv(e, lv); toast(`Planned level is now ${lv}, where it learns ${MOVES[+v][0]}`); }
+        rerenderCalc();
+      }
+    });
+  }
+  function planItem() {
+    const e = curEnt(), m = entMon(e), F = calc.ui.itf = Object.assign({ all: false }, calc.ui.itf), own = formItems(m);
+    const groups = (MODERN ? CALC.BATTLE_ITEMS9 : GEN2 ? CALC.BATTLE_ITEMS2 : GEN5 ? CALC.BATTLE_ITEMS5 : GEN3 ? CALC.BATTLE_ITEMS3 : CALC.BATTLE_ITEMS);
+    const all = uniq([].concat.apply(own.map(x => x[0]), groups.map(g => g[1]))), held = {};
+    team.concat(RUN.box).forEach(x => { if (x.item && (x.uid !== e.src)) held[x.item] = held[x.item] || monName(x); });
+    const row = (n, note) => { const fx = ITEMFX[itemKey(n)], f = own.filter(x => x[0] === n)[0];
+      return `<button type="button" class="pk-row pl-ir${n === m.item ? ' on' : ''}" data-pick="${esc(n)}">${itIcon(n, 28) || '<span class="iic"></span>'}<span class="pk-name">${esc(n)}<small>${esc(f ? 'Turns it into ' + mon(m.id).forms[f[1]].name : fx ? fx[1] : '')}</small></span>${note ? `<span class="pl-note">${esc(note)}</span>` : ''}</button>`; };
+    planSheet({
+      title: `Item for ${esc(monName(m))}`, placeholder: 'Search an item or what it does',
+      toggles: () => (RUN.bag ? tglChip('all', F.all, 'Items I don’t have') : ''), toggle: t => { F[t] = !F[t]; saveCalc(); },
+      rows: q => {
+        const nq = norm(q), seen = {}, ok = n => !seen[n] && (!nq || norm(n + ' ' + ((ITEMFX[itemKey(n)] || [])[1] || '')).indexOf(nq) >= 0) && (seen[n] = true);
+        const grp = (title, l, note) => { l = l.filter(ok); return l.length ? `<div class="pk-h">${title}</div>` + l.map(n => row(n, note ? note(n) : '')).join('') : ''; };
+        let h = m.item && !nq ? `<button type="button" class="pk-row" data-pick=""><span class="pk-name muted">No item</span></button>` : '';
+        if (own.length) h += grp('For ' + esc(monName(m)), own.map(x => x[0]), n => (RUN.bag ? (bagCount(n) ? 'In your bag' : 'Not in your bag') : ''));
+        if (RUN.bag) {
+          h += grp('In your bag', all.filter(n => bagCount(n) > 0).sort(), n => '×' + bagCount(n)) + grp('Held by your Pokémon', Object.keys(held), n => held[n]);
+          if (F.all) h += groups.map(g => grp('Not in your bag: ' + esc(g[0].toLowerCase()), g[1])).join('');
+        } else h += groups.map(g => grp(esc(g[0]), g[1])).join('');
+        return h || `<div class="pk-note">${RUN.bag && !F.all ? 'Nothing in your bag for a battle. The switch above shows all items.' : 'No item matches.'}</div>`;
+      },
+      onPick: n => { touchEnt(e).item = n; autoWeather(false); rerenderCalc(); }
+    });
+  }
+  // Someone from the team or box, or any Pokémon. slot: whose place it takes, null for a new one
+  function planAdd(slot) {
+    const l = curLine(), taken = l.mons.filter((e, i) => i !== slot).map(e => e.src), B = calc.opp;
+    const list = team.map(m => [m, 'Team']).concat(RUN.box.map(m => [m, 'Box'])).filter(x => taken.indexOf(x[0].uid) < 0);
+    const put = e => { l.auto = false; if (slot != null) l.mons[slot] = e; else l.mons.push(e); l.k = slot != null ? slot : l.mons.length - 1; syncPlan(); autoWeather(false); rerenderCalc(); };
+    const any = () => setTimeout(() => speciesPicker('Any Pokémon', id => { const m = newMon(id, B ? topLv(curPlan()) : defaultLv()); put(freshEntry('', m, copyMon(m))); }), 230);
+    if (!list.length) { any(); return; }
+    planSheet({
+      title: slot != null ? 'Who takes its place?' : 'Who joins this line?', placeholder: 'Search your team and box', toggles: () => '', toggle: () => {},
+      rows: q => {
+        const nq = norm(q), hit = list.filter(x => !nq || norm([monName(x[0]), formName(x[0])].concat(monTypes(x[0]), x[0].mv.map(i => MOVES[i][0])).join(' ')).indexOf(nq) >= 0), n = 60;
+        const grp = (k, t) => { const a = hit.slice(0, n).filter(x => x[1] === k); return a.length ? `<div class="pk-h">${t}</div>` + a.map(x => { const m = x[0], d = B ? duel(m, freshSt(), B.mon, calc.oppSt) : null;
+          return `<button type="button" class="pk-row mon pl-ar" data-pick="${esc(m.uid)}"><img class="px" loading="lazy" src="${monImg(m)}" alt=""><span class="pk-name">${esc(monName(m))} <i>Lv. ${m.lv}</i><small>${esc(m.mv.map(i => MOVES[i][0]).join(', ') || 'No moves yet')}</small></span><span class="types">${monTypes(m).map(t2 => typePill(t2, true)).join('')}</span>${d ? `<i class="vd ${VERDICT[d.v]}"></i>` : ''}</button>`; }).join('') : ''; };
+        return grp('Team', 'Team') + grp('Box', 'Box') + (hit.length > n ? `<div class="pk-note">${hit.length - n} more. Search to narrow it down.</div>` : '') + (hit.length ? '' : '<div class="pk-note">Nobody matches.</div>') +
+          `<button type="button" class="pk-row pl-any" data-pick="*"><span class="trimg ic2">${ICON.dex}</span><span class="pk-name">Any other Pokémon<small>One you do not have yet</small></span></button>`;
+      },
+      onPick: u => { if (u === '*') any(); else put(freshEntry(u)); }
+    });
+  }
+  const actSheet = (title, list, pick) => openSheet(() => `<h3>${esc(title)}</h3><div class="sheet-btns">${list.filter(Boolean).map(x => `<button type="button" class="btn block${x[3] ? ' ' + x[3] : ''}" data-act="${x[0]}">${ICON[x[1]]}<span>${esc(x[2])}</span></button>`).join('')}</div>`,
+    ev => { const a = ev.target.closest('[data-act]'); if (!a) return; closeSheet(); setTimeout(() => pick(a.getAttribute('data-act')), 230); });
+  function entMenu() {
+    const l = curLine(), e = curEnt(), m = entMon(e);
+    actSheet(monName(m), [['swap', 'swap', 'Put someone else here'], ['lvmv', 'star', `Use its last four moves at Lv. ${m.lv}`], ['edit', 'edit', GB ? 'Edit DVs and stats' : 'Edit nature, IVs and EVs'], ['dex', 'dex', 'Open in the Pokédex'],
+      l.k > 0 && ['left', 'up', 'Move to the front'], e.m && entReal(e) && ['undo', 'back', 'Undo all its changes'], ['out', 'trash', 'Take out of this line', 'danger']], k => {
+      if (k === 'swap') planAdd(l.k);
+      else if (k === 'lvmv') { touchEnt(e).mv = defaultMoves(mon(m.id), m.fi, m.lv); rerenderCalc(); }
+      else if (k === 'edit') go('#/calc/me');
+      else if (k === 'dex') go(monHref(m));
+      else if (k === 'left') { l.auto = false; l.mons.unshift(l.mons.splice(l.k, 1)[0]); l.k = 0; rerenderCalc(); }
+      else if (k === 'undo') undoEnt(e);
+      else if (k === 'out') { l.auto = false; l.mons.splice(l.k, 1); rerenderCalc(); }
+    });
+  }
+  function undoEnt(e) {
+    if (entReal(e)) { e.m = null; e.free = false; } else if (e.from) e.m = copyMon(e.from);
+    rerenderCalc();
+  }
+  const copyLine = (l, name) => cleanPlan({ lines: [JSON.parse(JSON.stringify(l))] }).lines.map(x => Object.assign(x, { name: name, done: {} }))[0];
+  function lineMenu() {
+    const p = curPlan(), l = curLine(), cap = goalLv(p);
+    actSheet(lineName(p, p.cur), [l.mons.some(e => entMon(e).lv < cap) && ['lv', 'up', `Raise everyone to Lv. ${cap}`, 'primary'], ['name', 'edit', 'Rename'], p.lines.length < 12 && ['copy', 'add', 'Make a copy'],
+      team.length && !l.auto && ['team', 'back', 'Start again from my team'], p.lines.length > 1 && ['del', 'trash', 'Delete this line', 'danger'], ['plan', 'trash', 'Delete the whole plan', 'danger']], k => {
+      if (k === 'lv') { l.mons.forEach(e => { if (entMon(e).lv < cap) setLv(e, cap); }); rerenderCalc(); }
+      else if (k === 'name') {
+        openSheet(() => '<h3>Name of this line</h3><div class="ns">' + fld('Name', `<input type="text" id="pl-name" maxlength="24" value="${esc(l.name)}" placeholder="${esc(lineName(p, p.cur))}" autocomplete="off">`) + '</div><div class="actions"><button type="button" class="btn" data-act="no">Cancel</button><button type="button" class="btn primary" data-act="yes">Save</button></div>',
+          ev => { const a = ev.target.closest('[data-act]'); if (!a) return; const v = $('#pl-name').value.trim(); closeSheet(); if (a.getAttribute('data-act') === 'yes') { l.name = v; rerenderCalc(); } });
+      } else if (k === 'copy') newLine(true);
+      else if (k === 'team') { p.lines[p.cur] = Object.assign(freshLine(l.name)); rerenderCalc(); }
+      else if (k === 'del') { p.lines.splice(p.cur, 1); p.cur = Math.max(0, p.cur - 1); rerenderCalc(); }
+      else if (k === 'plan') { RUN.plans.shift(); RUN.plans.unshift(freshPlan()); rerenderCalc(); }
+    });
+  }
+  function newLine(copy) {
+    const p = curPlan(), l = curLine();
+    if (p.lines.length >= 12) { toast('12 lines are the most for one plan'); return; }
+    p.lines.splice(p.cur + 1, 0, copy ? copyLine(l, l.name ? (l.name + ' copy').slice(0, 24) : '') : freshLine());
+    p.cur++;
+    rerenderCalc();
+  }
+
+  // ---- opponents
+  function loadOpp(ctx, k) {
+    const i = RUN.plans.findIndex(p => p.opp && (ctx.link ? p.opp.link === ctx.link : !p.opp.link && p.opp.label === ctx.label)), opp = { label: ctx.label, link: ctx.link, sets: ctx.sets.slice(), split: ctx.split | 0, who: ctx.who || null };
+    const same = i === 0;
+    let p;
+    if (i >= 0) {
+      p = RUN.plans.splice(i, 1)[0];
+      if (p.opp.sets.join() !== opp.sets.join()) { p.om = {}; p.ost = {}; }
+      p.opp = opp;
+    } else {
+      p = freshPlan(opp);
+      if (ctx.mon) p.om[0] = ctx.mon;
+    }
+    // What was planned before an opponent was picked goes along
+    const q = RUN.plans[0];
+    if (q && !q.opp) { RUN.plans.shift(); if (i < 0) { p.lines = q.lines; p.cur = q.cur; } }
+    p.k = k;
+    RUN.plans.unshift(p);
+    RUN.plans.length = Math.min(RUN.plans.length, 40);
+    if (!same) calc.ui.view = 'battle';
+    syncPlan();
+    autoWeather(i < 0);
+    saveCalc();
+  }
+  function openPlan(i) {
+    const p = RUN.plans[i];
+    if (!p) return;
+    loadOpp(Object.assign({}, p.opp), p.k);
+    rerenderCalc(); views.calc.scrollTop = 0;
+  }
   function trainerPicker() {
     const items = [];
     BOSSES.forEach(b => items.push({ k: 'b:' + b.id, name: bossName(b), sub: [b.tag, b.place, b.round].filter(Boolean).join(' · '), img: bossImg(b), mons: bossMons(b), text: [bossName(b), b.full, b.place, b.tag, b.round].join(' ') }));
@@ -4035,164 +4638,112 @@ window.RPAPP = function (BOOT) {
     pickerSheet({
       title: 'Pick a trainer', placeholder: 'Search a trainer, place or Pokémon',
       rows: q => {
-        const nq = norm(q);
-        const hits = monHits(nq);
+        const nq = norm(q), hits = monHits(nq), n = 60;
         const list = items.filter(it => !nq || norm(it.text).indexOf(nq) >= 0 || (hits && it.mons.some(s => hits[s.p])));
-        const n = 60;
-        return list.slice(0, n).map(it => `<button type="button" class="pk-row tr" data-pick="${esc(it.k)}">` +
-          (it.img ? `<img class="px trimg" loading="lazy" src="${it.img}" alt="">` : `<span class="trimg ic2">${ICON.person}</span>`) +
-          `<span class="pk-name">${esc(it.name)}<small>${esc(it.sub)}</small><span class="minis">${miniImgs(it.mons.slice(0, 6))}</span></span></button>`).join('') +
-          (list.length > n ? `<div class="pk-note">${list.length - n} more. Search to narrow it down.</div>` : '') +
-          (list.length ? '' : '<div class="pk-note">No trainer matches.</div>');
+        return list.slice(0, n).map(it => trainerRow(`data-pick="${esc(it.k)}"`, it.img, it.name, it.sub, miniImgs(it.mons.slice(0, 6)))).join('') +
+          (list.length > n ? `<div class="pk-note">${list.length - n} more. Search to narrow it down.</div>` : '') + (list.length ? '' : '<div class="pk-note">No trainer matches.</div>');
       },
       onPick: k => {
-        if (k.indexOf('b:') === 0) {
-          const b = BOSS[k.slice(2)];
-          const v = bossVariants(b).list[0] || b.v[0];
-          loadOpp({ label: bossName(b) + ' · ' + b.place + (b.round ? ' · ' + b.round : ''), link: '#/boss/' + b.id, sets: v.m }, 0);
-          if (bossVariants(b).list.length > 1) toast('Set your starter in More to get the right team');
-        } else {
-          const t = TR[k.slice(2)];
-          loadOpp({ label: t.n + ' · ' + trPlace(t) + (t.r ? ' · ' + t.r : ''), link: '#/trainer/' + encodeURIComponent(t.id), sets: t.s }, 0);
-        }
-        rerenderCalc();
+        const b = k.indexOf('b:') === 0 ? BOSS[k.slice(2)] : null;
+        loadOpp(b ? bossCtx(b) : trainerCtx(TR[k.slice(2)]), 0);
+        if (b && bossVariants(b).list.length > 1) toast('Set your starter in More to get the right team');
+        rerenderCalc(); views.calc.scrollTop = 0;
       }
     });
   }
-  function chooseOpponent(kind) {
-    if (kind === 'trainer') { trainerPicker(); return; }
-    if (kind === 'mon') {
-      speciesPicker('Any Pokémon', id => {
-        const m = newMon(id, myMon() ? myMon().lv : 50);
-        m.iv = six(IV_MAX); delete m.ivu;
-        calc.opp = { label: 'Any Pokémon', link: '', sets: [], k: 0, mon: m };
-        calc.oppSt = freshSt();
-        rerenderCalc();
-        go('#/calc/opp');
-      });
-      return;
-    }
-    openSheet(() => '<h3>Change opponent</h3><div class="sheet-btns">' +
-      `<button type="button" class="btn block primary" data-act="trainer">${ICON.trophy}<span>From a trainer</span></button>` +
-      `<button type="button" class="btn block" data-act="mon">${ICON.dex}<span>Any Pokémon</span></button></div>`,
-    ev => {
-      const a = ev.target.closest('[data-act]');
-      if (!a) return;
-      closeSheet();
-      setTimeout(() => chooseOpponent(a.getAttribute('data-act')), 230);
+  function anyOpponent() {
+    speciesPicker('Any Pokémon', id => {
+      const m = newMon(id, myMon() ? myMon().lv : 50);
+      m.iv = six(IV_MAX); delete m.ivu;
+      loadOpp({ label: mon(id).name, link: '', sets: [], mon: m }, 0);
+      rerenderCalc(); views.calc.scrollTop = 0;
     });
+  }
+  function planAct(k) {
+    if (k === 'trainer') trainerPicker();
+    else if (k === 'species') anyOpponent();
+    else if (k === 'opps') {
+      openSheet(() => `<h3>Who do you want to fight?</h3><div class="pl-list">${choiceHtml()}</div>`, ev => {
+        const b = ev.target.closest('[data-pl], [data-plboss], [data-plopen]');
+        if (!b) return;
+        closeSheet();
+        const a = b.getAttribute('data-pl');
+        if (a) setTimeout(() => planAct(a), 230); else oppClick(b);
+      });
+    } else if (k === 'add') planAdd(null);
+    else if (k === 'menu') entMenu();
+    else if (k === 'item') planItem();
+    else if (k === 'undo') undoEnt(curEnt());
+    else if (k === 'newline') newLine(false);
+    else if (k === 'linemenu') lineMenu();
+    else if (k === 'apply') applyPlan();
+    else if (k === 'copy') {
+      const ta = document.createElement('textarea');
+      ta.value = pathText(curPlan(), curLine()); ta.className = 'pl-ta';
+      views.calc.appendChild(ta);
+      copyText(ta.value, ta, 'Copied');
+      setTimeout(() => ta.replaceWith(), 400);
+    }
+  }
+  function oppClick(b) {
+    const id = b.getAttribute('data-plboss');
+    if (id) { loadOpp(bossCtx(BOSS[id]), 0); rerenderCalc(); views.calc.scrollTop = 0; } else openPlan(+b.getAttribute('data-plopen'));
+  }
+  function planEvolve(v) {
+    const e = curEnt(), c = touchEnt(e), had = c.lv;
+    if (v === 'back') {
+      const ch = chainOf(entFrom(e), c), b = copyMon(entFrom(e));
+      ch.slice(0, -1).forEach(x => evolveMon(b, x.to, x.e.tf));
+      b.lv = c.lv; b.mv = c.mv; b.item = c.item; b.uid = c.uid;
+      if (b.st && b.lv !== entFrom(e).lv) { const f = ivFitAuto(entFrom(e), b.st, false); if (f) useFit(b, f); b.st = null; }
+      e.m = b;
+    } else { const x = v.split(':'); evolveMon(c, +x[0], x[1]); }
+    const low = lowLv(e);
+    if (e.m.lv < low) setLv(e, low);
+    if (e.m.lv !== had) toast(`Planned level is now ${e.m.lv}, the first at which it can be ${formName(e.m)}`);
+    autoWeather(false);
+    rerenderCalc();
   }
   function onCalcClick(ev) {
-    const t = ev.target;
-    const cbx = t.closest('[data-cbox]');
-    if (cbx) {
-      const u = cbx.getAttribute('data-cbox');
-      if (calc.meBox !== u) { calc.meBox = u; calc.meSt = freshSt(); autoWeather(false); saveCalc(); rerenderCalc(); }
-      return;
+    const t = ev.target, on = a => t.closest('[' + a + ']'), val = (b, a) => b.getAttribute(a);
+    let b;
+    if (on('data-savefile')) { pickSaveFile(); return; }
+    if ((b = on('data-pl'))) { planAct(val(b, 'data-pl')); return; }
+    if ((b = on('data-plboss') || on('data-plopen'))) { oppClick(b); return; }
+    if ((b = on('data-plview'))) { calc.ui.view = val(b, 'data-plview'); rerenderCalc(); return; }
+    if ((b = on('data-plline'))) { curPlan().cur = +val(b, 'data-plline'); rerenderCalc(); return; }
+    if ((b = on('data-plme'))) { curLine().k = +val(b, 'data-plme'); syncPlan(); autoWeather(false); rerenderCalc(); return; }
+    if ((b = on('data-plcol'))) { curLine().k = +val(b, 'data-plcol'); calc.ui.view = 'battle'; rerenderCalc(); return; }
+    if ((b = on('data-plcell'))) { const x = val(b, 'data-plcell').split(':'); curPlan().k = +x[0]; curLine().k = +x[1]; calc.ui.view = 'battle'; syncPlan(); autoWeather(false); rerenderCalc(); return; }
+    if ((b = on('data-copp'))) { curPlan().k = +val(b, 'data-copp'); if (b.hasAttribute('data-tobattle')) calc.ui.view = 'battle'; syncPlan(); autoWeather(false); rerenderCalc(); return; }
+    if ((b = on('data-plmove'))) { ev.preventDefault(); planMoves(+val(b, 'data-plmove')); return; }
+    if ((b = on('data-pllv'))) { const e = curEnt(), to = entMon(e).lv + +val(b, 'data-pllv'), low = setLv(e, to); if (to < low) toast(`${formName(entMon(e))} is possible from Lv. ${low}`); rerenderCalc(); return; }
+    if ((b = on('data-pllvto'))) { const e = curEnt(), to = +val(b, 'data-pllvto'), low = setLv(e, to); if (to < low) toast(`${formName(entMon(e))} is possible from Lv. ${low}`); rerenderCalc(); return; }
+    if ((b = on('data-plevo'))) { planEvolve(val(b, 'data-plevo')); return; }
+    if ((b = on('data-pldone'))) { const k = val(b, 'data-pldone'), d = curLine().done; if (d[k]) delete d[k]; else d[k] = 1; rerenderCalc(); return; }
+    const f = calc.field, st = s => (s === 'me' ? calc.meSt : calc.oppSt);
+    if ((b = on('data-cw'))) { f.weather = val(b, 'data-cw'); rerenderCalc(); return; }
+    if ((b = on('data-cter'))) { f.terrain = val(b, 'data-cter'); rerenderCalc(); return; }
+    if ((b = on('data-cform'))) { const k = val(b, 'data-cform').split(':'); st(k[0]).form = k[1]; autoWeather(false); rerenderCalc(); return; }
+    if ((b = on('data-ct'))) {
+      const k = val(b, 'data-ct'), x = /^(refl|ls|av)([01])$/.exec(k);
+      if (x) f[x[1]][+x[2]] = !f[x[1]][+x[2]]; else f[k] = !f[k];
+      rerenderCalc(); return;
     }
-    const csw = t.closest('[data-cswap]');
-    if (csw) {
-      const k = csw.getAttribute('data-cswap');
-      const after = j => { calc.me = j; calc.meBox = ''; calc.meSt = freshSt(); saveCalc(); rendered.team = false; rerenderCalc(); };
-      if (k === 'in') boxToTeam(boxIdx(), after);
-      else if (k === 'box') swapFromBox(calc.me, after);
-      else if (k === 'out') {
-        const m = team[calc.me];
-        if (m && moveMon('team', calc.me, 'box')) { calc.meBox = m.uid; calc.meSt = freshSt(); saveCalc(); toast(`${monName(m)} went to the box`); rerenderCalc(); }
-      }
-      return;
-    }
-    const cm = t.closest('[data-cme]');
-    if (cm) {
-      const wasBox = !!calc.meBox;
-      calc.meBox = '';
-      const k = cm.getAttribute('data-cme');
-      if (k === 'other') {
-        if (!wasBox && calc.me < 0 && calc.meMon) { go('#/calc/me'); return; }
-        if (calc.meMon) { calc.me = -1; calc.meSt = freshSt(); rerenderCalc(); return; }
-        speciesPicker('Your Pokémon', id => { calc.meMon = newMon(id, defaultLv() === 5 ? 50 : defaultLv()); calc.me = -1; calc.meSt = freshSt(); rerenderCalc(); go('#/calc/me'); });
-        return;
-      }
-      if (calc.me !== +k || wasBox) { calc.me = +k; calc.meSt = freshSt(); autoWeather(false); rerenderCalc(); }
-      return;
-    }
-    const co = t.closest('[data-copp]');
-    if (co) {
-      const k = +co.getAttribute('data-copp');
-      if (k !== calc.opp.k) loadOpp(calc.opp, k);
-      rerenderCalc();
-      return;
-    }
-    const ch = t.closest('[data-choose]');
-    if (ch) { const k = ch.getAttribute('data-choose'); chooseOpponent(k === '1' ? null : k); return; }
-    const cw = t.closest('[data-cw]');
-    if (cw) { calc.field.weather = cw.getAttribute('data-cw'); rerenderCalc(); return; }
-    const ctr = t.closest('[data-cter]');
-    if (ctr) { calc.field.terrain = ctr.getAttribute('data-cter'); rerenderCalc(); return; }
-    const cfm = t.closest('[data-cform]');
-    if (cfm) {
-      const k = cfm.getAttribute('data-cform').split(':');
-      (k[0] === 'me' ? calc.meSt : calc.oppSt).form = k[1];
-      autoWeather(false);
-      rerenderCalc();
-      return;
-    }
-    const ct = t.closest('[data-ct]');
-    if (ct) {
-      const k = ct.getAttribute('data-ct'), f = calc.field;
-      if (k === 'refl0' || k === 'refl1') f.refl[+k.slice(-1)] = !f.refl[+k.slice(-1)];
-      else if (k === 'ls0' || k === 'ls1') f.ls[+k.slice(-1)] = !f.ls[+k.slice(-1)];
-      else if (k === 'av0' || k === 'av1') f.av[+k.slice(-1)] = !f.av[+k.slice(-1)];
-      else f[k] = !f[k];
-      rerenderCalc();
-      return;
-    }
-    const cs = t.closest('[data-cst]');
-    if (cs) {
-      const p = cs.getAttribute('data-cst').split(':');
-      (p[0] === 'me' ? calc.meSt : calc.oppSt).status = p[1];
-      calc.ui[p[0]] = true;
-      rerenderCalc();
-      return;
-    }
-    const cb = t.closest('[data-cb]');
-    if (cb) {
-      const p = cb.getAttribute('data-cb').split(':');
-      const st = p[0] === 'me' ? calc.meSt : calc.oppSt;
-      st.boosts[+p[1]] = Math.max(-6, Math.min(6, st.boosts[+p[1]] + (+p[2])));
-      calc.ui[p[0]] = true;
-      rerenderCalc();
-      return;
-    }
-    const cbg = t.closest('[data-cbadge]');
-    if (cbg) { calc.field.badges = +cbg.getAttribute('data-cbadge'); rerenderCalc(); return; }
-    const cr = t.closest('[data-creset]');
-    if (cr) {
-      const k = cr.getAttribute('data-creset');
-      if (k === 'me') calc.meSt = freshSt(); else calc.oppSt = freshSt();
-      rerenderCalc();
-      return;
-    }
-    const sm = t.closest('details.cs-more > summary');
-    if (sm) {
-      const d = sm.parentNode;
-      calc.ui[d.getAttribute('data-ui')] = !d.open;
-      saveCalc();
-      return;
-    }
-    const mvb = t.closest('[data-move]');
-    if (mvb) { moveSheet(+mvb.getAttribute('data-move')); return; }
+    if ((b = on('data-cst'))) { const k = val(b, 'data-cst').split(':'); st(k[0]).status = k[1]; calc.ui[k[0]] = true; rerenderCalc(); return; }
+    if ((b = on('data-cb'))) { const k = val(b, 'data-cb').split(':'), s = st(k[0]); s.boosts[+k[1]] = Math.max(-6, Math.min(6, s.boosts[+k[1]] + (+k[2]))); calc.ui[k[0]] = true; rerenderCalc(); return; }
+    if ((b = on('data-cbadge'))) { f.badges = +val(b, 'data-cbadge'); rerenderCalc(); return; }
+    if ((b = on('data-creset'))) { Object.assign(st(val(b, 'data-creset')), freshSt()); rerenderCalc(); return; }
+    const sm = t.closest('details[data-ui] > summary');
+    if (sm) { const d = sm.parentNode; calc.ui[d.getAttribute('data-ui')] = !d.open; saveCalc(); return; }
+    if ((b = on('data-move'))) { moveSheet(+val(b, 'data-move')); return; }
     if (itemClick(ev)) return;
-    const ab = t.closest('[data-ability]');
-    if (ab) abilitySheet(ab.getAttribute('data-ability'));
+    if ((b = on('data-ability'))) abilitySheet(val(b, 'data-ability'));
   }
   function onCalcChange(ev) {
     const el = ev.target;
-    if (el.hasAttribute('data-chp')) {
-      const side = el.getAttribute('data-chp');
-      (side === 'me' ? calc.meSt : calc.oppSt).hp = clampInt(el.value, 1, 100, 100);
-      rerenderCalc();
-    }
+    if (el.hasAttribute('data-chp')) { (el.getAttribute('data-chp') === 'me' ? calc.meSt : calc.oppSt).hp = clampInt(el.value, 1, 100, 100); rerenderCalc(); }
+    else if (el.hasAttribute('data-pllvin')) { const e = curEnt(), to = clampInt(el.value, 1, 100, entMon(e).lv), low = setLv(e, to); if (to < low) toast(`${formName(entMon(e))} is possible from Lv. ${low}`); rerenderCalc(); }
   }
 
   // ---------------------------------------------------------------- More tab
@@ -4225,7 +4776,7 @@ window.RPAPP = function (BOOT) {
     rs: 'Versions, tides, outbreaks, Feebas, fishing', gs: 'Times of day, versions, Headbutt, swarms, DVs', cr: 'Times of day, Headbutt, swarms, DVs', rb: 'Versions, fishing, DVs, old battle rules', ye: 'Pikachu, the rival’s Eevee, DVs, old battle rules' }[GAME] ||
     'Seasons, versions, rustling grass, dust clouds, ripples';
 
-  const ABOUT = '<p><b>RunDex</b> is an unofficial Pokédex, team and Nuzlocke tracker and battle calculator for your runs.</p>' + ({
+  const ABOUT = '<p><b>RunDex</b> is an unofficial Pokédex, team and Nuzlocke tracker and battle planner for your runs.</p>' + ({
     pt: '<p><b>Platinum mode</b> covers the original <i>Pokémon Platinum</i>, English version. It works without internet.</p>' +
       '<p><b>Data sources</b></p><ul>' +
       '<li>Wild Pokémon, trainers, items, TMs, gifts and events from the <a href="https://github.com/pret/pokeplatinum">pret/pokeplatinum</a> decompilation of the game.</li>' +
@@ -4372,8 +4923,8 @@ window.RPAPP = function (BOOT) {
       `<div class="ed-row"><button type="button" class="btn" data-bk="file">${ICON.upload}<span>Open file</span></button>` +
       `<button type="button" class="btn primary" data-bk="import">${ICON.download}<span>Import</span></button></div></div></div>`;
   }
-  function copyText(text, ta) {
-    const done = () => toast('Copied. Paste it on the other device.');
+  function copyText(text, ta, msg) {
+    const done = () => toast(msg || 'Copied. Paste it on the other device.');
     const fallback = () => {
       try { ta.focus(); ta.select(); ta.setSelectionRange(0, text.length); if (document.execCommand('copy')) { done(); return; } } catch (e) { /* ignore */ }
       toast('Select the text and copy it');
@@ -6434,7 +6985,7 @@ window.RPAPP = function (BOOT) {
     }
     $('#back').innerHTML = ICON.back;
     on($('#back'), 'click', () => back());
-    const WIDE_TAB = { calc: 'Calculator' };
+    const WIDE_TAB = { calc: 'Battle planner' };
     $('#tabs').innerHTML = TABS.map(t => `<a href="${ROOTS[t[0]]}" data-tab="${t[0]}">${ICON[t[2]]}<span class="tl">${t[1]}</span><span class="tw">${WIDE_TAB[t[0]] || t[1]}</span></a>`).join('');
     // Top bar of the website on a big screen
     on($('#top'), 'click', ev => {
