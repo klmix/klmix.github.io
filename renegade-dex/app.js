@@ -61,7 +61,7 @@ window.RPAPP = function (BOOT) {
   const VER_LABEL = {};
   VERSIONS.forEach(v => { VER_LABEL[v[0]] = v[1]; });
   const DATA_LINE = RP ? `Renegade Platinum v${D.version} data` : `${GAME_NAME} data`;
-  const APP_VERSION = '4.0';
+  const APP_VERSION = '4.1';
 
   // ---------------------------------------------------------------- helpers
   const $ = (s, r) => (r || document).querySelector(s);
@@ -5415,8 +5415,10 @@ window.RPAPP = function (BOOT) {
   const REGION = (MAPD && MAPD.region) || 'Sinnoh';
   const MAPS = MAPD ? MAPD.maps : [];
   const MAP_BY_ID = {};
-  // Renegade Platinum's map also shows the trainers. Maps with trainers only (tro) belong to that view alone
-  const TRV = RP && MAPS.some(m => m.tr);
+  // The map also shows the trainers. Maps with trainers only (tro) belong to that view alone.
+  // Platinum shares its map with Renegade Platinum and has its own marks there (tp)
+  const trList = m => (PT ? m.tp : m.tr) || [];
+  const TRV = MAPS.some(m => trList(m).length);
   MAPS.forEach((m, i) => { m.i = i; if (!m.tro || TRV) MAP_BY_ID[m.id] = m; });
   const OW = (MAPD && MAP_BY_ID[MAPD.main || 'sinnoh']) || null;
   // Gold, Silver and Crystal have a second region with a map of its own
@@ -5463,7 +5465,7 @@ window.RPAPP = function (BOOT) {
   const placeMarks = pid => allMarks().filter(e => e.p === pid);
 
   // ---- the trainer view
-  // m.tr: [x, z, [trainer ids], place, 1 for a scene of the story, and at a door: the room, number in its row, its length]
+  // m.tr (Platinum: m.tp): [x, z, [trainer ids], place, 1 for a scene of the story, and at a door: the room, number in its row, its length]
   const TR_GROUP = {};
   if (TRV) {
     TR_GROUPS.forEach(g => g.list.forEach(t => { TR_GROUP[t.id] = g; }));
@@ -5472,7 +5474,7 @@ window.RPAPP = function (BOOT) {
   const trMarkCache = new Map();
   function trMarks(m) {
     if (!trMarkCache.has(m)) {
-      trMarkCache.set(m, (m.tr || []).map((a, i) => {
+      trMarkCache.set(m, trList(m).map((a, i) => {
         const who = [], seen = {};
         a[2].forEach(id => {
           const t = TR[id], g = TR_GROUP[id], b = t && t.b && BOSS[t.b], k = b ? b.id : g && g.list[0].id;
@@ -5489,10 +5491,11 @@ window.RPAPP = function (BOOT) {
   const whoImg = w => (w.b ? bossImg(w.b) : trSprite(w.t));
   const whoHref = w => (w.b ? '#/boss/' + w.b.id : '#/trainer/' + encodeURIComponent(w.g.list[0].id));
   const whoMons = w => (w.b ? bossMons(w.b) : trMons(w.t));
+  const trMaps = () => MAPS.filter(m => sideOk(m.v));
   // Where a trainer or a boss stands on the map (null: not on it)
   function trSpot(id, bid) {
     if (!TRV) return null;
-    for (const m of MAPS) {
+    for (const m of trMaps()) {
       const e = trMarks(m).find(x => x.who.some(w => (bid ? w.b && w.b.id === bid : w.t.id === id || (!w.b && w.g.list[0].id === id))));
       if (e) return e;
     }
@@ -5503,8 +5506,8 @@ window.RPAPP = function (BOOT) {
   const mapModeOf = (m, r) => (m.tro ? 'tr' : r.mode || MV.mode);
   // What the map shows now: items or trainers
   const viewMarks = m => (trMode() ? trMarks(m) : mapMarks(m));
-  const viewMaps = () => (trMode() ? MAPS.filter(m => m === OW || trMarks(m).length) : mapsNow());
-  const viewAll = () => (trMode() ? MAPS.reduce((a, m) => a.concat(trMarks(m)), []) : allMarks());
+  const viewMaps = () => (trMode() ? trMaps().filter(m => m === OW || trMarks(m).length) : mapsNow());
+  const viewAll = () => (trMode() ? trMaps().reduce((a, m) => a.concat(trMarks(m)), []) : allMarks());
   const viewDoors = m => (trMode() && m.td) || m.doors;
   const viewCount = (n, tr) => `${n} ${(tr == null ? trMode() : tr) ? 'trainer' : 'item'}${n === 1 ? '' : 's'}`;
   const markCount = (m, tr) => ((tr == null ? trMode() : tr) ? trMarks(m).reduce((n, e) => n + e.who.length, 0) : mapMarks(m).length);
@@ -5554,7 +5557,7 @@ window.RPAPP = function (BOOT) {
   function mapDirty() { if (!MV.raf && MV.cv) MV.raf = requestAnimationFrame(mapDraw); }
   // the open map's view, for the tests: level-0 pixels at the top left, zoom
   window.rpMapView = () => MV.m && !MV.pending ? { id: MV.m.id, x: MV.x, y: MV.y, s: MV.s, w: MV.w, h: MV.h } : null;
-  window.rpMapMarks = () => MV.m && !MV.pending ? viewMarks(MV.m).map(e => markXY(e)) : null; // (for tests)
+  window.rpMapMarks = () => MV.m && !MV.pending ? viewMarks(MV.m).map(e => markXY(e).concat(e.i)) : null; // (for tests)
 
   function renderMap(r) {
     const m = MAP_BY_ID[r.id];
@@ -5825,8 +5828,9 @@ window.RPAPP = function (BOOT) {
     ctx.beginPath(); ctx.arc(x, y, R, 0, 6.2832); ctx.fillStyle = '#eef3f8'; ctx.fill();
     if (g && g.complete && g.naturalWidth) {
       ctx.save(); ctx.beginPath(); ctx.arc(x, y, R, 0, 6.2832); ctx.clip();
-      const hd = (MAPD.heads || {})[src.replace(/^img\/trainer\/|\.png$/g, '')] || [40, 6];
-      ctx.drawImage(g, hd[0] - 21, hd[1] - 4, 42, 42, x - R, y - R, 2 * R, 2 * R); // head and shoulders
+      const n = g.naturalWidth, c = n > 70 ? 42 : n > 60 ? 36 : 32;    // pictures of 80, 64 and 56 pixels
+      const hd = (MAPD.heads || {})[src.replace(/^img\/trainer\d?\/|\.png$/g, '').replace(GAME + '/', '')] || [n / 2, n / 14];
+      ctx.drawImage(g, hd[0] - c / 2, hd[1] - 4, c, c, x - R, y - R, 2 * R, 2 * R); // head and shoulders
       ctx.restore();
     }
     ctx.lineWidth = 3; ctx.strokeStyle = col;
@@ -6107,18 +6111,19 @@ window.RPAPP = function (BOOT) {
     const on = $('.map-row.on', sheet);
     if (on && on.scrollIntoView) on.scrollIntoView({ block: 'center' });
   }
+  const OWN_FILES = { dp: 'Diamond itself', hgss: 'SoulSilver itself', hfg: 'Heartfelt Gold itself', rs: 'Ruby and Sapphire themselves', gs: 'Gold and Silver themselves', cr: 'Crystal itself', rb: 'Red and Blue themselves', ye: 'Yellow itself' }[GAME] || (PT ? 'Platinum itself' : B2 ? 'Black 2 and White 2 themselves' : GAME === 'bw' ? 'Black and White themselves' : EM ? 'Emerald itself' : FR ? 'FireRed itself' : 'Renegade Platinum itself');
   function trLegend() {
-    return `<h3>About the map</h3><div class="sheet-info"><p>${viewAll().reduce((n, e) => n + e.who.length, 0)} trainers of Renegade Platinum, where they stand in the game. ` +
+    return `<h3>About the map</h3><div class="sheet-info"><p>${viewAll().reduce((n, e) => n + e.who.length, 0)} trainers of ${GAME_NAME.replace(' / ', ' and ')}, where they stand in the game. ` +
       'Drag to move, pinch, scroll or double-tap to zoom. Tap a trainer to open their page.</p>' +
       '<ul class="si-list map-leg"><li><i class="lg-tr"></i>Trainer: spots you, or battles you when you talk to them</li>' +
-      '<li><i class="lg-boss"></i>Boss: Gym Leaders, rivals, Team Galactic and others with a boss page</li>' +
+      '<li><i class="lg-boss"></i>Boss: Gym Leaders, rivals and others with a boss page</li>' +
       '<li><i class="lg-scene"></i>Story battle: starts in a scene when you walk here</li>' +
       '<li><i class="lg-door"></i>Entrance: tap it to open the map inside</li></ul>' +
-      '<p>All spots come from the files of Renegade Platinum itself. Trainers in a house without its own map are marked at its door, and so are those of the Canalave Gym, whose floors lie above each other. Some trainers only appear later in the story. Rematches are on the trainer’s page.</p>';
+      `<p>All spots come from the files of ${OWN_FILES}. Trainers in a building without its own map are marked at its door${RP || PT || DP ? ', and so are those of the Canalave Gym, whose floors lie above each other' : ''}. Some trainers only appear later in the story. Rematches are on the trainer’s page.` +
+      `${RP || PT || DP ? ' Trainers who only fight at your side are not on the map.' : FR ? ' LeafGreen has the same trainers.' : ''}</p>`;
   }
   function mapLegend() {
     const n = allMarks().length, BW = GAME === 'bw' || B2;
-    const own = { dp: 'Diamond itself', hgss: 'SoulSilver itself', hfg: 'Heartfelt Gold itself', rs: 'Ruby and Sapphire themselves', gs: 'Gold and Silver themselves', cr: 'Crystal itself', rb: 'Red and Blue themselves', ye: 'Yellow itself' }[GAME] || (B2 ? 'Black 2 and White 2 themselves' : BW ? 'Black and White themselves' : EM ? 'Emerald itself' : FR ? 'FireRed itself' : 'Renegade Platinum itself');
     let h = trMode() ? trLegend() : `<h3>About the map</h3><div class="sheet-info"><p>${n} spots: every item ball and hidden item of ${PT ? 'Pokémon Platinum' : (TABLES ? GAME_NAME.replace(' / ', ' and ') : 'Renegade Platinum') + ', and the items people give you or sell you' + (TREES ? `, and every ${TREE.replace('Fruit', 'fruit')}` : '')}, on the maps of the game seen from above. ` +
       'Drag to move, pinch, scroll or double-tap to zoom. Tap an item to see what it is.</p>' +
       '<ul class="si-list map-leg"><li><i class="lg-ball"></i>Item ball: a Poké Ball on the ground</li>' +
@@ -6129,12 +6134,12 @@ window.RPAPP = function (BOOT) {
         (TREES ? `<li><i class="lg-berry"></i>${TREE}: ${HG ? 'an Apricorn tree, one Apricorn a day' : GEN2 ? 'one Berry or Apricorn a day' : 'the Berry that grows there when you start the game'}</li>` : '') +
         '<li><i class="lg-sell"></i>Someone here sells it</li>') +
       '<li><i class="lg-door"></i>Entrance: tap it to open the map inside</li></ul>' +
-      (PT ? '' : `<p>All spots come from the files of ${own}. Items inside a house are marked at its door. Some people and events only appear later in the story.${BW ? ' The harbor of Castelia City and Skyarrow Bridge have no picture, because the game only shows them from the side.' : FR ? ' LeafGreen has the same maps and items.' : DP ? ' Pearl has the same maps and items.' : HFG ? ' The hack redrew its world, so many places look different from HeartGold.' : HG ? ' HeartGold has the same maps and items.' : ''}</p>`);
+      (PT ? '' : `<p>All spots come from the files of ${OWN_FILES}. Items inside a house are marked at its door. Some people and events only appear later in the story.${BW ? ' The harbor of Castelia City and Skyarrow Bridge have no picture, because the game only shows them from the side.' : FR ? ' LeafGreen has the same maps and items.' : DP ? ' Pearl has the same maps and items.' : HFG ? ' The hack redrew its world, so many places look different from HeartGold.' : HG ? ' HeartGold has the same maps and items.' : ''}</p>`);
     if (CAN_SAVE_MAP) {
       h += `<p>The website keeps the map pictures you have looked at for offline use. To keep all of them:</p>` +
         `<button type="button" class="btn small" data-msave>${ICON.download}Save all map pictures (${((MAPD.bytes - (TRV ? 0 : MAPD.tbytes || 0)) / 1048576).toFixed(1)} MB)</button>`;
     }
-    h += (trMode() ? '<p class="muted">Map pictures: drawn from the pret/pokeplatinum decompilation.</p></div>' : BW || DP || HG ? '<p class="muted">Map pictures: drawn from the 3D maps in the game files.</p></div>'
+    h += (trMode() && RP ? '<p class="muted">Map pictures: drawn from the pret/pokeplatinum decompilation.</p></div>' : BW || DP || HG ? '<p class="muted">Map pictures: drawn from the 3D maps in the game files.</p></div>'
       : TABLES ? '<p class="muted">Map pictures: drawn from the maps in the game files.</p></div>'
       : `<p class="muted">Map pictures${PT ? ' and spots' : ''}: drawn from the pret/pokeplatinum decompilation.</p></div>`);
     openSheet(() => h + '<div class="actions"><button type="button" class="btn primary" data-act="close">Close</button></div>',
